@@ -91,6 +91,8 @@ void dpc_dab_sps_fast_step_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_in_f32_
     }
     if ((in == NULL) || (in->enable > 1u))
     {
+        /* 输入缺失或使能非法时，必须在明确观察到停机后才能清故障。 */
+        dab->armed = 1u;
         dpc_fault_set(&dab->fault, DPC_FAULT_INPUT);
     }
     else if (in->enable == 0u)

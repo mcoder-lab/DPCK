@@ -10,3 +10,11 @@ config APP_BOOST_PFC
       仅自动选择此应用需要的 PLL、功率测量及控制基础模块，
       不自动引入 Buck、PMSM FOC 或完整 M2 累计阶段。
       外部 BSP 必须提供电网同步许可和硬件快速关断。
+
+config APP_TOTEM_PFC
+    bool "单相无桥图腾柱 PFC（过零 LF 换向保护）"
+    select APP_BOOST_PFC
+    help
+      复用 Boost PFC 双环并加入有极性慢臂许可、过零禁区、
+      换向空白时间及错极性电流故障锁存。
+      门极互锁和硬件过流及电网许可必须由 BSP 保证。

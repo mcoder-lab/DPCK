@@ -105,6 +105,21 @@ if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_I
     add_test(NAME m3_dab_sps_closed_loop COMMAND dpck_m3_dab_tests)
 endif()
 
+if(DPC_CFG_M3)
+    add_executable(dpck_m3_full_tests test/unit/test_dpc_m3_full.c
+        test/unit/dpc_m3_llc_eps_checks.c
+        test/unit/dpc_m3_pfc_grid_checks.c
+        test/unit/dpc_m3_motor_checks.c
+        test/unit/dpc_m3_fra_sweep_checks.c)
+    target_include_directories(dpck_m3_full_tests PRIVATE test/support)
+    target_link_libraries(dpck_m3_full_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_m3_full_tests)
+    dpc_instrument(dpck_m3_full_tests)
+    dpc_test_assert(dpck_m3_full_tests)
+    dpc_test_fp_traps(dpck_m3_full_tests)
+    add_test(NAME m3_full_sil_closed_loop COMMAND dpck_m3_full_tests)
+endif()
+
 add_executable(dpck_generated_tests
     "${dpc_test_unit}/test_dpc_pi_generated.c" src/L2/ctrl/controller/dpc_pi_f64.c)
 target_link_libraries(dpck_generated_tests PRIVATE dpck::dpck)

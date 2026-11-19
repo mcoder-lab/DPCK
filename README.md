@@ -1,13 +1,13 @@
 # DPCK
 
-DPCK 是跨平台数字电源及电机控制 C 算法库。M0 验证 PI 链路，M1 包括有感 PMSM FOC 和同步 Buck；M2 已实现电网同步/测量、PR/Notch/ATO、桥式 Boost PFC、霍尔与 SMO/I/f 无感 PMSM FOC，并开放 L1/L2 f64。M3 第一批实现了 DAB SPS、FRA、PFM、Burst 与交错调制；完整 M3 和实物功率板验收仍未完成。
+DPCK 是跨平台数字电源及电机控制 C 算法库。M0 验证 PI 链路，M1 包括有感 PMSM FOC 和同步 Buck；M2 已实现电网同步/测量、PR/Notch/ATO、桥式 Boost PFC、霍尔与 SMO/I/f 无感 PMSM FOC，并开放 L1/L2 f64。M3 软件范围已加入 DAB SPS/EPS、LLC PFM/Burst、图腾柱 PFC、三相并网电流环、磁链观测与 Rs/Ld/Lq/ψf 自辨识/PI 整定，并通过主机及 Zynq QEMU 回归；高压实物、并网标准、最坏周期与功率板硬件验收仍未完成。
 
 | 目录 | 职责 |
 |---|---|
 | `include/L0/core`、`src/L0/core`、`port` | 类型与 ABI、配置、编译器抽象、屏障、数学后端、版本 |
 | `include/L1/math`、`src/L1/math` | 基础运算。M0 的限幅为头文件内联实现 |
-| `include/L2/ctrl`、`include/L2/pe`、`src/L2` | PI/PR、Notch、ATO/SMO、PLL、功率/RMS/ZCD、FRA、SPS/PFM/Burst/交错调制与保护 |
-| `include/L3/app`、`src/L3/app` | 增量编码器/霍尔/SMO PMSM FOC、同步 Buck、桥式 Boost PFC、DAB SPS |
+| `include/L2/ctrl`、`include/L2/pe`、`src/L2` | PI/PR、Notch、ATO/SMO/Flux、PLL、功率/RMS/ZCD、FRA、SPS/EPS/PFM/Burst/交错调制与保护 |
+| `include/L3/app`、`src/L3/app` | 编码器/霍尔/SMO PMSM FOC、Buck、桥式/无桥图腾柱 PFC、DAB SPS/EPS、LLC、三相并网、电机参数辨识/整定 |
 | `tools`、`test`、`sim`、`benchmark` | 配置生成、参考实现、黄金向量、验证、仿真与计时 |
 
 以 `include/` 为头文件搜索根，使用 `#include "dpck.h"` 或 `#include "L2/ctrl/controller/dpc_pi.h"`。直接编译源码时，同时加入构建目录的 `generated/`，其中的 `L0/core/dpc_autoconf.h` 由 Kconfig 生成。
@@ -102,6 +102,20 @@ ctest --test-dir build/m3-dab-only -C Release --output-on-failure --no-tests=err
 目标配置为 `zynq7000_cpu0_m3_dab_defconfig`、`zynq7000_cpu1_m3_dab_defconfig` 和 `f2837xs_m3_dab_defconfig`。已检查主机闭环模型（正反向移相、负载及母线变化）、46 组 DAB 参数/故障、104 万采样 FRA 稳定性、参考一阶系统的复频响及相应 C28x/CLA 编译。算法原理、单位和电力电子硬件安全边界见 [M3.1 算法说明](docs/algorithms/m3.md)，测试、覆盖率及硬件待验收项见 [M3.1 软件验证报告](docs/verification/m3.md)。
 
 **DAB 输出只是相位和 PWM 软件许可请求，不是可直接驱动桥臂的安全门极序列。** 隔离安全、硬件快速过流保护、死区、磁芯与 ZVS 工况、真板闭环和最坏 ISR 时间均尚未验收。
+
+## M3 软件集成：隔离式变换、并网与 PMSM 参数整定
+
+上述 M3.1 历史切片仍然可独立构建。**M3.2 已在软件层面补齐路线图所列应用**：DAB EPS、LLC 变频软启动与 Burst、图腾柱 PFC 过零切换、三相 SRF-PLL/dq 并网电流环、磁链观测器、Rs/Ld/Lq/ψf 分阶段辨识和电流 PI 自整定。L2 EPS 与磁链观测器同时生成 f64；L3 软件核心为 f32。没有新增顶层快速方案或序号，`M3=y` 只位于兼容阶段菜单，普通项目可按算法独立裁剪。
+
+```sh
+cmake -S . -B build/m3 -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
+cmake --build build/m3 --config Release
+ctest --test-dir build/m3 -C Release --output-on-failure --no-tests=error
+```
+
+完整 M3 主机 GCC/MSVC 软件回归 **14/14**、Zynq CPU0 QEMU **1/1**；Zynq CPU1 静态库与 F28377S C28x/CLA1 RAM PIL 编译/链接通过。L0–L2 行/分支覆盖率 98.16%/90.16%，L3 行/分支覆盖率 94.70%/74.37%。详细算法约束见 [M3 软件算法说明](docs/algorithms/m3_full.md)，运行记录及硬件待验收项见 [M3 软件验证报告](docs/verification/m3_full.md)。
+
+**这些结果不能替代独立硬件保护、功率板验证及并网安全认证。** EPS ZVS/磁通、LLC 容性区/ZVS、图腾柱门极同步、主动防孤岛和实际自动注入/机械安全均需要单独设计与测试。
 
 ## 代码格式与注释对齐
 

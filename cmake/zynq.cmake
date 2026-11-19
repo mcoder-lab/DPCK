@@ -90,6 +90,17 @@ if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_I
     endforeach()
 endif()
 
+if(DPC_CFG_M3)
+    foreach(dpc_target IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
+        target_sources(${dpc_target} PRIVATE
+            test/unit/dpc_m3_llc_eps_checks.c
+            test/unit/dpc_m3_pfc_grid_checks.c
+            test/unit/dpc_m3_motor_checks.c
+            test/unit/dpc_m3_fra_sweep_checks.c)
+        target_include_directories(${dpc_target} PRIVATE test/support)
+    endforeach()
+endif()
+
 foreach(dpc_zynq_image IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
     dpc_test_assert(${dpc_zynq_image})
     target_link_options(${dpc_zynq_image} PRIVATE -nostartfiles -Wl,--gc-sections
@@ -116,6 +127,10 @@ if(DPC_QEMU)
     if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_INTERLEAVE AND DPC_CFG_MOD_BURST)
         set(dpc_qemu_test zynq_m3_dab_sps_qemu)
         set(dpc_qemu_args --require-m3-dab)
+    endif()
+    if(DPC_CFG_M3)
+        set(dpc_qemu_test zynq_m3_full_qemu)
+        set(dpc_qemu_args --require-m3-full)
     endif()
     add_test(NAME ${dpc_qemu_test}
         COMMAND "${Python3_EXECUTABLE}" "${dpc_pil}/run_qemu.py"

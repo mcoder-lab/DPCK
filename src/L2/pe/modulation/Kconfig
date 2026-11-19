@@ -18,6 +18,13 @@ config MOD_PHASE_SHIFT
     help
       生成双桥 50% 占空比相位偏移；门极互补、死区和安全互锁属于 BSP。
 
+config MOD_PHASE_SHIFT_EPS
+    bool "双有源桥扩展移相四桥臂调制（EPS）"
+    select MOD_PHASE_SHIFT
+    help
+      基于外移相及二次桥对称内移相生成四桥臂周期起点。
+      两桥臂互补死区、原子同步更新和 ZVS 资格属于 BSP。
+
 config MOD_PFM
     bool "可变频脉冲频率调制（PFM）"
     help

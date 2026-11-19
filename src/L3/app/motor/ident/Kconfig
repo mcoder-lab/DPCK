@@ -1,0 +1,11 @@
+menu "电机参数辨识与自动整定"
+
+config APP_MOTOR_ID
+    bool "PMSM Rs/Ld/Lq/磁链分阶段辨识与电流 PI 整定"
+    select MOD_PI
+    help
+      静止直流与 d/q 轴脉冲注入、旋转反电势最小二乘辨识，
+      按目标带宽给出电流 PI Kp=Lω、Ki=Rsω。
+      实际堵转/机械与高压安全、注入命令由 BSP 负责。
+
+endmenu

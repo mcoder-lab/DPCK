@@ -81,15 +81,18 @@ class KconfigNavigationTests(unittest.TestCase):
         cases = {
             "M1": ("L3 控制应用", "旧配置兼容"),
             "M2_PFC": ("L3 控制应用", "旧配置兼容"),
+            "M3": ("L3 控制应用", "旧配置兼容"),
             "MOD_LPF1": ("L1 基础算法", "DSP"),
             "MOD_TRANSFORM": ("L1 基础算法", "DSP"),
             "MOD_TRIG": ("L1 基础算法", "基础数学"),
             "MOD_PR": ("L2 控制与观测", "数字控制器"),
             "MOD_SMO": ("L2 控制与观测", "角度与电机"),
             "MOD_FRA": ("L2 控制与观测", "频率响应"),
+            "MOD_FLUX": ("L2 控制与观测", "角度与电机"),
             "MOD_RAMP": ("L2 控制与观测", "参考生成"),
             "MOD_SVPWM": ("L2 电力电子基础", "PWM"),
             "MOD_PHASE_SHIFT": ("L2 电力电子基础", "PWM"),
+            "MOD_PHASE_SHIFT_EPS": ("L2 电力电子基础", "PWM"),
             "MOD_PFM": ("L2 电力电子基础", "PWM"),
             "MOD_INTERLEAVE": ("L2 电力电子基础", "PWM"),
             "MOD_BURST": ("L2 电力电子基础", "PWM"),
@@ -99,6 +102,11 @@ class KconfigNavigationTests(unittest.TestCase):
             "APP_MC_SMO": ("L3 控制应用", "PMSM", "FOC"),
             "APP_BOOST_PFC": ("L3 控制应用", "数字电源"),
             "APP_DAB_SPS": ("L3 控制应用", "数字电源"),
+            "APP_DAB_EPS": ("L3 控制应用", "数字电源"),
+            "APP_LLC": ("L3 控制应用", "数字电源"),
+            "APP_TOTEM_PFC": ("L3 控制应用", "数字电源"),
+            "APP_GRID_TIE": ("L3 控制应用", "数字电源", "三相"),
+            "APP_MOTOR_ID": ("L3 控制应用", "PMSM", "电机参数"),
             "HOST_BUILD_TESTS": ("主机测试",),
         }
         for symbol, prefixes in cases.items():
@@ -133,6 +141,23 @@ class KconfigNavigationTests(unittest.TestCase):
         for symbol in ("M1", "M2", "M2_PFC", "APP_BUCK",
                        "APP_MC_FOC", "APP_MC_SMO", "APP_BOOST_PFC"):
             self.assertEqual(kconf.syms[symbol].str_value, "n", symbol)
+
+    def test_m3_standalone_apps_and_full_cumulative_preset(self):
+        kconf = self.cli.new_config()
+        kconf.syms["APP_DAB_EPS"].set_value("y")
+        self.cli.verify(kconf)
+        for name in ("APP_DAB_SPS", "APP_DAB_EPS", "MOD_PHASE_SHIFT_EPS",
+                     "MOD_PI", "MOD_FAULT"):
+            self.assertEqual(kconf.syms[name].str_value, "y", name)
+        for name in ("M1", "M2", "M3", "APP_MC_FOC", "APP_GRID_TIE"):
+            self.assertEqual(kconf.syms[name].str_value, "n", name)
+        full = self.cli.new_config()
+        full.syms["M3"].set_value("y")
+        self.cli.verify(full)
+        for name in ("M1", "M2", "M3", "APP_DAB_EPS", "APP_LLC",
+                     "APP_TOTEM_PFC", "APP_GRID_TIE", "APP_MOTOR_ID",
+                     "MOD_FLUX", "MOD_FRA"):
+            self.assertEqual(full.syms[name].str_value, "y", name)
 
     def test_m2_pfc_preset_remains_cumulative(self):
         kconf = self.cli.new_config()

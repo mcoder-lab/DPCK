@@ -40,6 +40,10 @@
 #include "dpc_m3_dab_checks.h"
 #endif
 
+#if DPC_CFG_M3
+#include "dpc_m3_full_checks.h"
+#endif
+
 static uint32_t dpc_semihost(uint32_t command, const void *argument)
 {
     /* ARM 状态下 SVC 0x123456 由 QEMU 捕获；仅测试固件使用。 */
@@ -175,6 +179,25 @@ static uint32_t dpc_report_m3_dab(void)
 }
 #endif
 
+#if DPC_CFG_M3
+static uint32_t dpc_report_m3_full(void)
+{
+    const uint32_t eps   = dpc_test_m3_eps();
+    const uint32_t llc   = dpc_test_m3_llc();
+    const uint32_t totem = dpc_test_m3_totem_pfc();
+    const uint32_t grid  = dpc_test_m3_grid_tie();
+    const uint32_t ident = dpc_test_m3_motor_ident();
+    const uint32_t bode  = dpc_test_m3_fra_sweep();
+    dpc_report("DPCK M3 DAB EPS: 0x", eps);
+    dpc_report("DPCK M3 LLC: 0x", llc);
+    dpc_report("DPCK M3 Totem PFC: 0x", totem);
+    dpc_report("DPCK M3 Grid tie: 0x", grid);
+    dpc_report("DPCK M3 Motor ident: 0x", ident);
+    dpc_report("DPCK M3 FRA Bode: 0x", bode);
+    return eps | llc | totem | grid | ident | bode;
+}
+#endif
+
 int main(void)
 {
     const uint32_t golden    = dpc_test_pi_golden();
@@ -210,6 +233,9 @@ int main(void)
 #if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
     failed |= dpc_report_m3_dab();
 #endif
+#if DPC_CFG_M3
+    failed |= dpc_report_m3_full();
+#endif
     const uint32_t exit_args[2] = {0x20026u, (failed == 0u) ? 0u : 1u};
     if (exit_args[1] == 0u)
     {
@@ -226,6 +252,9 @@ int main(void)
 #if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST &&        \
     DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
         (void)dpc_semihost(0x04u, "DPCK M3 DAB SPS PASS\n");
+#endif
+#if DPC_CFG_M3
+        (void)dpc_semihost(0x04u, "DPCK M3 FULL PASS\n");
 #endif
     }
     (void)dpc_semihost(0x20u, exit_args);

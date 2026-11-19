@@ -30,6 +30,12 @@ config MOD_SMO
     help
       有界饱和注入、低通反电势和 SRF-PLL，速度升起后才有效。
 
+config MOD_FLUX
+    bool "中高速 PMSM 永磁磁链电压模型观测器"
+    help
+      使用 q 轴电压方程估计永磁磁链；仅在同步电角速度足够时有效，
+      失效时撤销估计资格，不宣称零速磁链可观测。
+
 endmenu
 
 menu "频率响应分析（FRA）"

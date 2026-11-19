@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--require-m2", action="store_true")
     parser.add_argument("--require-m2-full", action="store_true")
     parser.add_argument("--require-m3-dab", action="store_true")
+    parser.add_argument("--require-m3-full", action="store_true")
     args = parser.parse_args()
     result = subprocess.run(
         [args.qemu, "-M", "xilinx-zynq-a9", "-smp", "1", "-m", "128M",
@@ -24,7 +25,8 @@ def main():
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=160, check=False,
     )
     print(result.stdout, end="")
-    marker = ("DPCK M3 DAB SPS PASS" if args.require_m3_dab else
+    marker = ("DPCK M3 FULL PASS" if args.require_m3_full else
+              "DPCK M3 DAB SPS PASS" if args.require_m3_dab else
               "DPCK M2 FULL PASS" if args.require_m2_full else
               "DPCK M2 GRID PASS" if args.require_m2 else
               "DPCK M1 PASS" if args.require_m1 else "DPCK ZYNQ PI PASS")

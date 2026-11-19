@@ -18,3 +18,23 @@ config APP_DAB_SPS
       双桥 SPS 单移相闭环和停机故障保护，可正反向传输。
       不含 EPS/TPS、开关器件驱动、硬件快断或软开关安全判定。
       独立勾选此应用不会自动启用旧 M1/M2 整套方案。
+
+config APP_DAB_EPS
+    bool "双有源桥扩展移相（DAB EPS）"
+    select APP_DAB_SPS
+    select MOD_PHASE_SHIFT_EPS
+    help
+      复用 SPS 软启动、故障锁存和外移相 PI，生成 EPS 四桥臂相位。
+      二次桥可调内部零电压矢量，不承诺 ZVS 或损耗最优化。
+
+config APP_LLC
+    bool "LLC 谐振变换器（PFM 电压闭环与 Burst）"
+    select MOD_PFM
+    select MOD_BURST
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      从最高频率受控启动，限制保守感性频率下限，
+      软件电压 PI、PFM 调频、Burst 空白和锁存故障。
+      容性区/同步整流/磁芯过流须独立硬件实时保护。

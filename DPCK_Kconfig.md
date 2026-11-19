@@ -14,13 +14,14 @@
 | 平台与硬件后端 | 主机/Zynq/F28377S、CPU0/CPU1、trig backend、CLA、RAMFUNC/FASTDATA |
 | L0 核心 | f64 CPU 精度（独立开关）、断言 |
 | L1 基础算法 | 数学/三角/插值、LPF1/Biquad/Clarke/Park |
-| L2 控制与观测 | PI/2P2Z/3P3Z/PR/Notch、SRF/SOGI PLL、ATO/SMO、FRA、Ramp/Softstart |
-| L2 电力电子基础 | SVPWM/SPS/PFM/Burst/Interleave/死区、ADC/RMS/功率/ZCD、Threshold/Fault |
-| L3 控制应用 | 有感及无感 FOC、Buck/桥式 Boost PFC、DAB SPS；旧配置兼容阶段（折叠） |
+| L2 控制与观测 | PI/2P2Z/3P3Z/PR/Notch、SRF/SOGI PLL、ATO/SMO/Flux、FRA、Ramp/Softstart |
+| L2 电力电子基础 | SVPWM/SPS/EPS/PFM/Burst/Interleave/死区、ADC/RMS/功率/ZCD、Threshold/Fault |
+| L3 控制应用 | 有感及无感 FOC、Motor ID、Buck/桥式 Boost/图腾柱 PFC、DAB SPS/EPS、LLC、三相并网逆变；旧兼容预设（折叠） |
 | 主机验证 | Unity、PI SIL 和 PI Benchmark（仅 Host 目标可见） |
 
-**不再有顶层快速构建方案，也不为主菜单编序号。** 新工程直接在 L1/L2/L3 选择所需算法与应用，例如 `APP_BOOST_PFC=y` 仅自动选择其依赖。旧 M1/M2 阶段标志集中在「L3 控制应用 → 旧配置兼容」折叠项，供历史 defconfig 和测试使用：例如 `M2_PFC=y` 仍累计包含 M1、M2.1、M2.2。现有 `DPC_CFG_*` 配置符号及默认值保持兼容。
+**不再有顶层快速构建方案，也不为主菜单编序号。** 新工程直接在 L1/L2/L3 选择所需算法与应用，例如 `APP_BOOST_PFC=y` 仅自动选择其依赖。旧 M1/M2/M3 阶段标志集中在「L3 控制应用 → 旧配置兼容」折叠项，供历史 defconfig 和测试使用：例如 `M2_PFC=y` 仍累计包含 M1、M2.1、M2.2。现有 `DPC_CFG_*` 配置符号及默认值保持兼容。
 M3.1 新模块均独立可选：`APP_DAB_SPS` 自动启用 PI、SPS、Softstart、Fault，但不会选择 M1/M2 累计阶段；`MOD_FRA`、`MOD_PFM`、`MOD_BURST` 和 `MOD_INTERLEAVE` 可按需要单独勾选。完整集成/独立裁剪示例见 `configs/host_m3_dab_defconfig`、`configs/host_m3_dab_only_defconfig`。
+M3.2 已追加独立应用 `APP_DAB_EPS`（仅自动选择 SPS 与 EPS 调制）、`APP_LLC`、`APP_TOTEM_PFC`（仅自动选择所需 Boost PFC 核）、`APP_GRID_TIE`、`APP_MOTOR_ID`，并独立提供 `MOD_FLUX`。完整 M0–M3 兼容回归的 `M3=y` 配置见 `configs/host_m3_defconfig`，对应两核 Zynq 与 F28377S 配置均有 `*_m3_defconfig`。菜单保持分类显示，不增加顶层快速方案或数字序号。
 
 保存界面将修改当前构建目录的 `.config`。用 `cmake --build <构建目录> --target exportdefconfig` 可安全输出到该目录的 `exported_defconfig`，不修改仓库内的 `configs/*_defconfig`；`savedefconfig` 会直接回写所选择的种子。最小配置按稳定分组排序，与菜单显示位置无关。有关操作、测试和平台限制见 [README 配置章节](README.md#配置与源码导出)。
 

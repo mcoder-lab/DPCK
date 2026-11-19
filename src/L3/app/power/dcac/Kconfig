@@ -1,0 +1,15 @@
+menu "三相并网逆变控制"
+
+config APP_GRID_TIE
+    bool "三相两电平并网电流环与 LCL 电容电流阻尼"
+    select MOD_SRF_PLL
+    select MOD_PI
+    select MOD_SVPWM
+    select MOD_FAULT
+    help
+      SRF-PLL 有限连续锁定资格，dq 电流 PI 与 ωL 解耦，
+      电网电压前馈、三相 SVPWM、LCL 电容电流有源阻尼，
+      有界 LVRT/HVRT 无功优先响应。必须有外部防孤岛
+      接触器、硬件快速保护与实际电网规范合规系统。
+
+endmenu

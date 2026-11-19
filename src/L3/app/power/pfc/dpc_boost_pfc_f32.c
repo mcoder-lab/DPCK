@@ -122,6 +122,8 @@ void dpc_boost_pfc_fast_step_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_i
     }
     if ((in == NULL) || (in->enable > 1u))
     {
+        /* 输入缺失或使能非法时，必须在明确观察到停机后才能清故障。 */
+        pfc->armed = 1u;
         dpc_fault_set(&pfc->fault, DPC_FAULT_INPUT);
     }
     else if (in->enable == 0u)

@@ -57,6 +57,9 @@
 #if DPC_CFG_MOD_SMO
 #include "L2/ctrl/observer/dpc_smo_f64.h"
 #endif
+#if DPC_CFG_MOD_FLUX
+#include "L2/ctrl/observer/dpc_flux_f64.h"
+#endif
 #if DPC_CFG_MOD_FRA
 #include "L2/ctrl/observer/dpc_fra_f64.h"
 #endif
@@ -71,6 +74,9 @@
 #endif
 #if DPC_CFG_MOD_PHASE_SHIFT
 #include "L2/pe/modulation/dpc_phase_shift_f64.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT_EPS
+#include "L2/pe/modulation/dpc_phase_shift_eps_f64.h"
 #endif
 #if DPC_CFG_MOD_PFM
 #include "L2/pe/modulation/dpc_pfm_f64.h"
@@ -150,6 +156,9 @@
 #if DPC_CFG_MOD_SMO
 #include "L2/ctrl/observer/dpc_smo_f32.h"
 #endif
+#if DPC_CFG_MOD_FLUX
+#include "L2/ctrl/observer/dpc_flux_f32.h"
+#endif
 #if DPC_CFG_MOD_FRA
 #include "L2/ctrl/observer/dpc_fra_f32.h"
 #endif
@@ -164,6 +173,9 @@
 #endif
 #if DPC_CFG_MOD_PHASE_SHIFT
 #include "L2/pe/modulation/dpc_phase_shift_f32.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT_EPS
+#include "L2/pe/modulation/dpc_phase_shift_eps_f32.h"
 #endif
 #if DPC_CFG_MOD_PFM
 #include "L2/pe/modulation/dpc_pfm_f32.h"
@@ -215,6 +227,21 @@
 #endif
 #if DPC_CFG_APP_BOOST_PFC
 #include "L3/app/power/pfc/dpc_boost_pfc_f32.h"
+#endif
+#if DPC_CFG_APP_TOTEM_PFC
+#include "L3/app/power/pfc/dpc_totem_pfc_f32.h"
+#endif
+#if DPC_CFG_APP_GRID_TIE
+#include "L3/app/power/dcac/dpc_grid_tie_f32.h"
+#endif
+#if DPC_CFG_APP_MOTOR_ID
+#include "L3/app/motor/ident/dpc_motor_id_f32.h"
+#endif
+#if DPC_CFG_APP_LLC
+#include "L3/app/power/dcdc/dpc_llc_f32.h"
+#endif
+#if DPC_CFG_APP_DAB_EPS
+#include "L3/app/power/dcdc/dpc_dab_eps_f32.h"
 #endif
 #if DPC_CFG_APP_DAB_SPS
 #include "L3/app/power/dcdc/dpc_dab_sps_f32.h"

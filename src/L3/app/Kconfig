@@ -4,16 +4,18 @@ menu "PMSM 电机控制"
 
 source "src/L3/app/motor/sensor/Kconfig"
 source "src/L3/app/motor/foc/Kconfig"
+source "src/L3/app/motor/ident/Kconfig"
 endmenu
 
 menu "数字电源与 PFC"
 
 source "src/L3/app/power/dcdc/Kconfig"
 source "src/L3/app/power/pfc/Kconfig"
+source "src/L3/app/power/dcac/Kconfig"
 
 endmenu
 
-menu "旧配置兼容（M1/M2 阶段预设）"
+menu "旧配置兼容（M1/M2/M3 阶段预设）"
 
 comment "兼容已有 defconfig；新项目请直接选择算法及 L3 应用"
 
@@ -78,6 +80,25 @@ config M2
       包含 M1 与 M2 全部 f32 控制/电网算法、Buck、PFC、
       编码器/霍尔/SMO PMSM FOC。f64 由 L0 选项单独控制。
       只选择软件模块，不代表真实电源或电机已通过实板验收。
+
+config M3
+    bool "M3 隔离/并网软件程序集成验证（含 M2）"
+    select M2
+    select MOD_PHASE_SHIFT_EPS
+    select MOD_FRA
+    select MOD_PFM
+    select MOD_BURST
+    select MOD_INTERLEAVE
+    select MOD_FLUX
+    select APP_DAB_EPS
+    select APP_LLC
+    select APP_TOTEM_PFC
+    select APP_GRID_TIE
+    select APP_MOTOR_ID
+    help
+      仅用于累计软件矩阵，包含 M0–M3 的应用及算法。
+      新工程请只选择实际需要的应用，避免构建冗余模块。
+      不能代替 LLC/DAB/并网的物理安全/标准验收。
 
 endmenu
 
