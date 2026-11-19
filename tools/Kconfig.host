@@ -1,4 +1,4 @@
-menu "08 主机测试、仿真与性能基准"
+menu "主机测试、仿真与性能基准"
     depends on PLATFORM_HOST
 
 config HOST_BUILD_TESTS

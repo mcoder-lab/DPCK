@@ -1,4 +1,4 @@
-menu "03 L0 核心：数值精度与调试"
+menu "L0 核心：数值精度与调试"
 
 config PREC_F32
     bool

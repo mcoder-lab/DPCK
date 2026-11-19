@@ -1,84 +1,16 @@
 mainmenu "DPCK 配置"
 
-menu "01 快速构建方案（累计包含前序阶段）"
-
-comment "预设方案是累计的；只需单个应用可在 L3 独立选择"
-
-config M1
-    bool "M1 基础控制与应用（整套）"
-    select MOD_INTERP1D
-    select MOD_BIQUAD
-    select MOD_3P3Z
-    select MOD_ADC_CAL
-    select MOD_THRESH
-    select APP_MC_FOC
-    select APP_BUCK
-    help
-      累计构建 M1 基础控制、增量编码器 PMSM FOC 和同步 Buck。
-      如果只需要 Buck 或 FOC，请在 L3 应用中单独勾选；
-      不必开启本预设方案。
-
-config M2_GRID
-    bool "M2.1 电网同步与测量（含 M1）"
-    select M1
-    select MOD_SOGI_PLL
-    select MOD_RMS
-    select MOD_POWER
-    select MOD_ZCD
-    help
-      在 M1 整套方案之上增加 SRF/SOGI-PLL、RMS、
-      单相功率/PF 与过零检测。此处是累计阶段预设。
-      如仅需同步或测量算法，请在 L2 中单独选择。
-
-config M2_ALGORITHMS
-    bool "M2.2 补偿与观测（含 M2.1）"
-    select M2_GRID
-    select MOD_PR
-    select MOD_NOTCH
-    select MOD_ATO
-    help
-      累计包含 M2.1 的全部模块，增加准 PR、Notch 和 ATO。
-      不需要前一阶段的应用时，可直接在 L2 选择所需算法。
-
-config M2_PFC
-    bool "M2.3 桥式 Boost PFC（含前阶段）"
-    select M2_ALGORITHMS
-    select APP_BOOST_PFC
-    help
-      累计包含 M1、M2.1、M2.2，并增加桥式 Boost PFC。
-      这会同时选择以前阶段的 Buck 和编码器 FOC。
-      若只构建 PFC，请在 L3 数字电源中勾选 Boost PFC。
-
-config M2_HALL
-    bool "M2.4 霍尔 FOC（含前阶段）"
-    select M2_PFC
-    select APP_MC_HALL
-    help
-      累计包含 M2.3 的所有模块，并增加霍尔 PMSM FOC。
-      若只构建霍尔 FOC，请在 L3 电机控制中单独勾选。
-
-config M2
-    bool "M2 完整 f32 软件方案（累计全部）"
-    select M2_HALL
-    select APP_MC_SMO
-    help
-      包含 M1 与 M2 全部 f32 控制/电网算法、Buck、PFC、
-      编码器/霍尔/SMO PMSM FOC。f64 由 L0 选项单独控制。
-      只选择软件模块，不代表真实电源或电机已通过实板验收。
-
-endmenu
-
 source "port/Kconfig"
 source "src/L0/core/Kconfig"
 
-menu "04 L1 基础算法"
+menu "L1 基础算法"
 
 source "src/L1/math/Kconfig"
 source "src/L1/dsp/Kconfig"
 
 endmenu
 
-menu "05 L2 控制与观测"
+menu "L2 控制与观测"
 
 source "src/L2/ctrl/controller/Kconfig"
 source "src/L2/ctrl/observer/Kconfig"
@@ -86,7 +18,7 @@ source "src/L2/ctrl/ref/Kconfig"
 
 endmenu
 
-menu "06 L2 电力电子基础"
+menu "L2 电力电子基础"
 
 source "src/L2/pe/modulation/Kconfig"
 source "src/L2/pe/measure/Kconfig"

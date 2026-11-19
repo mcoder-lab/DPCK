@@ -44,13 +44,21 @@ class KconfigNavigationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cli = load_cli()
 
-    def test_root_has_only_eight_descriptive_menus(self):
+    def test_root_has_seven_menus_without_numbers_or_fast_build(self):
         kconf = self.cli.new_config()
         self.cli.verify(kconf)
         titles, paths = menus_and_symbols(kconf)
-        self.assertEqual(len(titles), 8)
-        for index, label in enumerate(titles, start=1):
-            self.assertTrue(label.startswith(f"{index:02d} "), label)
+        self.assertEqual(titles, [
+            "平台与硬件后端",
+            "L0 核心：数值精度与调试",
+            "L1 基础算法",
+            "L2 控制与观测",
+            "L2 电力电子基础",
+            "L3 控制应用",
+            "主机测试、仿真与性能基准",
+        ])
+        self.assertFalse(any(label[:1].isdigit() for label in titles))
+        self.assertFalse(any("快速构建方案" in label for label in titles))
         self.assertIn("MOD_LPF1", paths)
         self.assertGreaterEqual(len(kconf.unique_defined_syms), 70)
 
@@ -58,7 +66,7 @@ class KconfigNavigationTests(unittest.TestCase):
         kconf = self.cli.new_config()
         node = kconf.top_node.list
         while node is not None:
-            if node.prompt and node.prompt[0].startswith("08 "):
+            if node.prompt and node.prompt[0] == "主机测试、仿真与性能基准":
                 break
             node = node.next
         self.assertIsNotNone(node)
@@ -71,21 +79,21 @@ class KconfigNavigationTests(unittest.TestCase):
     def test_modules_have_correct_navigation_categories(self):
         _, paths = menus_and_symbols(self.cli.new_config())
         cases = {
-            "M1": ("01 ",),
-            "M2_PFC": ("01 ",),
-            "MOD_LPF1": ("04 ", "DSP"),
-            "MOD_TRANSFORM": ("04 ", "DSP"),
-            "MOD_TRIG": ("04 ", "基础数学"),
-            "MOD_PR": ("05 ", "数字控制器"),
-            "MOD_SMO": ("05 ", "角度与电机"),
-            "MOD_RAMP": ("05 ", "参考生成"),
-            "MOD_SVPWM": ("06 ", "PWM"),
-            "MOD_POWER": ("06 ", "采样校准"),
-            "MOD_FAULT": ("06 ", "软件阈值"),
-            "APP_MC_FOC": ("07 ", "PMSM", "FOC"),
-            "APP_MC_SMO": ("07 ", "PMSM", "FOC"),
-            "APP_BOOST_PFC": ("07 ", "数字电源"),
-            "HOST_BUILD_TESTS": ("08 ",),
+            "M1": ("L3 控制应用", "旧配置兼容"),
+            "M2_PFC": ("L3 控制应用", "旧配置兼容"),
+            "MOD_LPF1": ("L1 基础算法", "DSP"),
+            "MOD_TRANSFORM": ("L1 基础算法", "DSP"),
+            "MOD_TRIG": ("L1 基础算法", "基础数学"),
+            "MOD_PR": ("L2 控制与观测", "数字控制器"),
+            "MOD_SMO": ("L2 控制与观测", "角度与电机"),
+            "MOD_RAMP": ("L2 控制与观测", "参考生成"),
+            "MOD_SVPWM": ("L2 电力电子基础", "PWM"),
+            "MOD_POWER": ("L2 电力电子基础", "采样校准"),
+            "MOD_FAULT": ("L2 电力电子基础", "软件阈值"),
+            "APP_MC_FOC": ("L3 控制应用", "PMSM", "FOC"),
+            "APP_MC_SMO": ("L3 控制应用", "PMSM", "FOC"),
+            "APP_BOOST_PFC": ("L3 控制应用", "数字电源"),
+            "HOST_BUILD_TESTS": ("主机测试",),
         }
         for symbol, prefixes in cases.items():
             with self.subTest(symbol=symbol):

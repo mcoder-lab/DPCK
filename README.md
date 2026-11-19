@@ -101,22 +101,21 @@ Windows 上若 `clang-format` 没有加入 PATH，可给 `--fix` 增加 `--clang
 
 `DPC_DEFCONFIG` 选择 `configs/` 内的预设，`DPC_CONFIG_FILE` 可指向任意已有配置；不同目标平台/CPU 应使用**不同构建目录**。运行时配置会生成 `DPC_CFG_*` 头文件、CPU/CLA 源码清单及 `DPC_CONFIG_SHA256`，不要直接修改自动生成文件。
 
-### 怎么选：完整预设还是单独应用？
+### 菜单分类与应用选择
 
 `menuconfig` 与 `guiconfig` 的顶层菜单按用途组织：
 
 ```text
-01 快速构建方案（M1 → M2.1 → M2.2 → M2.3 → M2.4 → M2）
-02 平台与硬件后端（目标芯片/CPU、数学后端、CLA/快速内存）
-03 L0 核心：数值精度与调试
-04 L1 基础算法（基础数学、DSP 滤波与坐标变换）
-05 L2 控制与观测（PI/PR/Notch、PLL、ATO/SMO、Ramp）
-06 L2 电力电子基础（SVPWM、校准/功率测量、故障保护）
-07 L3 控制应用（PMSM 传感器/FOC、Buck/PFC）
-08 主机测试、仿真与性能基准（只在主机平台可见）
+平台与硬件后端（目标芯片/CPU、数学后端、CLA/快速内存）
+L0 核心：数值精度与调试
+L1 基础算法（基础数学、DSP 滤波与坐标变换）
+L2 控制与观测（PI/PR/Notch、PLL、ATO/SMO、Ramp）
+L2 电力电子基础（SVPWM、校准/功率测量、故障保护）
+L3 控制应用（PMSM 传感器/FOC、Buck/PFC）
+主机测试、仿真与性能基准（只在主机平台可见）
 ```
 
-**01 是累计构建方案**：例如选 `M2_PFC` 会包含 M1、基础电网算法、补偿算法及其 Buck/编码器 FOC 应用，适合集成验证；**如果只想构建 Boost PFC**，应到「07 → 数字电源与 PFC」单独选择 `APP_BOOST_PFC`，其必要的 PI、PLL 和功率测量模块会自动开启，其他应用不会被额外选择。同理可以单独选择 Buck、编码器/霍尔/SMO FOC。要验证完整 M2，可继续使用 `host_m2_defconfig`。改菜单不修改旧版 `DPC_CFG_*` 名称。
+顶层不再显示“快速构建方案”，使用时直接到「L3 控制应用」选择 Buck、Boost PFC 或编码器/霍尔/SMO FOC，依赖的基础算法会自动启用，不会额外选择其他应用。旧的 M1/M2 累计阶段开关仅放在「L3 控制应用 → 旧配置兼容」折叠菜单中，用于保持已有 `configs/*_defconfig` 和测试矩阵的兼容性；新工程无需选择它们。完整 M2 仍可直接使用 `host_m2_defconfig`，原有 `DPC_CFG_*` 名称不变。
 
 ### 打开、保存、导出配置
 
