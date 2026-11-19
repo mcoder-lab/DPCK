@@ -99,24 +99,53 @@ Windows 上若 `clang-format` 没有加入 PATH，可给 `--fix` 增加 `--clang
 
 ## 配置与源码导出
 
-用 `DPC_DEFCONFIG` 选择 `configs/` 中的配置，或用 `DPC_CONFIG_FILE` 指向已有配置。每种目标 ABI 使用独立构建目录。构建目标 `menuconfig`、`guiconfig` 修改当前配置，`savedefconfig` 将当前配置回写到选定的种子配置。生成头和静态库使用同一份配置，应用可比对 `DPC_CONFIG_SHA256` 和 `dpc_config_hash()`。
+`DPC_DEFCONFIG` 选择 `configs/` 内的预设，`DPC_CONFIG_FILE` 可指向任意已有配置；不同目标平台/CPU 应使用**不同构建目录**。运行时配置会生成 `DPC_CFG_*` 头文件、CPU/CLA 源码清单及 `DPC_CONFIG_SHA256`，不要直接修改自动生成文件。
 
-在已配置的构建目录中打开交互界面（Windows 的 `menuconfig` 必须在真正的交互式控制台运行，`guiconfig` 需要 Tkinter）：
+### 怎么选：完整预设还是单独应用？
 
-```sh
-cmake --build build/host --target guiconfig
-cmake --build build/host --target menuconfig
+`menuconfig` 与 `guiconfig` 的顶层菜单按用途组织：
+
+```text
+01 快速构建方案（M1 → M2.1 → M2.2 → M2.3 → M2.4 → M2）
+02 平台与硬件后端（目标芯片/CPU、数学后端、CLA/快速内存）
+03 L0 核心：数值精度与调试
+04 L1 基础算法（基础数学、DSP 滤波与坐标变换）
+05 L2 控制与观测（PI/PR/Notch、PLL、ATO/SMO、Ramp）
+06 L2 电力电子基础（SVPWM、校准/功率测量、故障保护）
+07 L3 控制应用（PMSM 传感器/FOC、Buck/PFC）
+08 主机测试、仿真与性能基准（只在主机平台可见）
 ```
 
-修改保存到该构建目录的 `.config`；如需同步回种子配置，再运行 `savedefconfig`。不要在非交互式、无终端的 CI 管道中直接启动 curses 界面。
+**01 是累计构建方案**：例如选 `M2_PFC` 会包含 M1、基础电网算法、补偿算法及其 Buck/编码器 FOC 应用，适合集成验证；**如果只想构建 Boost PFC**，应到「07 → 数字电源与 PFC」单独选择 `APP_BOOST_PFC`，其必要的 PI、PLL 和功率测量模块会自动开启，其他应用不会被额外选择。同理可以单独选择 Buck、编码器/霍尔/SMO FOC。要验证完整 M2，可继续使用 `host_m2_defconfig`。改菜单不修改旧版 `DPC_CFG_*` 名称。
+
+### 打开、保存、导出配置
+
+先配置项目，再在同一个构建目录打开界面（Windows `menuconfig` 要在交互式终端运行，`guiconfig` 需要 Tkinter）：
+
+```sh
+cmake -S . -B build/host -DDPC_DEFCONFIG=host_m2_defconfig
+cmake --build build/host --target guiconfig
+# 或：cmake --build build/host --target menuconfig
+```
+
+界面里的保存只修改 `build/host/.config`，生成的头文件和静态库下次构建会依该配置更新。**推荐先安全导出，不会修改仓库中的预设：**
+
+```sh
+cmake --build build/host --target exportdefconfig
+# 输出：build/host/exported_defconfig
+# 核对后可以自行复制为 configs/my_project_defconfig
+```
+
+`savedefconfig` 是**明确回写**命令，会覆盖当前 `DPC_DEFCONFIG` 对应的仓库文件，或 `DPC_CONFIG_FILE` 指定的外部种子；请先确认这是你的意图。最小配置使用稳定排序，避免仅因菜单改位置产生大批 Git 差异。不要在无交互终端或 CI 管道启动 curses/Tk 菜单。
 
 ```sh
 python tools/export/dpc_export.py -c configs/f2837xs_m1_defconfig -o build/export-f2837xs-m1
 python tools/ci/check_tree.py
 python tools/ci/check_configs.py
+python -m unittest discover -s tools/ci -p "test_kconfig*.py"
 python tools/codegen/gen_precision.py --check
 ```
 
-导出仅需配置和 Python，可将清单中的 CPU 源文件与 CLA 源文件分别加入 CCS 或 Vitis，包含搜索目录指向导出的 `include/`。CMake 库支持 `cmake --install`，主机和 Zynq 可通过 `find_package(dpck CONFIG REQUIRED)` 使用 `dpck::dpck`。
+导出仅需配置和 Python，可将清单中的 CPU/CLA 源文件分别加入 CCS 或 Vitis，包含搜索目录指向导出的 `include/`。CMake 库支持 `cmake --install`，主机和 Zynq 可通过 `find_package(dpck CONFIG REQUIRED)` 使用 `dpck::dpck`。
 
-[PI 算法及误差边界](docs/algorithms/L2/ctrl/controller/pi.md) · [M0 验证记录](docs/verification/m0.md) · [M1 验证记录](docs/verification/m1.md)
+[PI 算法及误差边界](docs/algorithms/L2/ctrl/controller/pi.md) · [M0 验证记录](docs/verification/m0.md) · [M1 验证记录](docs/verification/m1.md) · [Kconfig 配置说明](DPCK_Kconfig.md)

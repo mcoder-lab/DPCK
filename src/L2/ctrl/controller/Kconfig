@@ -1,7 +1,7 @@
-menu "L2 控制组件"
+menu "数字控制器与补偿器"
 
 config MOD_PI
-    bool "单精度并联 PI"
+    bool "比例积分控制器（PI，带抗饱和）"
     select MOD_BASIC
     help
       使用条件积分抗饱和。运行实现位于 L2/ctrl/controller/dpc_pi_f32.h，
@@ -20,13 +20,13 @@ config MOD_3P3Z
       两段式三阶补偿器，适合需要三阶补偿的电源控制。
 
 config MOD_PR
-    bool "准比例谐振控制器 PR"
+    bool "准比例谐振控制器（PR）"
     select MOD_2P2Z
     help
       使用有限谐振带宽及实际施加输出反馈的双线性补偿器。
 
 config MOD_NOTCH
-    bool "二阶数字陷波器"
+    bool "二阶陷波滤波器（Notch）"
     select MOD_BIQUAD
     help
       零点阻尼小于极点阻尼，初始化验证严格 Schur 稳定。

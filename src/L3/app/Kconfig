@@ -1,8 +1,16 @@
-menu "L3 应用"
+menu "07 L3 控制应用"
+
+menu "PMSM 电机控制"
 
 source "src/L3/app/motor/sensor/Kconfig"
 source "src/L3/app/motor/foc/Kconfig"
+endmenu
+
+menu "数字电源与 PFC"
+
 source "src/L3/app/power/dcdc/Kconfig"
 source "src/L3/app/power/pfc/Kconfig"
+
+endmenu
 
 endmenu

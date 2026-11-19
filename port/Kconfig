@@ -1,4 +1,6 @@
-menu "平台与数学后端"
+menu "02 平台与硬件后端"
+
+menu "目标平台与运行核心"
 
 choice PLATFORM
     prompt "目标平台"
@@ -73,13 +75,18 @@ config CORE_CPU1
 
 endchoice
 
+endmenu
+
+menu "数值运算后端"
+
 choice BACKEND_TRIG
     prompt "单精度三角函数后端"
     default BACKEND_TRIG_TMU if HW_HAS_TMU
     default BACKEND_TRIG_POLY if PLATFORM_ZYNQ7000
     default BACKEND_TRIG_LIBM
     help
-      选择运行时后端。TMU 只在支持的 C28x 编译配置可用。
+      根据目标平台选择 libm、多项式或 C28x TMU。
+      此设置只影响 f32 三角函数；L1/L2 f64 使用双精度数学后端。
 
 config BACKEND_TRIG_LIBM
     bool "C 数学库"
@@ -87,17 +94,21 @@ config BACKEND_TRIG_LIBM
       使用 port/generic 中的 C 数学库封装。
 
 config BACKEND_TRIG_POLY
-    bool "通用多项式"
+    bool "通用固定阶多项式（无 trig 库调用）"
     help
       使用 port/generic 中固定阶数的 Horner 多项式。开方仍由目标库或硬件实现。
 
 config BACKEND_TRIG_TMU
-    bool "TI TMU"
+    bool "TI C28x TMU 硬件指令"
     depends on HW_HAS_TMU
     help
       在 port/c28x 中使用硬件三角函数，降低软件库调用开销。
 
 endchoice
+
+endmenu
+
+menu "硬件加速与快速内存"
 
 config ENABLE_CLA
     bool "启用 CLA 编译"
@@ -131,5 +142,7 @@ config SECT_FASTDATA_NAME
     default ".dpc_fast_data"
     help
       由 dpc_compiler.h 使用，典型用途是把热点实例置于片上 RAM。
+
+endmenu
 
 endmenu

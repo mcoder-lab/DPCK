@@ -1,27 +1,31 @@
-menu "L2 电网同步观测"
+menu "电网锁相与同步（PLL）"
 
 config MOD_SRF_PLL
-    bool "SRF-PLL 正交同步环"
+    bool "同步旋转坐标系锁相环（SRF-PLL）"
     select MOD_PI
     select MOD_TRANSFORM
     help
       以归一化 αβ 输入进行 Park-q 锁相，PI 输出频率偏移；固定采样时间。
 
 config MOD_SOGI_PLL
-    bool "单相 SOGI-PLL"
+    bool "单相正交信号锁相环（SOGI-PLL）"
     select MOD_SRF_PLL
     help
       双线性 SOGI 以标称频率产生正交量，与 SRF-PLL 构成单相锁相环。
 
+endmenu
+
+menu "角度与电机状态观测"
+
 config MOD_ATO
-    bool "角度跟踪观测器 ATO"
+    bool "角度跟踪观测器（ATO）"
     select MOD_PI
     select MOD_ANGLE
     help
       用周期角差驱动有正负限速的 PI 及积分式角度预测。
 
 config MOD_SMO
-    bool "PMSM 反电势滑模观测器 SMO"
+    bool "PMSM 反电势滑模观测器（SMO）"
     select MOD_SRF_PLL
     help
       有界饱和注入、低通反电势和 SRF-PLL，速度升起后才有效。

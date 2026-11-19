@@ -1,4 +1,4 @@
-menu "L0 核心"
+menu "03 L0 核心：数值精度与调试"
 
 config PREC_F32
     bool
@@ -9,14 +9,17 @@ config ENABLE_F64
     default y if PLATFORM_ZYNQ7000
     default n
     help
-      L1/L2 的 f32 主源生成双精度镜像；Zynq 硬件支持。
-      F28377S 只有 FPU32，若手工启用将软件模拟 double，禁止用于快速 ISR 或 CLA。
+      开启后同时编译 L1/L2 的 f64 CPU 双精度算法。
+      Zynq 使用硬件双精度，主机可按需开启。
+      F28377S 只有 FPU32，手动启用会使用软件模拟 double，
+      严禁在快速 ISR/CLA 中使用双精度热点算法。
 
 config DEBUG_ASSERT_LEVEL
     int "断言级别"
     range 0 2
     default 0
     help
-      dpc_assert.h 使用此选项。0 省去检查，1 调用用户回调，2 回调后停机。
+      dpc_assert.h 使用此选项：0 关闭，1 报告到用户回调，2 回调后停机。
+      此选项不能代替硬件快速保护或软件应用层输入校验。
 
 endmenu

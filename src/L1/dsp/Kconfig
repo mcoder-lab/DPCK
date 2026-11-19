@@ -1,10 +1,12 @@
+menu "DSP 滤波与坐标变换"
+
 config MOD_LPF1
-    bool "一阶低通"
+    bool "一阶低通滤波器（LPF1）"
     help
       后向欧拉离散。初始化在 CPU，运行函数可编译至 CLA。
 
 config MOD_BIQUAD
-    bool "二阶节"
+    bool "二阶数字滤波器（Biquad）"
     help
       稳定系数检查与 DF2T 单拍算法。
 
@@ -12,4 +14,6 @@ config MOD_TRANSFORM
     bool "Clarke/Park 变换"
     select MOD_TRIG
     help
-      三相、静止及旋转坐标系之间的变换。
+      三相、静止及旋转坐标系之间的变换。选择后自动启用正弦与余弦。
+
+endmenu

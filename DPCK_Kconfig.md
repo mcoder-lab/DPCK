@@ -5,6 +5,27 @@
 
 ---
 
+## 现行配置菜单（2026-11-19）
+
+本节描述已经实现且通过自动测试的配置界面；文档下方保留的 v1.0 菜单规划含未实现的未来模块，不应当当成当前可选项。具体可选符号与依赖以 `Kconfig` 及各模块同目录 `Kconfig` 为准。
+
+| 主菜单 | 可配置项目 |
+|---|---|
+| 01 快速构建方案 | M1、M2.1 电网基础、M2.2 补偿、M2.3 PFC、M2.4 霍尔、完整 M2；**所有预设按阶段累计** |
+| 02 平台与硬件后端 | 主机/Zynq/F28377S、CPU0/CPU1、trig backend、CLA、RAMFUNC/FASTDATA |
+| 03 L0 核心 | f64 CPU 精度（独立开关）、断言 |
+| 04 L1 基础算法 | 数学/三角/插值、LPF1/Biquad/Clarke/Park |
+| 05 L2 控制与观测 | PI/2P2Z/3P3Z/PR/Notch、SRF/SOGI PLL、ATO/SMO、Ramp/Softstart |
+| 06 L2 电力电子基础 | SVPWM/死区、ADC/RMS/功率/ZCD、Threshold/Fault |
+| 07 L3 控制应用 | 位置传感器/有感及无感 FOC、Buck/桥式 Boost PFC |
+| 08 主机验证 | Unity、PI SIL 和 PI Benchmark（仅 Host 目标可见） |
+
+**独立应用与累计方案的区别**：选择 `APP_BOOST_PFC=y` 只会自动选中其依赖模块；选择 `M2_PFC=y` 则累计 M1、M2.1、M2.2，因此还包含 Buck 与编码器 FOC。对于裁剪库体积的产品工程，应优先在 L3 单独选择应用；测试里程碑时使用 01 的预设。现有全部 `DPC_CFG_*` 配置符号和默认值保持兼容。
+
+保存界面将修改当前构建目录的 `.config`。用 `cmake --build <构建目录> --target exportdefconfig` 可安全输出到该目录的 `exported_defconfig`，不修改仓库内的 `configs/*_defconfig`；`savedefconfig` 会直接回写所选择的种子。最小配置按稳定分组排序，与菜单显示位置无关。有关操作、测试和平台限制见 [README 配置章节](README.md#配置与源码导出)。
+
+---
+
 ## 1. 目标
 
 1. **Kconfig 是整个库唯一的配置来源**。平台、精度、数学后端、代码段放置、调试选项、模块启用、模块容量参数，全部在 Kconfig 里配置。生成的头文件不允许手改。

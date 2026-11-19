@@ -1,11 +1,15 @@
+menu "参考生成与软启动"
+
 config MOD_RAMP
-    bool "参考斜坡"
+    bool "参考值升降斜率限制（Ramp）"
     select MOD_BASIC
     help
       分别限制参考上升和下降速率。
 
 config MOD_SOFTSTART
-    bool "线性软启动"
+    bool "线性软启动（Softstart）"
     select MOD_RAMP
     help
-      从零按固定斜率升到目标。
+      从零按固定斜率升到目标，自动启用 Ramp 参考斜坡。
+
+endmenu

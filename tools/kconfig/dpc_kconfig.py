@@ -129,6 +129,63 @@ def generate(kconf, output):
     write_text(generated / "dpc_sources_cla.txt", "".join(f"{entry}\n" for entry in cla))
 
 
+def stable_defconfig_order(contents):
+    """Keep preset files reviewable when menu placement changes.
+
+    Minimal Kconfig files contain assignments and optional '# ... is not set'
+    lines. Sort only by stable functional groups; keep source order within a
+    group, so adding/rearranging UI menus cannot churn all existing presets.
+    """
+    import re
+
+    def group(line):
+        match = re.match(r"(?:# )?DPC_CFG_([A-Z0-9_]+)(?:=| is not set)", line)
+        if match is None:
+            return (99, 0)
+        symbol = match.group(1)
+        if symbol.startswith("PLATFORM_"):
+            return (0, 0)
+        if symbol.startswith("CORE_"):
+            return (1, 0)
+        if symbol.startswith("BACKEND_"):
+            return (2, 0)
+        if symbol == "ENABLE_CLA":
+            return (3, 0)
+        if symbol.startswith("SECT_RAMFUNC"):
+            return (4, 0)
+        if symbol.startswith("SECT_FASTDATA"):
+            return (4, 1)
+        if symbol == "ENABLE_F64":
+            return (5, 0)
+        if symbol.startswith("DEBUG_"):
+            return (6, 0)
+        if symbol.startswith("MOD_"):
+            return (7, 0)
+        if symbol.startswith("APP_"):
+            return (8, 0)
+        if symbol.startswith("CLA_MOD_"):
+            return (9, 0)
+        if symbol.startswith("HOST_"):
+            return (10, 0)
+        if symbol == "M1" or symbol.startswith("M2"):
+            return (11, 0)
+        return (12, 0)
+
+    lines = contents.splitlines()
+    return "\n".join(sorted(lines, key=group)) + ("\n" if lines else "")
+
+
+def save_min_config(kconf, path):
+    """Export a compact, stable config without rewriting an identical seed."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as temporary:
+        draft = Path(temporary) / "defconfig"
+        kconf.write_min_config(str(draft))
+        content = stable_defconfig_order(draft.read_text(encoding="utf-8"))
+    write_text(path, content)
+
+
 def automatic(kconf, mode, seed):
     kconf.syms["PLATFORM_HOST"].set_value(2)
     rng = random.Random(seed)
@@ -172,13 +229,14 @@ def main():
             guiconfig.menuconfig(kconf)
         kconf = new_config()
         kconf.load_config(str(dotconfig))
+        print(f"DPCK {args.command}: configuration saved to {dotconfig}")
+        print("To export without editing tracked presets, run the exportdefconfig CMake target.")
 
     if args.command == "savedefconfig":
         if args.file is None:
             parser.error("savedefconfig requires an output file")
         verify(kconf)
-        args.file.parent.mkdir(parents=True, exist_ok=True)
-        kconf.write_min_config(str(args.file))
+        save_min_config(kconf, args.file)
     else:
         generate(kconf, output)
         kconf.write_config(str(dotconfig), save_old=False)

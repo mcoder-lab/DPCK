@@ -1,9 +1,12 @@
 config APP_BOOST_PFC
-    bool "单相桥式 Boost PFC"
+    bool "单相桥式升压功率因数校正（Boost PFC）"
     select MOD_SOGI_PLL
     select MOD_POWER
     select MOD_PI
     select MOD_SOFTSTART
     select MOD_FAULT
     help
-      平均电流内环、慢速母线 PI、占空比前馈；外部 BSP 必须提供同步许可和硬件关断。
+      平均电流内环、慢速母线 PI、占空比前馈。
+      仅自动选择此应用需要的 PLL、功率测量及控制基础模块，
+      不自动引入 Buck、PMSM FOC 或完整 M2 累计阶段。
+      外部 BSP 必须提供电网同步许可和硬件快速关断。

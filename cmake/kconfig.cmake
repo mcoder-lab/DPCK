@@ -40,3 +40,7 @@ endforeach()
 add_custom_target(savedefconfig
     COMMAND ${dpc_cli} savedefconfig "${dpc_seed}" -o "${DPC_BUILD}"
     USES_TERMINAL VERBATIM)
+# 不修改仓库里的 configs/*_defconfig，先安全导出当前最小配置。
+add_custom_target(exportdefconfig
+    COMMAND ${dpc_cli} savedefconfig "${DPC_BUILD}/exported_defconfig" -o "${DPC_BUILD}"
+    USES_TERMINAL VERBATIM)

@@ -1,22 +1,26 @@
+menu "采样校准、有效值及功率测量"
+
 config MOD_ADC_CAL
-    bool "ADC 线性校正"
+    bool "ADC 增益与偏置校正（ADC Cal）"
     help
       使用增益和零点转换原始样本。
 
 config MOD_RMS
-    bool "RMS 平方均值估计"
+    bool "均方根有效值估计（RMS）"
     select MOD_LPF1
     help
       指数平方均值快速更新，慢速读取时取平方根。
 
 config MOD_POWER
-    bool "单相功率及功率因数估计"
+    bool "单相有功功率与功率因数（Power/PF）"
     select MOD_LPF1
     select MOD_BASIC
     help
       同拍电压电流指数平均，不在快速环中计算平方根或除法。
 
 config MOD_ZCD
-    bool "过零检测和滞回"
+    bool "带滞回的过零检测（ZCD）"
     help
       对称双阈值，首次确定极性不产生过零事件。
+
+endmenu

@@ -1,17 +1,23 @@
+menu "08 主机测试、仿真与性能基准"
+    depends on PLATFORM_HOST
+
 config HOST_BUILD_TESTS
-    bool "构建主机测试"
+    bool "构建单元测试与黄金向量回归（Unity）"
     depends on PLATFORM_HOST && MOD_PI
     help
-      构建 Unity 测试、PI 黄金向量比对和长时间数值回归，产物仅供主机验证。
+      构建 Unity 测试、黄金向量和数值稳定性回归。
+      M1/M2 阶段测试还需要开启对应的累计阶段方案；仅供主机验证。
 
 config HOST_BUILD_SIL
-    bool "构建 PI 闭环仿真"
+    bool "构建 PI 演示闭环仿真及 CSV 输出"
     depends on PLATFORM_HOST && MOD_PI
     help
       sim/runner 使用一阶对象运行 PI 闭环，输出 CSV，产物仅供主机验证。
 
 config HOST_BUILD_BENCHMARK
-    bool "构建主机 PI 基准"
+    bool "构建 PI 执行时间基准测试"
     depends on PLATFORM_HOST && MOD_PI
     help
       benchmark/cases 下的用例测量 PI 批量执行时间，产物仅供主机验证。
+
+endmenu

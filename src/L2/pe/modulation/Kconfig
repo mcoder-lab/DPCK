@@ -1,12 +1,16 @@
+menu "PWM 调制与死区补偿"
+
 config MOD_SVPWM
-    bool "最小最大值 SVPWM"
+    bool "空间矢量脉宽调制（SVPWM）"
     select MOD_BASIC
     select MOD_TRANSFORM
     help
       用于三相两电平调制，可在 CLA 执行。
 
 config MOD_DEADTIME_COMP
-    bool "电流极性死区补偿"
+    bool "三相电流极性死区补偿（Deadtime）"
     select MOD_BASIC
     help
-      对电流过零使用线性连续过渡。
+      对电流过零使用线性连续过渡，输出可用于逆变器死区校正。
+
+endmenu
