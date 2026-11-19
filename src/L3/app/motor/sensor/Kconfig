@@ -3,3 +3,9 @@ config MOD_ENC_INC
     select MOD_ANGLE
     help
       从计数换算电角度，处理计数器跨零并用差分测速。
+
+config MOD_HALL
+    bool "三路霍尔传感器"
+    select MOD_ANGLE
+    help
+      120 度 Hall 相邻序列、双向边沿测速、扇区内角度预测和非法跳变检测。

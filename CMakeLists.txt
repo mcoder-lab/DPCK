@@ -84,7 +84,11 @@ if(DPC_CFG_HOST_BUILD_SIL)
 endif()
 
 install(TARGETS dpck EXPORT dpckTargets ARCHIVE DESTINATION lib)
-install(DIRECTORY include/ DESTINATION include FILES_MATCHING PATTERN "*.h"
-        PATTERN "*_f64.h" EXCLUDE)
+if(DPC_CFG_ENABLE_F64)
+    install(DIRECTORY include/ DESTINATION include FILES_MATCHING PATTERN "*.h")
+else()
+    install(DIRECTORY include/ DESTINATION include FILES_MATCHING PATTERN "*.h"
+            PATTERN "*_f64.h" EXCLUDE)
+endif()
 install(FILES "${DPC_BUILD}/generated/L0/core/dpc_autoconf.h" DESTINATION include/L0/core)
 install(EXPORT dpckTargets NAMESPACE dpck:: FILE dpckConfig.cmake DESTINATION lib/cmake/dpck)

@@ -18,13 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIRS = ("include", "src", "port", "test", "sim", "benchmark")
 SOURCE_SUFFIXES = {".c", ".h", ".cpp", ".cla"}
 LINE_LIMIT = 120
-# Golden vectors are generated separately. Only these existing f64 files mirror f32.
+# Golden vectors and L1/L2 f64 mirrors are generated independently.
 GENERATED_DIRS = {("test", "golden")}
-GENERATED_MIRRORS = {
-    "include/L1/math/dpc_basic_f64.h",
-    "include/L2/ctrl/controller/dpc_pi_f64.h",
-    "src/L2/ctrl/controller/dpc_pi_f64.c",
-}
 MEMBER = re.compile(r"^(?P<declaration> +\S.*?;)[ \t]+(?P<comment>/\*\*<.*\*/)$")
 
 
@@ -39,7 +34,9 @@ def source_files():
 
 
 def is_generated(file):
-    return file.relative_to(ROOT).as_posix() in GENERATED_MIRRORS
+    relative = file.relative_to(ROOT).parts
+    return (len(relative) > 2 and relative[0] in ("include", "src")
+            and relative[1] in ("L1", "L2") and file.name.endswith(("_f64.h", "_f64.c")))
 
 
 def member_columns(content):

@@ -13,4 +13,17 @@ config MOD_SOGI_PLL
     help
       双线性 SOGI 以标称频率产生正交量，与 SRF-PLL 构成单相锁相环。
 
+config MOD_ATO
+    bool "角度跟踪观测器 ATO"
+    select MOD_PI
+    select MOD_ANGLE
+    help
+      用周期角差驱动有正负限速的 PI 及积分式角度预测。
+
+config MOD_SMO
+    bool "PMSM 反电势滑模观测器 SMO"
+    select MOD_SRF_PLL
+    help
+      有界饱和注入、低通反电势和 SRF-PLL，速度升起后才有效。
+
 endmenu

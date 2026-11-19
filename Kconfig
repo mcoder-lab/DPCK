@@ -35,3 +35,34 @@ config M2_GRID
     help
       启用 M1 和 M2 第一组电网同步、RMS、功率及过零检测算法。
       不包含尚未完成的 PFC、无感电机与 f64 全量交付。
+
+config M2_ALGORITHMS
+    bool "构建 M2 扩展补偿与观测算法"
+    select M2_GRID
+    select MOD_PR
+    select MOD_NOTCH
+    select MOD_ATO
+    help
+      在电网同步与测量基础上添加准 PR、陷波器与角度跟踪器。
+
+config M2_PFC
+    bool "构建 M2 桥式 Boost PFC 纵向切片"
+    select M2_ALGORITHMS
+    select APP_BOOST_PFC
+    help
+      电网同步、测量和带完整故障互锁的桥式 Boost PFC。
+
+config M2_HALL
+    bool "构建 M2 霍尔电机 FOC 切片"
+    select M2_PFC
+    select APP_MC_HALL
+    help
+      M2 已交付电网算法及桥式 PFC，加上霍尔六扇区 PMSM FOC。
+
+config M2
+    bool "构建 M2 全部 f32 算法与应用"
+    select M2_HALL
+    select APP_MC_SMO
+    help
+      包含 SMO/I-f 无感 FOC、霍尔、桥式 PFC 和电网同步控制算法。
+      本项只选择软件模块，实际功率和电机上板验收仍必须另行测试。

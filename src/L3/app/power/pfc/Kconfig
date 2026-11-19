@@ -1,0 +1,9 @@
+config APP_BOOST_PFC
+    bool "单相桥式 Boost PFC"
+    select MOD_SOGI_PLL
+    select MOD_POWER
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      平均电流内环、慢速母线 PI、占空比前馈；外部 BSP 必须提供同步许可和硬件关断。

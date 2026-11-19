@@ -15,6 +15,27 @@
 #include "dpc_m2_grid_checks.h"
 #endif
 
+#if DPC_CFG_M2_ALGORITHMS
+#include "dpc_m2_control_checks.h"
+#endif
+
+#if DPC_CFG_M2_PFC
+#include "dpc_m2_pfc_checks.h"
+#endif
+
+#if DPC_CFG_M2_HALL
+#include "dpc_m2_hall_checks.h"
+#endif
+
+#if DPC_CFG_M2
+#include "dpc_m2_smo_checks.h"
+#include "dpc_m2_validation_checks.h"
+#endif
+
+#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+#include "dpc_m2_f64_checks.h"
+#endif
+
 static uint32_t dpc_semihost(uint32_t command, const void *argument)
 {
     /* ARM 状态下 SVC 0x123456 由 QEMU 捕获；仅测试固件使用。 */
@@ -76,6 +97,65 @@ static uint32_t dpc_report_m2(void)
 }
 #endif
 
+#if DPC_CFG_M2_ALGORITHMS
+static uint32_t dpc_report_m2_control(void)
+{
+    const uint32_t contracts = dpc_test_m2_control_contracts();
+    const uint32_t golden    = dpc_test_m2_control_golden();
+    const uint32_t dynamics  = dpc_test_m2_control_dynamics();
+    dpc_report("DPCK M2 control contracts: 0x", contracts);
+    dpc_report("DPCK M2 control golden: 0x", golden);
+    dpc_report("DPCK M2 control dynamics: 0x", dynamics);
+    return contracts | golden | dynamics;
+}
+#endif
+
+#if DPC_CFG_M2_PFC
+static uint32_t dpc_report_m2_pfc(void)
+{
+    const uint32_t contracts   = dpc_test_m2_pfc_contracts();
+    const uint32_t closed_loop = dpc_test_m2_pfc_sil();
+    dpc_report("DPCK M2 PFC contracts: 0x", contracts);
+    dpc_report("DPCK M2 PFC SIL: 0x", closed_loop);
+    return contracts | closed_loop;
+}
+#endif
+
+#if DPC_CFG_M2_HALL
+static uint32_t dpc_report_m2_hall(void)
+{
+    const uint32_t contracts   = dpc_test_m2_hall_contracts();
+    const uint32_t closed_loop = dpc_test_m2_hall_sil();
+    dpc_report("DPCK M2 Hall contracts: 0x", contracts);
+    dpc_report("DPCK M2 Hall SIL: 0x", closed_loop);
+    return contracts | closed_loop;
+}
+#endif
+
+#if DPC_CFG_M2
+static uint32_t dpc_report_m2_smo(void)
+{
+    const uint32_t contracts   = dpc_test_m2_smo_contracts();
+    const uint32_t closed_loop = dpc_test_m2_smo_sil();
+    const uint32_t parameters  = dpc_test_m2_validation_matrix();
+    dpc_report("DPCK M2 params: 0x", parameters);
+    dpc_report("DPCK M2 SMO contracts: 0x", contracts);
+    dpc_report("DPCK M2 SMO startup SIL: 0x", closed_loop);
+    return contracts | closed_loop | parameters;
+}
+#endif
+
+#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+static uint32_t dpc_report_m2_f64(void)
+{
+    const uint32_t numeric   = dpc_test_m2_f64_numeric();
+    const uint32_t observers = dpc_test_m2_f64_observers();
+    dpc_report("DPCK M2 f64 numeric: 0x", numeric);
+    dpc_report("DPCK M2 f64 observers: 0x", observers);
+    return numeric | observers;
+}
+#endif
+
 int main(void)
 {
     const uint32_t golden    = dpc_test_pi_golden();
@@ -93,6 +173,21 @@ int main(void)
 #if DPC_CFG_M2_GRID
     failed |= dpc_report_m2();
 #endif
+#if DPC_CFG_M2_ALGORITHMS
+    failed |= dpc_report_m2_control();
+#endif
+#if DPC_CFG_M2_PFC
+    failed |= dpc_report_m2_pfc();
+#endif
+#if DPC_CFG_M2_HALL
+    failed |= dpc_report_m2_hall();
+#endif
+#if DPC_CFG_M2
+    failed |= dpc_report_m2_smo();
+#endif
+#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+    failed |= dpc_report_m2_f64();
+#endif
     const uint32_t exit_args[2] = {0x20026u, (failed == 0u) ? 0u : 1u};
     if (exit_args[1] == 0u)
     {
@@ -102,6 +197,9 @@ int main(void)
 #endif
 #if DPC_CFG_M2_GRID
         (void)dpc_semihost(0x04u, "DPCK M2 GRID PASS\n");
+#endif
+#if DPC_CFG_M2
+        (void)dpc_semihost(0x04u, "DPCK M2 FULL PASS\n");
 #endif
     }
     (void)dpc_semihost(0x20u, exit_args);

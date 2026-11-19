@@ -17,6 +17,7 @@ extern "C" {
 #define DPC_FAULT_OVERVOLTAGE UINT32_C(0x08)
 #define DPC_FAULT_ENCODER UINT32_C(0x10)
 #define DPC_FAULT_NUMERIC UINT32_C(0x20)
+#define DPC_FAULT_ESTIMATOR UINT32_C(0x40)
 
 /** 锁存故障。调用方负责串行化访问。 */
 typedef struct

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Generate/check f64 mirrors of the M0 f32 PI slice. f64 is not a M0 public option."""
+"""Generate/check f64 mirrors of all L1/L2 f32 C APIs for M2."""
 
 import argparse
 from pathlib import Path
@@ -7,10 +7,12 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-F32_FILES = (
-    "include/L1/math/dpc_basic_f32.h",
-    "include/L2/ctrl/controller/dpc_pi_f32.h",
-    "src/L2/ctrl/controller/dpc_pi_f32.c",
+# Only L1/L2 CPU APIs: do not translate CLA-specific headers or L3 applications.
+F32_FILES = tuple(
+    path.relative_to(ROOT).as_posix()
+    for folder in ("include/L1", "include/L2", "src/L1", "src/L2")
+    for path in sorted((ROOT / folder).rglob("dpc_*_f32.*"))
+    if path.suffix in (".h", ".c") and not path.name.startswith("dpc_cla_")
 )
 FLOAT_LITERAL = re.compile(r"\b(\d+\.\d+(?:[eE][+-]?\d+)?)f\b")
 F32_ONLY = re.compile(
@@ -26,7 +28,14 @@ def translate(source):
         raise ValueError(f"unterminated f32-only block: {source}")
     content = FLOAT_LITERAL.sub(r"\1", content)
     content = content.replace("_f32", "_f64").replace("_F32", "_F64")
+    content = content.replace('"L0/core/dpc_math_backend.h"', '"L0/core/dpc_math_backend_f64.h"')
     content = re.sub(r"\bFLT_MAX\b", "DBL_MAX", content)
+    content = re.sub(r"\bFLT_MIN\b", "DBL_MIN", content)
+    content = re.sub(r"\bFLT_EPSILON\b", "DBL_EPSILON", content)
+    # The translated double-precision path is CPU-only, including on F28377S.
+    content = content.replace("支持 CLA", "仅 CPU 双精度执行")
+    content = content.replace("CLA 由移植层提供固定阶数多项式。", "双精度仅在 CPU 计算。")
+    content = content.replace("CLA 上由 BSP", "CPU 上由 BSP")
     content = content.replace("单精度", "双精度")
     first_line, _, rest = content.partition("\n")
     return f"{first_line}\n/* 本文件由 tools/codegen/gen_precision.py 生成，源文件 {source.name}。 */\n{rest}"

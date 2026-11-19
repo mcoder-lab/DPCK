@@ -19,6 +19,18 @@ config MOD_3P3Z
     help
       两段式三阶补偿器，适合需要三阶补偿的电源控制。
 
+config MOD_PR
+    bool "准比例谐振控制器 PR"
+    select MOD_2P2Z
+    help
+      使用有限谐振带宽及实际施加输出反馈的双线性补偿器。
+
+config MOD_NOTCH
+    bool "二阶数字陷波器"
+    select MOD_BIQUAD
+    help
+      零点阻尼小于极点阻尼，初始化验证严格 Schur 稳定。
+
 config CLA_MOD_PI
     bool "在 CLA 上构建 PI"
     depends on ENABLE_CLA

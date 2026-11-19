@@ -31,6 +31,8 @@ typedef struct
     dpc_f32_t    theta;     /**< 估计角度 [rad]，范围 [0,2π)。 */
     dpc_f32_t    omega;     /**< 估计角频率 [rad/s]。 */
     dpc_f32_t    omega_nom; /**< 标称角频率 [rad/s]。 */
+    dpc_f32_t    q_error;   /**< 最近 Park-q 误差，无量纲，供上层失锁监控。 */
+    dpc_f32_t    d_axis;    /**< 最近 Park-d 同相投影，用于避免反向锁定。 */
 } dpc_srf_pll_f32_t;
 
 #if !DPC_TARGET_CLA
@@ -55,7 +57,9 @@ DPC_FORCE_INLINE dpc_f32_t dpc_srf_pll_run_f32(dpc_srf_pll_f32_t *pll, const dpc
     dpc_dq_f32_t     dq;
     dpc_trig_sincos_f32(pll->theta, &trig);
     dpc_park_f32(ab, &trig, &dq);
-    pll->omega = pll->omega_nom + dpc_pi_run_f32(&pll->loop, dq.q);
+    pll->d_axis  = dq.d;
+    pll->q_error = dq.q;
+    pll->omega   = pll->omega_nom + dpc_pi_run_f32(&pll->loop, dq.q);
     pll->theta += pll->omega * pll->ts;
     if (pll->theta >= DPC_M_TWO_PI_F32)
     {

@@ -15,6 +15,22 @@ config APP_MC_FOC
     help
       带速度外环及采样有效性与故障锁存。
 
+config APP_MC_HALL
+    bool "霍尔角度 PMSM FOC"
+    select MOD_HALL
+    select MOD_FOC_CURRENT
+    select MOD_FAULT
+    help
+      利用共享的 d/q 电流控制器、Hall 速度与速度 PI 运行。
+
+config APP_MC_SMO
+    bool "SMO 无感 FOC 与 I/f 启动"
+    select MOD_SMO
+    select MOD_FOC_CURRENT
+    select MOD_FAULT
+    help
+      对齐、I/f 加速、观测器闭环接管和估计故障锁存。
+
 config CLA_MOD_FOC_CURRENT
     bool "在 CLA 上构建 FOC 电流环"
     depends on ENABLE_CLA && MOD_FOC_CURRENT

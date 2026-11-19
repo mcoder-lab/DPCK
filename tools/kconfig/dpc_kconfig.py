@@ -84,6 +84,11 @@ def sources(values):
         elif selected and symbol.startswith("CLA_MOD_"):
             module = symbol.removeprefix("CLA_MOD_").lower()
             cla.append(module_source(f"dpc_cla_{module}_f32", ".cla"))
+    if values["ENABLE_F64"]:
+        cpu.append("port/generic/dpc_math_f64.c")
+        cpu.extend(source.replace("_f32.c", "_f64.c")
+                   for source in tuple(cpu)
+                   if source.startswith(("src/L1/", "src/L2/")) and source.endswith("_f32.c"))
     for source in cpu + cla:
         if not (ROOT / source).is_file():
             raise ValueError(f"configuration selected missing source: {source}")

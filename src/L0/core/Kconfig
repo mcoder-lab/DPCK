@@ -4,6 +4,14 @@ config PREC_F32
     bool
     default y
 
+config ENABLE_F64
+    bool "启用 L1/L2 CPU 双精度算法"
+    default y if PLATFORM_ZYNQ7000
+    default n
+    help
+      L1/L2 的 f32 主源生成双精度镜像；Zynq 硬件支持。
+      F28377S 只有 FPU32，若手工启用将软件模拟 double，禁止用于快速 ISR 或 CLA。
+
 config DEBUG_ASSERT_LEVEL
     int "断言级别"
     range 0 2

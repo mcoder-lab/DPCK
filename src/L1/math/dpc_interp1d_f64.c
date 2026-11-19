@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* 本文件由 tools/codegen/gen_precision.py 生成，源文件 dpc_interp1d_f32.c。 */
+/** @file dpc_interp1d_f64.c
+ *  @brief 等距线性插值，索引转换前做端点保护。
+ */
+#include "L1/math/dpc_interp1d_f64.h"
+#include "L0/core/dpc_finite.h"
+#include <stddef.h>
+
+dpc_status_t dpc_interp1d_init_f64(dpc_interp1d_f64_t *table, const dpc_f64_t *values, uint32_t count, dpc_f64_t x0,
+                                   dpc_f64_t step)
+{
+    if (table == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_interp1d_f64_t empty = {0};
+    *table                         = empty;
+    if ((values == NULL) || !dpc_isfinite_f64(x0) || !dpc_isfinite_f64(step))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((count < 2u) || (count > 65536u) || (step < DBL_MIN) || (x0 < -0.25 * DBL_MAX) || (x0 > 0.25 * DBL_MAX))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t intervals = (dpc_f64_t)(count - 1u);
+    if (step > 0.25 * DBL_MAX / intervals)
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t x_last = x0 + intervals * step;
+    if (x_last <= x0)
+    {
+        return DPC_ERR_RANGE;
+    }
+    for (uint32_t index = 0u; index < count; ++index)
+    {
+        /* 相邻点相减后仍须可表示。 */
+        if (!dpc_isfinite_f64(values[index]) || (values[index] > 0.5 * DBL_MAX) || (values[index] < -0.5 * DBL_MAX))
+        {
+            return DPC_ERR_RANGE;
+        }
+    }
+    table->values   = values;
+    table->count    = count;
+    table->x0       = x0;
+    table->x_last   = x_last;
+    table->inv_step = 1.0 / step;
+    return DPC_OK;
+}
+
+dpc_f64_t dpc_interp1d_run_f64(const dpc_interp1d_f64_t *table, dpc_f64_t x)
+{
+    if (!dpc_isfinite_f64(x) || (x <= table->x0))
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    if (x >= table->x_last)
+    {
+        return table->values[last];
+    }
+    /* 范围已在初始化和两端检查处限定；浮点舍入可能把索引推到末点。 */
+    const dpc_f64_t position = (x - table->x0) * table->inv_step;
+    if (position >= (dpc_f64_t)last)
+    {
+        return table->values[last];
+    }
+    const uint32_t  index    = (uint32_t)position;
+    const dpc_f64_t fraction = position - (dpc_f64_t)index;
+    const dpc_f64_t lower    = table->values[index];
+    return lower + fraction * (table->values[index + 1u] - lower);
+}

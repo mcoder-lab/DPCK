@@ -63,7 +63,7 @@ void dpc_pi_reset_f64(dpc_pi_f64_t *pi, dpc_f64_t preset);
 
 /**
  * @brief 执行一拍并联 PI 和条件积分。
- * @param[in,out] pi 已初始化实例。CLA 上由 BSP 在任务启动前完整发布。
+ * @param[in,out] pi 已初始化实例。CPU 上由 BSP 在任务启动前完整发布。
  * @param[in] err 参考值减反馈值 [误差单位]，有限。乘积和加和必须在浮点范围内。
  * @return 控制输出 [输出单位]，范围 [out_min, out_max]。
  * @note 快速中断或 CLA 任务。无循环、除法或外部调用，执行时间有界。

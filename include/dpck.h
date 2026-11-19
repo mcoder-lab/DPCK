@@ -8,6 +8,84 @@
 #include "L0/core/dpc_types.h"
 #include "L0/core/dpc_version.h"
 
+#if DPC_CFG_ENABLE_F64
+#if DPC_CFG_MOD_BASIC
+#include "L1/math/dpc_basic_f64.h"
+#endif
+#if DPC_CFG_MOD_ANGLE
+#include "L1/math/dpc_angle_f64.h"
+#endif
+#if DPC_CFG_MOD_TRIG
+#include "L1/math/dpc_trig_f64.h"
+#endif
+#if DPC_CFG_MOD_INTERP1D
+#include "L1/math/dpc_interp1d_f64.h"
+#endif
+#if DPC_CFG_MOD_LPF1
+#include "L1/dsp/dpc_lpf1_f64.h"
+#endif
+#if DPC_CFG_MOD_BIQUAD
+#include "L1/dsp/dpc_biquad_f64.h"
+#endif
+#if DPC_CFG_MOD_TRANSFORM
+#include "L1/dsp/dpc_transform_f64.h"
+#endif
+#if DPC_CFG_MOD_PI
+#include "L2/ctrl/controller/dpc_pi_f64.h"
+#endif
+#if DPC_CFG_MOD_2P2Z
+#include "L2/ctrl/controller/dpc_2p2z_f64.h"
+#endif
+#if DPC_CFG_MOD_3P3Z
+#include "L2/ctrl/controller/dpc_3p3z_f64.h"
+#endif
+#if DPC_CFG_MOD_PR
+#include "L2/ctrl/controller/dpc_pr_f64.h"
+#endif
+#if DPC_CFG_MOD_NOTCH
+#include "L2/ctrl/controller/dpc_notch_f64.h"
+#endif
+#if DPC_CFG_MOD_SRF_PLL
+#include "L2/ctrl/observer/dpc_srf_pll_f64.h"
+#endif
+#if DPC_CFG_MOD_SOGI_PLL
+#include "L2/ctrl/observer/dpc_sogi_pll_f64.h"
+#endif
+#if DPC_CFG_MOD_ATO
+#include "L2/ctrl/observer/dpc_ato_f64.h"
+#endif
+#if DPC_CFG_MOD_SMO
+#include "L2/ctrl/observer/dpc_smo_f64.h"
+#endif
+#if DPC_CFG_MOD_RAMP
+#include "L2/ctrl/ref/dpc_ramp_f64.h"
+#endif
+#if DPC_CFG_MOD_SOFTSTART
+#include "L2/ctrl/ref/dpc_softstart_f64.h"
+#endif
+#if DPC_CFG_MOD_SVPWM
+#include "L2/pe/modulation/dpc_svpwm_f64.h"
+#endif
+#if DPC_CFG_MOD_DEADTIME_COMP
+#include "L2/pe/modulation/dpc_deadtime_comp_f64.h"
+#endif
+#if DPC_CFG_MOD_ADC_CAL
+#include "L2/pe/measure/dpc_adc_cal_f64.h"
+#endif
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f64.h"
+#endif
+#if DPC_CFG_MOD_POWER
+#include "L2/pe/measure/dpc_power_f64.h"
+#endif
+#if DPC_CFG_MOD_ZCD
+#include "L2/pe/measure/dpc_zcd_f64.h"
+#endif
+#if DPC_CFG_MOD_THRESH
+#include "L2/pe/protect/dpc_thresh_f64.h"
+#endif
+#endif
+
 #if DPC_CFG_MOD_BASIC
 #include "L1/math/dpc_basic_f32.h"
 #endif
@@ -39,11 +117,23 @@
 #if DPC_CFG_MOD_3P3Z
 #include "L2/ctrl/controller/dpc_3p3z_f32.h"
 #endif
+#if DPC_CFG_MOD_PR
+#include "L2/ctrl/controller/dpc_pr_f32.h"
+#endif
+#if DPC_CFG_MOD_NOTCH
+#include "L2/ctrl/controller/dpc_notch_f32.h"
+#endif
+#if DPC_CFG_MOD_ATO
+#include "L2/ctrl/observer/dpc_ato_f32.h"
+#endif
 #if DPC_CFG_MOD_SRF_PLL
 #include "L2/ctrl/observer/dpc_srf_pll_f32.h"
 #endif
 #if DPC_CFG_MOD_SOGI_PLL
 #include "L2/ctrl/observer/dpc_sogi_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_SMO
+#include "L2/ctrl/observer/dpc_smo_f32.h"
 #endif
 #if DPC_CFG_MOD_RAMP
 #include "L2/ctrl/ref/dpc_ramp_f32.h"
@@ -78,11 +168,23 @@
 #if DPC_CFG_MOD_ENC_INC
 #include "L3/app/motor/sensor/dpc_enc_inc_f32.h"
 #endif
+#if DPC_CFG_MOD_HALL
+#include "L3/app/motor/sensor/dpc_hall_f32.h"
+#endif
 #if DPC_CFG_MOD_FOC_CURRENT
 #include "L3/app/motor/foc/dpc_foc_current_f32.h"
 #endif
 #if DPC_CFG_APP_MC_FOC
 #include "L3/app/motor/foc/dpc_mc_foc_f32.h"
+#endif
+#if DPC_CFG_APP_MC_HALL
+#include "L3/app/motor/foc/dpc_mc_hall_f32.h"
+#endif
+#if DPC_CFG_APP_MC_SMO
+#include "L3/app/motor/foc/dpc_mc_smo_f32.h"
+#endif
+#if DPC_CFG_APP_BOOST_PFC
+#include "L3/app/power/pfc/dpc_boost_pfc_f32.h"
 #endif
 #if DPC_CFG_APP_BUCK
 #include "L3/app/power/dcdc/dpc_buck_f32.h"

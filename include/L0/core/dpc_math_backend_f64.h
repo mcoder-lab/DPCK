@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_math_backend_f64.h
+ *  @brief 双精度正弦、平方根与平方根倒数通用后端。
+ */
+#ifndef DPC_MATH_BACKEND_F64_H
+#define DPC_MATH_BACKEND_F64_H
+
+#include "L0/core/dpc_types.h"
+
+#if !DPC_TARGET_CLA
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** @brief 双精度正弦；输入有限且位于 [-π,π] [rad]。
+ *  @param[in] angle 有限角度 [rad]。
+ *  @return sin(angle)，范围 [-1,1]。
+ *  @note CPU 浮点后端，执行预算须按平台实测。
+ */
+dpc_f64_t dpc_port_sin_f64(dpc_f64_t angle);
+
+/** @brief 双精度平方根。
+ *  @param[in] value 有限且非负。
+ *  @return 非负平方根。
+ *  @note CPU 浮点后端。
+ */
+dpc_f64_t dpc_port_sqrt_f64(dpc_f64_t value);
+
+/** @brief 双精度平方根倒数。
+ *  @param[in] value 严格正、有限且结果可表示。
+ *  @return 1/sqrt(value)。
+ *  @note CPU 计算开销依赖平台。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_port_rsqrt_f64(dpc_f64_t value)
+{
+    return 1.0 / dpc_port_sqrt_f64(value);
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+#endif

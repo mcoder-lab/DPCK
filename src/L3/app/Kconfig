@@ -3,5 +3,6 @@ menu "L3 应用"
 source "src/L3/app/motor/sensor/Kconfig"
 source "src/L3/app/motor/foc/Kconfig"
 source "src/L3/app/power/dcdc/Kconfig"
+source "src/L3/app/power/pfc/Kconfig"
 
 endmenu
