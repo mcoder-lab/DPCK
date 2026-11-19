@@ -1,0 +1,8 @@
+menu "L1 基础算法"
+
+config MOD_BASIC
+    bool "基本数值运算"
+    help
+      启用 L1/math/dpc_basic_f32.h 中的单精度限幅。实现会内联到调用者。
+
+endmenu

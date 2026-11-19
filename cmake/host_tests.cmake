@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+set(dpc_test_unit "${DPC_ROOT}/test/unit/L2/ctrl/controller")
+set(dpc_test_golden "${DPC_ROOT}/test/golden/L2/ctrl/controller")
+add_library(dpck_unity STATIC third_party/unity/src/unity.c)
+target_include_directories(dpck_unity SYSTEM PUBLIC third_party/unity/src)
+
+add_executable(dpck_pi_tests "${dpc_test_unit}/test_dpc_pi.c" "${dpc_test_unit}/dpc_pi_checks.c")
+target_include_directories(dpck_pi_tests PRIVATE "${dpc_test_golden}")
+target_link_libraries(dpck_pi_tests PRIVATE dpck::dpck dpck_unity)
+dpc_quality(dpck_pi_tests)
+dpc_instrument(dpck_pi_tests)
+dpc_test_assert(dpck_pi_tests)
+if(DPC_FLOAT_TRAPS)
+    target_compile_definitions(dpck_pi_tests PRIVATE _GNU_SOURCE DPC_TEST_FLOAT_TRAPS)
+endif()
+add_test(NAME pi_native COMMAND dpck_pi_tests)
+
+add_executable(dpck_generated_tests
+    "${dpc_test_unit}/test_dpc_pi_generated.c" src/L2/ctrl/controller/dpc_pi_f64.c)
+target_link_libraries(dpck_generated_tests PRIVATE dpck::dpck)
+dpc_quality(dpck_generated_tests)
+dpc_instrument(dpck_generated_tests)
+dpc_test_assert(dpck_generated_tests)
+add_test(NAME pi_generated_f64 COMMAND dpck_generated_tests)
+
+add_executable(dpck_cpp_headers test/unit/header_cpp.cpp)
+set_target_properties(dpck_cpp_headers PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES
+                                               CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(dpck_cpp_headers PRIVATE /utf-8)
+endif()
+target_link_libraries(dpck_cpp_headers PRIVATE dpck::dpck)
+dpc_instrument(dpck_cpp_headers)
+dpc_test_assert(dpck_cpp_headers)
+add_test(NAME cpp_headers COMMAND dpck_cpp_headers)
+
+file(GLOB_RECURSE dpc_public_headers CONFIGURE_DEPENDS
+    RELATIVE "${DPC_ROOT}/include" "${DPC_ROOT}/include/*.h")
+foreach(dpc_header IN LISTS dpc_public_headers)
+    string(MAKE_C_IDENTIFIER "${dpc_header}" dpc_id)
+    foreach(dpc_extension IN ITEMS c cpp)
+        set(dpc_probe "${DPC_BUILD}/header_checks/${dpc_id}.${dpc_extension}")
+        file(GENERATE OUTPUT "${dpc_probe}"
+             CONTENT "#include \"${dpc_header}\"\ntypedef char dpc_header_check_t;\n")
+        list(APPEND dpc_header_probes "${dpc_probe}")
+    endforeach()
+endforeach()
+add_library(dpck_header_checks OBJECT ${dpc_header_probes})
+target_link_libraries(dpck_header_checks PRIVATE dpck::dpck)
+set_target_properties(dpck_header_checks PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES
+                                                   CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(dpck_header_checks PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
+endif()
+dpc_quality(dpck_header_checks)

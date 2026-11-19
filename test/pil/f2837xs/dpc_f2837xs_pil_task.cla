@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_f2837xs_pil_task.cla
+ *  @brief CLA1 测试任务，验证共享控制律和真实消息 RAM 布局。
+ */
+#include "dpc_f2837xs_mailbox.h"
+#include "L2/ctrl/controller/dpc_cla_pi_f32.h"
+
+#pragma DATA_SECTION(s_pi, "Cla1Data")
+static dpc_pi_f32_t s_pi;
+
+#pragma CODE_SECTION(dpc_cla_task, "Cla1Prog")
+__interrupt void dpc_cla_task(void)
+{
+    const uint32_t command = dpc_cla_input.command;
+    if (command == DPC_CLA_LOAD)
+    {
+        /* 单独复制字段避免 CLA 编译器在结构体赋值时生成 RTS memcpy 调用。 */
+        s_pi.kp           = dpc_cla_input.init.kp;
+        s_pi.ki_ts        = dpc_cla_input.init.ki_ts;
+        s_pi.out_min      = dpc_cla_input.init.out_min;
+        s_pi.out_max      = dpc_cla_input.init.out_max;
+        s_pi.integ        = dpc_cla_input.init.integ;
+        s_pi.out          = dpc_cla_input.init.out;
+        s_pi.is_saturated = dpc_cla_input.init.is_saturated;
+    }
+    else if (command == DPC_CLA_RUN)
+    {
+        (void)dpc_cla_pi_run_f32(&s_pi, dpc_cla_input.error);
+    }
+    else if (command == DPC_CLA_BENCH)
+    {
+        for (uint32_t index = 0u; index < DPC_TIMING_PAIRS; ++index)
+        {
+            (void)dpc_pi_run_f32(&s_pi, 0.25f);
+            (void)dpc_pi_run_f32(&s_pi, -0.25f);
+        }
+    }
+    else
+    {
+        /* CPU 只发送以上三类命令。未知命令保持 CLA 控制器状态。 */
+    }
+
+    dpc_cla_output.output    = s_pi.out;
+    dpc_cla_output.integral  = s_pi.integ;
+    dpc_cla_output.saturated = s_pi.is_saturated;
+    /* 最后发布完成序号；CPU 还需等待任务退出，才能再次触发。 */
+    dpc_cla_output.sequence = dpc_cla_input.sequence;
+}

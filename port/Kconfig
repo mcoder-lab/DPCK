@@ -1,0 +1,135 @@
+menu "平台与数学后端"
+
+choice PLATFORM
+    prompt "目标平台"
+    default PLATFORM_HOST
+    help
+      选择目标 ABI 和平台后端。目标平台决定可用的运行环境与硬件能力。
+
+config PLATFORM_HOST
+    bool "主机"
+    select ARCH_HOST
+    select HW_HAS_FPU32
+    select HW_HAS_FPU64
+    help
+      构建主机静态库、Unity 测试、SIL 和基准。后端位于 port/host。
+
+config PLATFORM_ZYNQ7000
+    bool "Zynq-7000 Cortex-A9"
+    select ARCH_ARMV7A
+    select HW_HAS_FPU32
+    select HW_HAS_FPU64
+    select HW_WEAK_MEM_ORDER
+    help
+      使用 Cortex-A9 VFPv3 硬浮点 ABI。后端位于 port/armv7a。
+
+config PLATFORM_F2837XS
+    bool "F28377S C28x"
+    select ARCH_C28X
+    select HW_HAS_FPU32
+    select HW_HAS_TMU
+    select HW_HAS_CLA
+    select HW_CHAR_16BIT
+    help
+      使用 C28x EABI、FPU32 和 TMU。安全子集可在 CLA1 执行。后端位于 port/c28x。
+
+endchoice
+
+config ARCH_HOST
+    bool
+config ARCH_ARMV7A
+    bool
+config ARCH_C28X
+    bool
+config HW_HAS_FPU32
+    bool
+config HW_HAS_FPU64
+    bool
+config HW_HAS_TMU
+    bool
+config HW_HAS_CLA
+    bool
+config HW_WEAK_MEM_ORDER
+    bool
+config HW_CHAR_16BIT
+    bool
+
+choice CORE
+    prompt "Zynq 运行核"
+    depends on PLATFORM_ZYNQ7000
+    default CORE_CPU0
+    help
+      分别生成 CPU0、CPU1 的库和配置头。QEMU 实验使用独立的 CPU0 固件。
+
+config CORE_CPU0
+    bool "CPU0"
+    help
+      CPU0 裸机库和 QEMU 测试固件。
+
+config CORE_CPU1
+    bool "CPU1"
+    help
+      CPU1 裸机库，通常由 BSP 启动。
+
+endchoice
+
+choice BACKEND_TRIG
+    prompt "单精度三角函数后端"
+    default BACKEND_TRIG_TMU if HW_HAS_TMU
+    default BACKEND_TRIG_POLY if PLATFORM_ZYNQ7000
+    default BACKEND_TRIG_LIBM
+    help
+      选择运行时后端。TMU 只在支持的 C28x 编译配置可用。
+
+config BACKEND_TRIG_LIBM
+    bool "C 数学库"
+    help
+      使用 port/generic 中的 C 数学库封装。
+
+config BACKEND_TRIG_POLY
+    bool "通用多项式"
+    help
+      使用 port/generic 中固定阶数的 Horner 多项式。开方仍由目标库或硬件实现。
+
+config BACKEND_TRIG_TMU
+    bool "TI TMU"
+    depends on HW_HAS_TMU
+    help
+      在 port/c28x 中使用硬件三角函数，降低软件库调用开销。
+
+endchoice
+
+config ENABLE_CLA
+    bool "启用 CLA 编译"
+    depends on HW_HAS_CLA
+    help
+      另行构建 CLA1 对象库，链接时需要应用侧的 CLA 程序段和数据段。
+
+config SECT_RAMFUNC_ENABLE
+    bool "标记可放入快速代码段的函数"
+    depends on !PLATFORM_HOST
+    help
+      让 DPC_RAMFUNC 使用配置的段名。目标链接脚本负责放入快速内存。
+
+config SECT_RAMFUNC_NAME
+    string "快速代码段名"
+    depends on SECT_RAMFUNC_ENABLE
+    default ".TI.ramfunc" if PLATFORM_F2837XS
+    default ".dpc_fast_text"
+    help
+      由 dpc_compiler.h 使用；段的复制与装载由应用负责。
+
+config SECT_FASTDATA_ENABLE
+    bool "标记可放入快速数据段的数据"
+    depends on !PLATFORM_HOST
+    help
+      启用 DPC_FASTDATA 段属性；链接脚本负责放置。
+
+config SECT_FASTDATA_NAME
+    string "快速数据段名"
+    depends on SECT_FASTDATA_ENABLE
+    default ".dpc_fast_data"
+    help
+      由 dpc_compiler.h 使用，典型用途是把热点实例置于片上 RAM。
+
+endmenu

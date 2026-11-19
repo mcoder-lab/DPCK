@@ -1,0 +1,18 @@
+menu "L2 控制组件"
+
+config MOD_PI
+    bool "单精度并联 PI"
+    select MOD_BASIC
+    help
+      使用条件积分抗饱和。运行实现位于 L2/ctrl/controller/dpc_pi_f32.h，
+      初始化和复位位于 src/L2/ctrl/controller/dpc_pi_f32.c。
+
+config CLA_MOD_PI
+    bool "在 CLA 上构建 PI"
+    depends on ENABLE_CLA
+    depends on MOD_PI
+    help
+      构建 src/L2/ctrl/controller/dpc_cla_pi_f32.cla，仅包含硬实时运行入口。
+      C28x 初始化并验证系数，BSP 负责跨处理器数据交换。
+
+endmenu

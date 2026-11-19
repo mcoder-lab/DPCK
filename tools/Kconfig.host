@@ -1,0 +1,17 @@
+config HOST_BUILD_TESTS
+    bool "构建主机测试"
+    depends on PLATFORM_HOST && MOD_PI
+    help
+      构建 Unity 测试、PI 黄金向量比对和长时间数值回归，产物仅供主机验证。
+
+config HOST_BUILD_SIL
+    bool "构建 PI 闭环仿真"
+    depends on PLATFORM_HOST && MOD_PI
+    help
+      sim/runner 使用一阶对象运行 PI 闭环，输出 CSV，产物仅供主机验证。
+
+config HOST_BUILD_BENCHMARK
+    bool "构建主机 PI 基准"
+    depends on PLATFORM_HOST && MOD_PI
+    help
+      benchmark/cases 下的用例测量 PI 批量执行时间，产物仅供主机验证。

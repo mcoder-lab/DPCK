@@ -1,0 +1,14 @@
+menu "L0 核心"
+
+config PREC_F32
+    bool
+    default y
+
+config DEBUG_ASSERT_LEVEL
+    int "断言级别"
+    range 0 2
+    default 0
+    help
+      dpc_assert.h 使用此选项。0 省去检查，1 调用用户回调，2 回调后停机。
+
+endmenu

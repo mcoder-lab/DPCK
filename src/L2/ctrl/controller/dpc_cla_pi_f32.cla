@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_cla_pi_f32.cla
+ *  @brief 用 CLA1 编译 PI 运行入口，复用 L2 内联控制律。
+ */
+#include "L2/ctrl/controller/dpc_cla_pi_f32.h"
+
+#if !DPC_TARGET_CLA
+#error "Compile this translation unit for CLA1"
+#endif
+
+dpc_f32_t dpc_cla_pi_run_f32(dpc_pi_f32_t *pi, dpc_f32_t error)
+{
+    return dpc_pi_run_f32(pi, error);
+}

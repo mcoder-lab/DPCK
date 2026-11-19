@@ -1,0 +1,8 @@
+mainmenu "DPCK M0 配置"
+
+source "port/Kconfig"
+source "src/L0/core/Kconfig"
+source "src/L1/math/Kconfig"
+source "src/L2/ctrl/controller/Kconfig"
+source "src/L3/app/Kconfig"
+source "tools/Kconfig.host"
