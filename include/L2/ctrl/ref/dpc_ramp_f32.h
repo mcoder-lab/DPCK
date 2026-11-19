@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_ramp_f32.h
+ *  @brief 分开设置上升和下降速率的斜坡。
+ */
+#ifndef DPC_RAMP_F32_H
+#define DPC_RAMP_F32_H
+
+#include "L0/core/dpc_types.h"
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+    /** 每拍允许的变化及当前输出，由库维护。 */
+    typedef struct
+    {
+        dpc_f32_t rise;  /**< 每拍上升量，范围 [0, 1e12]，单位同状态。 */
+        dpc_f32_t fall;  /**< 每拍下降量，范围 [0, 1e12]，单位同状态。 */
+        dpc_f32_t value; /**< 当前输出，单位同目标。 */
+    } dpc_ramp_f32_t;
+
+    /** @brief 把连续斜坡率转换为离散步幅。
+ *  @param[out] ramp 实例，失败清零。
+ *  @param[in] rise 向上变化率 [输出单位/s]。
+ *  @param[in] fall 向下变化率 [输出单位/s]。
+ *  @param[in] ts 采样周期 [s]，范围 (0, 1e6]。
+ *  @return 状态码。两变化率均须位于 [0, 1e6]。
+ *  @note 初始化阶段。
+ */
+    dpc_status_t dpc_ramp_init_f32(dpc_ramp_f32_t *ramp, dpc_f32_t rise, dpc_f32_t fall,
+                                   dpc_f32_t ts);
+
+    /** @brief 向目标移动一拍，抵达时精确落在目标。
+ *  @param[in,out] ramp 独占实例。
+ *  @param[in] goal 有限目标，幅值 ≤ 1e20，单位同输出。
+ *  @return 当前输出。
+ *  @note 快速或慢速环，常数复杂度。
+ */
+    dpc_f32_t dpc_ramp_run_f32(dpc_ramp_f32_t *ramp, dpc_f32_t goal);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

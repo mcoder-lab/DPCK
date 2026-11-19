@@ -1,0 +1,5 @@
+config MOD_ENC_INC
+    bool "增量编码器"
+    select MOD_ANGLE
+    help
+      从计数换算电角度，处理计数器跨零并用差分测速。

@@ -1,0 +1,4 @@
+config MOD_ADC_CAL
+    bool "ADC 线性校正"
+    help
+      使用增益和零点转换原始样本。

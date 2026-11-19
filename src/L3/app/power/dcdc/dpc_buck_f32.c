@@ -1,0 +1,196 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_buck_f32.c
+ *  @brief Buck 控制律及停机、采样有效性、软件限幅。
+ */
+#include "L3/app/power/dcdc/dpc_buck_f32.h"
+#include "L0/core/dpc_finite.h"
+
+static uint16_t dpc_priv_buck_limits(const dpc_buck_cfg_f32_t *cfg)
+{
+    return (uint16_t)(dpc_isfinite_f32(cfg->v_in_min) && dpc_isfinite_f32(cfg->v_in_max) &&
+                      (cfg->v_in_min >= 1.0e-3f) && (cfg->v_in_max > cfg->v_in_min) &&
+                      (cfg->v_in_max <= 1.0e6f) && dpc_isfinite_f32(cfg->v_out_trip) &&
+                      (cfg->v_out_trip > 0.0f) && (cfg->v_out_trip <= 1.0e6f) &&
+                      dpc_isfinite_f32(cfg->current_trip) && (cfg->current_trip > 0.0f) &&
+                      (cfg->current_trip <= 1.0e6f));
+}
+
+static uint16_t dpc_priv_buck_pi_range(const dpc_pi_cfg_f32_t *cfg, dpc_f32_t ts, dpc_f32_t limit)
+{
+    /* 两个方向比较用于精确验证周期一致性，保持 -Wfloat-equal。 */
+    return (uint16_t)((cfg->ts >= ts) && (cfg->ts <= ts) && (cfg->out_min >= 0.0f) &&
+                      (cfg->out_min <= 0.0f) && (cfg->out_max <= limit) && (cfg->kp <= 1.0e6f) &&
+                      (cfg->ki <= 1.0e6f));
+}
+
+static dpc_status_t dpc_priv_buck_mode(dpc_buck_f32_t *buck, const dpc_buck_cfg_f32_t *cfg)
+{
+    if (cfg->mode == DPC_BUCK_VOLTAGE_MODE)
+    {
+        if ((dpc_2p2z_init_f32(&buck->voltage, &cfg->voltage) != DPC_OK) ||
+            (cfg->voltage.out_min < 0.0f) || (cfg->voltage.out_min > 0.0f) ||
+            (cfg->voltage.out_max > 1.0f))
+        {
+            return DPC_ERR_RANGE;
+        }
+    }
+    else if (cfg->mode == DPC_BUCK_CURRENT_MODE)
+    {
+        if ((dpc_pi_init_f32(&buck->outer, &cfg->outer) != DPC_OK) ||
+            (dpc_pi_init_f32(&buck->inner, &cfg->inner) != DPC_OK) ||
+            !dpc_priv_buck_pi_range(&cfg->outer, cfg->ts, cfg->current_trip) ||
+            !dpc_priv_buck_pi_range(&cfg->inner, cfg->ts, 1.0f))
+        {
+            return DPC_ERR_RANGE;
+        }
+    }
+    else
+    {
+        return DPC_ERR_PARAM;
+    }
+    return DPC_OK;
+}
+
+dpc_status_t dpc_buck_init_f32(dpc_buck_f32_t *buck, const dpc_buck_cfg_f32_t *cfg)
+{
+    if (buck == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    static const dpc_buck_f32_t empty = {0};
+    *buck                             = empty;
+    if ((cfg == NULL) || !dpc_isfinite_f32(cfg->ts))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if (!dpc_priv_buck_limits(cfg) || (cfg->ts < 1.0e-6f) || (cfg->ts > 1.0f) ||
+        (dpc_softstart_init_f32(&buck->start, cfg->slew, cfg->ts) != DPC_OK))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_status_t status = dpc_priv_buck_mode(buck, cfg);
+    if (status != DPC_OK)
+    {
+        *buck = empty;
+        return status;
+    }
+    buck->v_in_min     = cfg->v_in_min;
+    buck->v_in_max     = cfg->v_in_max;
+    buck->v_out_trip   = cfg->v_out_trip;
+    buck->current_trip = cfg->current_trip;
+    buck->mode         = cfg->mode;
+    buck->ready        = 1u;
+    return DPC_OK;
+}
+
+static void dpc_priv_buck_reset(dpc_buck_f32_t *buck)
+{
+    (void)dpc_softstart_run_f32(&buck->start, 0.0f, 0u);
+    if (buck->mode == DPC_BUCK_VOLTAGE_MODE)
+    {
+        buck->voltage.state[0] = 0.0f;
+        buck->voltage.state[1] = 0.0f;
+    }
+    else
+    {
+        dpc_pi_reset_f32(&buck->outer, 0.0f);
+        dpc_pi_reset_f32(&buck->inner, 0.0f);
+    }
+}
+
+static uint32_t dpc_priv_buck_sample(const dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in)
+{
+    if ((in->sample_valid != 1u) || !dpc_isfinite_f32(in->vin) || !dpc_isfinite_f32(in->vout) ||
+        !dpc_isfinite_f32(in->il) || !dpc_isfinite_f32(in->reference))
+    {
+        return DPC_FAULT_INPUT;
+    }
+    if ((in->vin < buck->v_in_min) || (in->vin > buck->v_in_max))
+    {
+        return DPC_FAULT_BUS;
+    }
+    if (in->vout >= buck->v_out_trip)
+    {
+        return DPC_FAULT_OVERVOLTAGE;
+    }
+    if ((in->il >= buck->current_trip) || (in->il <= -buck->current_trip))
+    {
+        return DPC_FAULT_OVERCURRENT;
+    }
+    if ((in->reference < 0.0f) || (in->reference >= buck->v_out_trip) || (in->vout < -0.1f))
+    {
+        return DPC_FAULT_INPUT;
+    }
+    return 0u;
+}
+
+static void dpc_priv_buck_run(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in,
+                              dpc_buck_out_f32_t *out)
+{
+    out->ramp_ref         = dpc_softstart_run_f32(&buck->start, in->reference, 1u);
+    const dpc_f32_t error = out->ramp_ref - in->vout;
+    if (buck->mode == DPC_BUCK_VOLTAGE_MODE)
+    {
+        out->duty = dpc_2p2z_run_f32(&buck->voltage, error);
+    }
+    else
+    {
+        out->current_ref = dpc_pi_run_f32(&buck->outer, error);
+        out->duty        = dpc_pi_run_f32(&buck->inner, out->current_ref - in->il);
+    }
+}
+
+void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in,
+                            dpc_buck_out_f32_t *out)
+{
+    if (out == NULL)
+    {
+        return;
+    }
+    static const dpc_buck_out_f32_t off = {0};
+    *out                                = off;
+    if ((buck == NULL) || (buck->ready == 0u))
+    {
+        out->faults = DPC_FAULT_INPUT;
+        return;
+    }
+    if ((in == NULL) || (in->enable > 1u))
+    {
+        dpc_fault_set(&buck->fault, DPC_FAULT_INPUT);
+    }
+    else if (in->enable == 0u)
+    {
+        dpc_priv_buck_reset(buck);
+        buck->armed = 0u;
+    }
+    else
+    {
+        buck->armed = 1u;
+        dpc_fault_set(&buck->fault, dpc_priv_buck_sample(buck, in));
+        if (buck->fault.active == 0u)
+        {
+            dpc_priv_buck_run(buck, in, out);
+            if (dpc_isfinite_f32(out->duty))
+            {
+                out->pwm_enable = 1u;
+            }
+            else
+            {
+                *out = off;
+                dpc_fault_set(&buck->fault, DPC_FAULT_NUMERIC);
+            }
+        }
+    }
+    out->faults = buck->fault.active;
+}
+
+dpc_status_t dpc_buck_clear_f32(dpc_buck_f32_t *buck)
+{
+    if ((buck == NULL) || (buck->ready == 0u) || (buck->armed != 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    dpc_priv_buck_reset(buck);
+    dpc_fault_clear(&buck->fault, UINT32_MAX);
+    return DPC_OK;
+}

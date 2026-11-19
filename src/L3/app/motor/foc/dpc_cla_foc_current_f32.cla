@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_cla_foc_current_f32.cla
+ *  @brief CLA1 的电流环入口。
+ */
+#include "L3/app/motor/foc/dpc_cla_foc_current_f32.h"
+
+#if !DPC_TARGET_CLA
+#error "Compile with CLA1"
+#endif
+void dpc_cla_foc_current_run_f32(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32_t *in,
+                                 dpc_foc_current_out_f32_t *out)
+{
+    dpc_foc_current_run_f32(loop, in, out);
+}

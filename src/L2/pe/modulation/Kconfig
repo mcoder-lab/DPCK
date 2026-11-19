@@ -1,0 +1,12 @@
+config MOD_SVPWM
+    bool "最小最大值 SVPWM"
+    select MOD_BASIC
+    select MOD_TRANSFORM
+    help
+      用于三相两电平调制，可在 CLA 执行。
+
+config MOD_DEADTIME_COMP
+    bool "电流极性死区补偿"
+    select MOD_BASIC
+    help
+      对电流过零使用线性连续过渡。

@@ -1,0 +1,9 @@
+config MOD_THRESH
+    bool "滞回阈值"
+    help
+      越限连续计数、滞回释放。
+
+config MOD_FAULT
+    bool "锁存故障字"
+    help
+      应用可设置及清除故障位。

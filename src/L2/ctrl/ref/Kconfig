@@ -1,0 +1,11 @@
+config MOD_RAMP
+    bool "参考斜坡"
+    select MOD_BASIC
+    help
+      分别限制参考上升和下降速率。
+
+config MOD_SOFTSTART
+    bool "线性软启动"
+    select MOD_RAMP
+    help
+      从零按固定斜率升到目标。

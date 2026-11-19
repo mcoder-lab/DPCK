@@ -1,0 +1,8 @@
+config APP_BUCK
+    bool "同步 Buck"
+    select MOD_PI
+    select MOD_2P2Z
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      包含 2P2Z 电压模式和双 PI 平均电流模式。
