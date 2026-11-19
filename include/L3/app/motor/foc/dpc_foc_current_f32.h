@@ -16,14 +16,14 @@ extern "C" {
 /** d/q 电流环配置。两轴的 PI 采样周期必须等于电流环周期。 */
 typedef struct
 {
-    dpc_pi_cfg_f32_t d;             /**< d 轴电流 PI ([A] 输入，[V] 输出)。 */
-    dpc_pi_cfg_f32_t q;             /**< q 轴电流 PI ([A] 输入，[V] 输出)。 */
-    dpc_f32_t        ld;            /**< d 轴电感 [H]，范围 [0, 1]。 */
-    dpc_f32_t        lq;            /**< q 轴电感 [H]，范围 [0, 1]。 */
-    dpc_f32_t        flux;          /**< 永磁磁链 [Wb]，范围 [0, 1]。 */
-    dpc_f32_t        duty_guard;    /**< 最小脉宽占空比 [-]，范围 [0, 0.2]。 */
-    dpc_f32_t        dead_fraction; /**< 死区与 PWM 周期之比 [-]，范围 [0, 0.1]。 */
-    dpc_f32_t        dead_band;     /**< 死区补偿过零电流半宽 [A]。 */
+    dpc_pi_cfg_f32_t d;                   /**< d 轴电流 PI ([A] 输入，[V] 输出)。 */
+    dpc_pi_cfg_f32_t q;                   /**< q 轴电流 PI ([A] 输入，[V] 输出)。 */
+    dpc_f32_t        ld;                  /**< d 轴电感 [H]，范围 [0, 1]。 */
+    dpc_f32_t        lq;                  /**< q 轴电感 [H]，范围 [0, 1]。 */
+    dpc_f32_t        flux;                /**< 永磁磁链 [Wb]，范围 [0, 1]。 */
+    dpc_f32_t        duty_guard;          /**< 最小脉宽占空比 [-]，范围 [0, 0.2]。 */
+    dpc_f32_t        dead_fraction;       /**< 死区与 PWM 周期之比 [-]，范围 [0, 0.1]。 */
+    dpc_f32_t        dead_band;           /**< 死区补偿过零电流半宽 [A]。 */
 } dpc_foc_current_cfg_f32_t;
 
 /** 电流环工作状态。CPU 与 CLA 通信使用定宽字段，无指针。 */
@@ -42,21 +42,21 @@ typedef struct
 /** 快速环输入。所有浮点成员由应用保证有限。 */
 typedef struct
 {
-    dpc_abc_f32_t i;       /**< 相电流 [A]，每相幅值 ≤ 1e6。 */
-    dpc_dq_f32_t  ref;     /**< d/q 轴目标 [A]，幅值 ≤ 1e6。 */
-    dpc_f32_t     theta_e; /**< [0, 2π) 的电角度 [rad]。 */
-    dpc_f32_t     omega_e; /**< 电角速度 [rad/s]，幅值 ≤ 1.28e7。 */
-    dpc_f32_t     vdc;     /**< 母线电压 [V]，范围 [1e-3, 1e6]。 */
-    dpc_f32_t     inv_vdc; /**< 同一母线采样的倒数 [1/V]。 */
+    dpc_abc_f32_t i;                      /**< 相电流 [A]，每相幅值 ≤ 1e6。 */
+    dpc_dq_f32_t  ref;                    /**< d/q 轴目标 [A]，幅值 ≤ 1e6。 */
+    dpc_f32_t     theta_e;                /**< [0, 2π) 的电角度 [rad]。 */
+    dpc_f32_t     omega_e;                /**< 电角速度 [rad/s]，幅值 ≤ 1.28e7。 */
+    dpc_f32_t     vdc;                    /**< 母线电压 [V]，范围 [1e-3, 1e6]。 */
+    dpc_f32_t     inv_vdc;                /**< 同一母线采样的倒数 [1/V]。 */
 } dpc_foc_current_in_f32_t;
 
 /** 快速环输出。 */
 typedef struct
 {
-    dpc_abc_f32_t duty;      /**< 三相占空比 [-]，范围 [guard, 1-guard]。 */
-    dpc_dq_f32_t  current;   /**< 测量电流 [A]，旋转坐标系。 */
-    dpc_dq_f32_t  voltage;   /**< 电压圆限幅后的 d/q 电压 [V]。 */
-    uint32_t      saturated; /**< 电压矢量限幅时为 1。 */
+    dpc_abc_f32_t duty;                   /**< 三相占空比 [-]，范围 [guard, 1-guard]。 */
+    dpc_dq_f32_t  current;                /**< 测量电流 [A]，旋转坐标系。 */
+    dpc_dq_f32_t  voltage;                /**< 电压圆限幅后的 d/q 电压 [V]。 */
+    uint32_t      saturated;              /**< 电压矢量限幅时为 1。 */
 } dpc_foc_current_out_f32_t;
 
 #if !DPC_TARGET_CLA

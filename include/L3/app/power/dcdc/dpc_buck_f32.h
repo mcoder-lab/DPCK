@@ -20,37 +20,37 @@ extern "C" {
 /** Buck 配置。电压模式使用 2P2Z；平均电流模式使用双 PI。 */
 typedef struct
 {
-    uint32_t           mode;         /**< DPC_BUCK_VOLTAGE_MODE 或 DPC_BUCK_CURRENT_MODE。 */
-    dpc_f32_t          ts;           /**< 快环周期 [s]，范围 [1e-6, 1]。 */
-    dpc_f32_t          slew;         /**< 输出电压软启动斜率 [V/s]，范围 (0, 1e6]。 */
-    dpc_f32_t          v_in_min;     /**< 输入欠压限值 [V]，≥ 1e-3。 */
-    dpc_f32_t          v_in_max;     /**< 输入过压限值 [V]，≤ 1e6 且大于 v_in_min。 */
-    dpc_f32_t          v_out_trip;   /**< 输出过压阈值 [V]，范围 (0, 1e6]。 */
-    dpc_f32_t          current_trip; /**< 电感电流幅值保护阈值 [A]，范围 (0, 1e6]。 */
-    dpc_2p2z_cfg_f32_t voltage;      /**< 电压模式 [V] 到占空比 [-]，输出范围含零。 */
-    dpc_pi_cfg_f32_t   outer;        /**< 电压外环 [V] 到电流参考 [A]，输出范围含零。 */
-    dpc_pi_cfg_f32_t   inner;        /**< 电流内环 [A] 到占空比 [-]，输出范围含零。 */
+    uint32_t           mode;          /**< DPC_BUCK_VOLTAGE_MODE 或 DPC_BUCK_CURRENT_MODE。 */
+    dpc_f32_t          ts;            /**< 快环周期 [s]，范围 [1e-6, 1]。 */
+    dpc_f32_t          slew;          /**< 输出电压软启动斜率 [V/s]，范围 (0, 1e6]。 */
+    dpc_f32_t          v_in_min;      /**< 输入欠压限值 [V]，≥ 1e-3。 */
+    dpc_f32_t          v_in_max;      /**< 输入过压限值 [V]，≤ 1e6 且大于 v_in_min。 */
+    dpc_f32_t          v_out_trip;    /**< 输出过压阈值 [V]，范围 (0, 1e6]。 */
+    dpc_f32_t          current_trip;  /**< 电感电流幅值保护阈值 [A]，范围 (0, 1e6]。 */
+    dpc_2p2z_cfg_f32_t voltage;       /**< 电压模式 [V] 到占空比 [-]，输出范围含零。 */
+    dpc_pi_cfg_f32_t   outer;         /**< 电压外环 [V] 到电流参考 [A]，输出范围含零。 */
+    dpc_pi_cfg_f32_t   inner;         /**< 电流内环 [A] 到占空比 [-]，输出范围含零。 */
 } dpc_buck_cfg_f32_t;
 
 /** Buck 的物理采样和命令。 */
 typedef struct
 {
-    dpc_f32_t vin;          /**< 输入电压 [V]。 */
-    dpc_f32_t vout;         /**< 输出电压 [V]。 */
-    dpc_f32_t il;           /**< 电感电流 [A]。 */
-    dpc_f32_t reference;    /**< 输出电压命令 [V]，范围 [0, v_out_trip)。 */
-    uint32_t  sample_valid; /**< ADC 有效为 1。 */
-    uint32_t  enable;       /**< PWM 运行请求 0 或 1。 */
+    dpc_f32_t vin;                    /**< 输入电压 [V]。 */
+    dpc_f32_t vout;                   /**< 输出电压 [V]。 */
+    dpc_f32_t il;                     /**< 电感电流 [A]。 */
+    dpc_f32_t reference;              /**< 输出电压命令 [V]，范围 [0, v_out_trip)。 */
+    uint32_t  sample_valid;           /**< ADC 有效为 1。 */
+    uint32_t  enable;                 /**< PWM 运行请求 0 或 1。 */
 } dpc_buck_in_f32_t;
 
 /** 一拍输出，停机或故障时占空比清零。 */
 typedef struct
 {
-    dpc_f32_t duty;        /**< 归一化占空比 [-]，范围 [0, 1]。 */
-    dpc_f32_t ramp_ref;    /**< 软启动电压 [V]。 */
-    dpc_f32_t current_ref; /**< 平均电流模式的电流参考 [A]。 */
-    uint32_t  pwm_enable;  /**< 请求 BSP 使能 1 或关断 0。 */
-    uint32_t  faults;      /**< 锁存故障位。 */
+    dpc_f32_t duty;                   /**< 归一化占空比 [-]，范围 [0, 1]。 */
+    dpc_f32_t ramp_ref;               /**< 软启动电压 [V]。 */
+    dpc_f32_t current_ref;            /**< 平均电流模式的电流参考 [A]。 */
+    uint32_t  pwm_enable;             /**< 请求 BSP 使能 1 或关断 0。 */
+    uint32_t  faults;                 /**< 锁存故障位。 */
 } dpc_buck_out_f32_t;
 
 /** Buck 控制和保护状态。所有接口由同一个上下文串行执行。 */

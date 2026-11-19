@@ -14,10 +14,10 @@ extern "C" {
 /** 增量编码器固定配置。在机械一圈边界回绕。 */
 typedef struct
 {
-    uint32_t counts_per_rev; /**< 四倍频后每圈计数 [计数]，范围 [2, 1048576]。 */
-    uint32_t zero;           /**< 已对准磁链的计数零位，范围 [0, counts_per_rev)。 */
-    uint32_t pole_pairs;     /**< 电机极对数，范围 [1, 128]。 */
-    int32_t  direction;      /**< 机械正向对应计数方向，+1 或 -1。 */
+    uint32_t counts_per_rev;             /**< 四倍频后每圈计数 [计数]，范围 [2, 1048576]。 */
+    uint32_t zero;                       /**< 已对准磁链的计数零位，范围 [0, counts_per_rev)。 */
+    uint32_t pole_pairs;                 /**< 电机极对数，范围 [1, 128]。 */
+    int32_t  direction;                  /**< 机械正向对应计数方向，+1 或 -1。 */
 } dpc_enc_inc_cfg_f32_t;
 
 /** 编码器实例。角度只读配置与测速状态分离。 */

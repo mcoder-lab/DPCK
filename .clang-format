@@ -1,3 +1,5 @@
+# Cross-struct /**< member alignment is applied after clang-format by
+# python tools/ci/check_code_style.py --fix; do not use clang-format -i alone.
 BasedOnStyle: LLVM
 IndentWidth: 4
 UseTab: Never

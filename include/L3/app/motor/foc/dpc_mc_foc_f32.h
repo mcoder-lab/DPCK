@@ -30,36 +30,36 @@ typedef struct
 /** 快速环输入。 */
 typedef struct
 {
-    dpc_abc_f32_t currents;      /**< A/B/C 相电流 [A]。 */
-    dpc_f32_t     bus;           /**< 同拍母线电压 [V]。 */
-    uint32_t      encoder_count; /**< 归一化增量计数，范围 [0, 每圈计数)。 */
-    uint32_t      sample_valid;  /**< ADC/编码器有效为 1。 */
-    uint32_t      enable;        /**< 请求运行，允许值 0 或 1。 */
+    dpc_abc_f32_t currents;                 /**< A/B/C 相电流 [A]。 */
+    dpc_f32_t     bus;                      /**< 同拍母线电压 [V]。 */
+    uint32_t      encoder_count;            /**< 归一化增量计数，范围 [0, 每圈计数)。 */
+    uint32_t      sample_valid;             /**< ADC/编码器有效为 1。 */
+    uint32_t      enable;                   /**< 请求运行，允许值 0 或 1。 */
 } dpc_mc_foc_in_f32_t;
 
 /** 保持到下一拍的快速环命令。 */
 typedef struct
 {
-    dpc_foc_current_out_f32_t control;    /**< 物理量与归一化调制输出。停机时清零。 */
-    uint32_t                  pwm_enable; /**< 请求 BSP 使能 1 或关闭 0。 */
-    uint32_t                  faults;     /**< 锁存故障位。 */
+    dpc_foc_current_out_f32_t control;      /**< 物理量与归一化调制输出。停机时清零。 */
+    uint32_t                  pwm_enable;   /**< 请求 BSP 使能 1 或关闭 0。 */
+    uint32_t                  faults;       /**< 锁存故障位。 */
 } dpc_mc_foc_out_f32_t;
 
 /** 应用实例。两个调度入口由同一个所有者串行调用。 */
 typedef struct
 {
-    dpc_foc_current_f32_t current;      /**< 电流环。 */
-    dpc_pi_f32_t          speed;        /**< 速度 PI。 */
-    dpc_enc_inc_f32_t     encoder;      /**< 角度配置和慢速测速。 */
-    dpc_lpf1_f32_t        filter;       /**< 机械测速滤波。 */
-    dpc_fault_t           fault;        /**< 应用锁存故障。 */
-    dpc_f32_t             speed_limit;  /**< 允许转速幅值 [rad/s]。 */
-    dpc_f32_t             current_trip; /**< 相电流阈值 [A]。 */
-    dpc_f32_t             bus_min;      /**< 母线下限 [V]。 */
-    dpc_f32_t             bus_max;      /**< 母线上限 [V]。 */
-    dpc_f32_t             iq_ref;       /**< 最近速度环给出的 q 轴参考 [A]。 */
-    uint32_t              ready;        /**< 初始化成功为 1。 */
-    uint32_t              armed;        /**< 上次快环观测到的使能命令，0 或 1。 */
+    dpc_foc_current_f32_t current;          /**< 电流环。 */
+    dpc_pi_f32_t          speed;            /**< 速度 PI。 */
+    dpc_enc_inc_f32_t     encoder;          /**< 角度配置和慢速测速。 */
+    dpc_lpf1_f32_t        filter;           /**< 机械测速滤波。 */
+    dpc_fault_t           fault;            /**< 应用锁存故障。 */
+    dpc_f32_t             speed_limit;      /**< 允许转速幅值 [rad/s]。 */
+    dpc_f32_t             current_trip;     /**< 相电流阈值 [A]。 */
+    dpc_f32_t             bus_min;          /**< 母线下限 [V]。 */
+    dpc_f32_t             bus_max;          /**< 母线上限 [V]。 */
+    dpc_f32_t             iq_ref;           /**< 最近速度环给出的 q 轴参考 [A]。 */
+    uint32_t              ready;            /**< 初始化成功为 1。 */
+    uint32_t              armed;            /**< 上次快环观测到的使能命令，0 或 1。 */
 } dpc_mc_foc_f32_t;
 
 /** @brief 初始化 FOC 与编码器。

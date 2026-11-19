@@ -25,7 +25,7 @@
 | 缩进 | 4 个空格，不用 Tab |
 | 行宽 | ≤ 120 列（中文字符按 2 列计），优先保持结构体成员与尾随注释整齐 |
 | 文件末尾 | 以一个换行结束 |
-| 格式化 | 提交前必须用 `clang-format` 格式化（配置见第 14 章） |
+| 格式化 | 提交前使用 `tools/ci/check_code_style.py --fix` 两阶段整理；`--check` 必须通过（见第 14 章） |
 
 ### 2.2 文件头模板（必须）
 
@@ -440,6 +440,10 @@ AllowShortIfStatementsOnASingleLine: Never
 AllowShortFunctionsOnASingleLine: None
 SortIncludes: Never              # include 顺序按 2.4 节手工维护
 ```
+
+**结构体尾随注释统一规范：** 同一个头文件中，所有成员声明的 `/**< ... */` 起始列一致，取该文件最长成员声明后至少一个空格的位置。例如 `dpc_2p2z_cfg_f32_t` 与 `dpc_2p2z_f32_t` 两个结构体共用一条注释起始线，而不是分别对齐。不跨文件强行使用固定列，以免短结构体出现大片空格。所有排版必须保持 120 显示列内。
+
+`clang-format` 本身只会在连续声明组中对齐注释，因此不能仅运行 `clang-format -i`。标准命令为 `python tools/ci/check_code_style.py --fix`：先格式化手写 C/C++/CLA 代码，再跨结构体对齐 `/**<`，最后重新生成 f64 镜像（不手改生成文件）。提交前运行 `python tools/ci/check_code_style.py --check` 和 `python -m unittest discover -s tools/ci -p 'test_code_style.py'`；CI 同样执行这两项检查。需要严格核对本地 clang-format 结果时，可额外传 `--verify-formatter --clang-format <路径>`。
 
 ### 14.2 编译选项
 

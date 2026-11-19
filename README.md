@@ -50,6 +50,21 @@ cmake --build build/f2837xs
 
 产物为 `lib/dpck.lib`、`lib/dpck_cla.lib`，以及启用 C2000Ware 时的 `dpck_f28377s.out` 和链接映射。普通库使用 C28x EABI、FPU32、TMU0 与 VCU2。CLA 独立以 CLA1 编译 PI 与共享 FOC 电流环，RAM PIL 包含 CPU/CLA 比对入口。 [F28377S 移植与 PIL](docs/porting/f2837xs.md)
 
+## 代码格式与注释对齐
+
+DPCK 使用两阶段格式化：先由 `.clang-format` 统一缩进、括号和多行注释，再将**同一文件内所有结构体成员的 `/**<` 注释对齐到同一列**。原生 `clang-format -i` 只能在连续声明组内对齐，不能单独代替本项目的格式工具。对齐以该文件最长的成员声明为准；任何源文件不得超过 120 显示列（中文按双列计算）。
+
+```sh
+# 安装 clang-format 并放入 PATH 后，统一整理手写 C/C++/CLA 代码，随后再生成 f64 镜像
+python tools/ci/check_code_style.py --fix
+# 提交前检查（只使用 Python，不依赖 clang-format 安装）
+python tools/ci/check_code_style.py --check
+python -m unittest discover -s tools/ci -p 'test_code_style.py'
+python tools/codegen/gen_precision.py --check
+```
+
+Windows 上若 `clang-format` 没有加入 PATH，可给 `--fix` 增加 `--clang-format "<clang-format.exe 路径>"`；本地还可使用 `--verify-formatter --clang-format "<路径>"` 检查完整两阶段格式化的幂等性。不要直接编辑自动生成的 f64 或黄金向量文件。
+
 ## 配置与源码导出
 
 用 `DPC_DEFCONFIG` 选择 `configs/` 中的配置，或用 `DPC_CONFIG_FILE` 指向已有配置。每种目标 ABI 使用独立构建目录。构建目标 `menuconfig`、`guiconfig` 修改当前配置，`savedefconfig` 将当前配置回写到选定的种子配置。生成头和静态库使用同一份配置，应用可比对 `DPC_CONFIG_SHA256` 和 `dpc_config_hash()`。

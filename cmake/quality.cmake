@@ -4,8 +4,32 @@ function(dpc_quality target)
     if(MSVC)
         target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:C>:/std:c11;/W4;/WX;/utf-8;/fp:strict>")
     else()
-        target_compile_options(${target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:C>:-pedantic-errors;-Wall;-Wextra;-Werror;-Wconversion;-Wsign-conversion;-Wdouble-promotion;-Wfloat-equal;-Wshadow;-Wundef;-Wcast-qual;-Wcast-align;-Wstrict-prototypes;-Wmissing-prototypes;-Wpointer-arith;-Wswitch-default;-Wvla;-fno-common;-fno-math-errno;-ffp-contract=off;-ffunction-sections;-fdata-sections>")
+        # 逐行列出选项，避免超长生成器表达式；保留原有顺序与配置。
+        set(_dpc_c_flags
+            -pedantic-errors
+            -Wall
+            -Wextra
+            -Werror
+            -Wconversion
+            -Wsign-conversion
+            -Wdouble-promotion
+            -Wfloat-equal
+            -Wshadow
+            -Wundef
+            -Wcast-qual
+            -Wcast-align
+            -Wstrict-prototypes
+            -Wmissing-prototypes
+            -Wpointer-arith
+            -Wswitch-default
+            -Wvla
+            -fno-common
+            -fno-math-errno
+            -ffp-contract=off
+            -ffunction-sections
+            -fdata-sections
+        )
+        target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:C>:${_dpc_c_flags}>")
     endif()
 endfunction()
 

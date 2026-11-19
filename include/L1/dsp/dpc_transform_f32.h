@@ -17,9 +17,9 @@ extern "C" {
 /** 三相量。各分量单位一致，取值由调用者限定。 */
 typedef struct
 {
-    dpc_f32_t a; /**< A 相。 */
-    dpc_f32_t b; /**< B 相。 */
-    dpc_f32_t c; /**< C 相。 */
+    dpc_f32_t a;     /**< A 相。 */
+    dpc_f32_t b;     /**< B 相。 */
+    dpc_f32_t c;     /**< C 相。 */
 } dpc_abc_f32_t;
 
 /** 静止坐标系电量，单位与三相输入一致。 */
@@ -32,8 +32,8 @@ typedef struct
 /** 旋转坐标系电量，单位与 αβ 输入一致。 */
 typedef struct
 {
-    dpc_f32_t d; /**< d 轴，FOC 中与转子磁链对齐。 */
-    dpc_f32_t q; /**< q 轴，沿电角度正向超前 d 轴 90°。 */
+    dpc_f32_t d;     /**< d 轴，FOC 中与转子磁链对齐。 */
+    dpc_f32_t q;     /**< q 轴，沿电角度正向超前 d 轴 90°。 */
 } dpc_dq_f32_t;
 
 /** @brief 等幅 Clarke（忽略零序）。
