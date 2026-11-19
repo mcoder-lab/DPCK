@@ -7,3 +7,14 @@ config APP_BUCK
     help
       包含 2P2Z 电压模式与双 PI 平均电流模式。
       此项独立选择 Buck 及所需基础模块，不自动启用其他应用。
+
+config APP_DAB_SPS
+    bool "双有源桥隔离变换器（DAB SPS）"
+    select MOD_PHASE_SHIFT
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      双桥 SPS 单移相闭环和停机故障保护，可正反向传输。
+      不含 EPS/TPS、开关器件驱动、硬件快断或软开关安全判定。
+      独立勾选此应用不会自动启用旧 M1/M2 整套方案。

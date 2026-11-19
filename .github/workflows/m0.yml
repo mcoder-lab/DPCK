@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-name: DPCK M0–M2 software validation
+name: DPCK M0–M3 software validation
 
 on: [push, pull_request]
 permissions:
@@ -32,10 +32,9 @@ jobs:
       - run: python -m pip install -r tools/requirements.txt
       - run: python tools/ci/check_tree.py
       - run: python tools/ci/check_code_style.py --check
-      - run: python -m unittest discover -s tools/ci -p 'test_code_style.py'
+      - run: python -m unittest discover -s tools/ci -p 'test_*.py'
       - run: python tools/codegen/gen_precision.py --check
       - run: python tools/ci/check_configs.py
-      - run: python -m unittest discover -s tools/ci -p 'test_kconfig_ui.py'
       - run: python -m dpck_tools.golden.pi --check
         env:
           PYTHONPATH: tools
@@ -85,6 +84,26 @@ jobs:
             cmake --build build/m2-poly
             ctest --test-dir build/m2-poly --output-on-failure --no-tests=error
           fi
+      - if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          GATE: ${{ matrix.gate }}
+        run: |
+          if [ "$GATE" = coverage ]; then
+            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+          else
+            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_SANITIZE=ON
+          fi
+          cmake --build build/m3-dab
+          ctest --test-dir build/m3-dab --output-on-failure --no-tests=error
+          if [ "$GATE" = coverage ]; then
+            python tools/ci/check_coverage.py build/m3-dab --gcov gcov-13
+            cmake -S . -B build/m3-only -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_dab_only_defconfig
+            cmake --build build/m3-only
+            ctest --test-dir build/m3-only --output-on-failure --no-tests=error
+          fi
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -94,8 +113,11 @@ jobs:
           cmake -S . -B build/m2-full -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m2_defconfig
           cmake --build build/m2-full --config Release
           ctest --test-dir build/m2-full -C Release --output-on-failure --no-tests=error
+          cmake -S . -B build/m3-dab -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m3_dab_defconfig
+          cmake --build build/m3-dab --config Release
+          ctest --test-dir build/m3-dab -C Release --output-on-failure --no-tests=error
 
-  # M2 完整软件配置：CPU0 QEMU，CPU1 静态库，Zynq VFPv3 双精度默认打开。
+  # M3 纵向软件配置：CPU0 QEMU，CPU1 静态库，Zynq VFPv3 双精度默认打开。
   zynq:
     runs-on: ubuntu-24.04
     steps:
@@ -128,6 +150,13 @@ jobs:
             cmake --build "build/m2-full-zynq-$cpu"
           done
           ctest --test-dir build/m2-full-zynq-0 -V --no-tests=error
+          for cpu in 0 1; do
+            cmake -S . -B "build/m3-dab-zynq-$cpu" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake \
+              -DDPC_DEFCONFIG="zynq7000_cpu${cpu}_m3_dab_defconfig"
+            cmake --build "build/m3-dab-zynq-$cpu"
+          done
+          ctest --test-dir build/m3-dab-zynq-0 -V --no-tests=error
 
   f28377s:
     runs-on: ubuntu-24.04
@@ -174,3 +203,9 @@ jobs:
           test -s build/m2-full-f2837xs/lib/dpck.lib
           test -s build/m2-full-f2837xs/lib/dpck_cla.lib
           test -s build/m2-full-f2837xs/dpck_f28377s.out
+          cmake -S . -B build/m3-dab-f2837xs -DDPC_DEFCONFIG=f2837xs_m3_dab_defconfig \
+            "-DC2000WARE_ROOT=$RUNNER_TEMP/c2000ware"
+          cmake --build build/m3-dab-f2837xs
+          test -s build/m3-dab-f2837xs/lib/dpck.lib
+          test -s build/m3-dab-f2837xs/lib/dpck_cla.lib
+          test -s build/m3-dab-f2837xs/dpck_f28377s.out

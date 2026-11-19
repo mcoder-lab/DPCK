@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_phase_shift_f32.h
+ *  @brief DAB 单移相 SPS 双桥相位命令，不直接控制硬件门极。
+ */
+#ifndef DPC_PHASE_SHIFT_F32_H
+#define DPC_PHASE_SHIFT_F32_H
+#include "L0/core/dpc_types.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** 两个 50% 占空比桥式方波相对位置，单位为开关周期。 */
+typedef struct
+{
+    dpc_f32_t primary;   /**< 一次侧周期起点，固定为 0。 */
+    dpc_f32_t secondary; /**< 二次侧相对起点 [0,1) 周期。 */
+    dpc_f32_t duty;      /**< 两桥方波均为 0.5，死区由 BSP 保证。 */
+    dpc_f32_t shift;     /**< 归一化有符号移相 [-0.25,0.25] 周期。 */
+} dpc_phase_shift_out_f32_t;
+
+/** @brief 根据正负功率移相请求生成周期位置。
+ *  @param[in] shift 有界且有限的移相 [-0.25,0.25]。
+ *  @param[out] out 完整覆盖的 50% 桥式方波命令。
+ *  @note 非有限输入须由 L3/BSP 提前拒绝；此函数不生成门极波形或死区。
+ */
+DPC_FORCE_INLINE void dpc_phase_shift_run_f32(dpc_f32_t shift, dpc_phase_shift_out_f32_t *out)
+{
+    out->primary   = 0.0f;
+    out->secondary = (shift < 0.0f) ? 1.0f + shift : shift;
+    out->duty      = 0.5f;
+    out->shift     = shift;
+}
+#ifdef __cplusplus
+}
+#endif
+#endif

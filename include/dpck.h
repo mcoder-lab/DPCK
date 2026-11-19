@@ -57,6 +57,9 @@
 #if DPC_CFG_MOD_SMO
 #include "L2/ctrl/observer/dpc_smo_f64.h"
 #endif
+#if DPC_CFG_MOD_FRA
+#include "L2/ctrl/observer/dpc_fra_f64.h"
+#endif
 #if DPC_CFG_MOD_RAMP
 #include "L2/ctrl/ref/dpc_ramp_f64.h"
 #endif
@@ -65,6 +68,18 @@
 #endif
 #if DPC_CFG_MOD_SVPWM
 #include "L2/pe/modulation/dpc_svpwm_f64.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT
+#include "L2/pe/modulation/dpc_phase_shift_f64.h"
+#endif
+#if DPC_CFG_MOD_PFM
+#include "L2/pe/modulation/dpc_pfm_f64.h"
+#endif
+#if DPC_CFG_MOD_INTERLEAVE
+#include "L2/pe/modulation/dpc_interleave_f64.h"
+#endif
+#if DPC_CFG_MOD_BURST
+#include "L2/pe/modulation/dpc_burst_f64.h"
 #endif
 #if DPC_CFG_MOD_DEADTIME_COMP
 #include "L2/pe/modulation/dpc_deadtime_comp_f64.h"
@@ -135,6 +150,9 @@
 #if DPC_CFG_MOD_SMO
 #include "L2/ctrl/observer/dpc_smo_f32.h"
 #endif
+#if DPC_CFG_MOD_FRA
+#include "L2/ctrl/observer/dpc_fra_f32.h"
+#endif
 #if DPC_CFG_MOD_RAMP
 #include "L2/ctrl/ref/dpc_ramp_f32.h"
 #endif
@@ -143,6 +161,18 @@
 #endif
 #if DPC_CFG_MOD_SVPWM
 #include "L2/pe/modulation/dpc_svpwm_f32.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT
+#include "L2/pe/modulation/dpc_phase_shift_f32.h"
+#endif
+#if DPC_CFG_MOD_PFM
+#include "L2/pe/modulation/dpc_pfm_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERLEAVE
+#include "L2/pe/modulation/dpc_interleave_f32.h"
+#endif
+#if DPC_CFG_MOD_BURST
+#include "L2/pe/modulation/dpc_burst_f32.h"
 #endif
 #if DPC_CFG_MOD_DEADTIME_COMP
 #include "L2/pe/modulation/dpc_deadtime_comp_f32.h"
@@ -185,6 +215,9 @@
 #endif
 #if DPC_CFG_APP_BOOST_PFC
 #include "L3/app/power/pfc/dpc_boost_pfc_f32.h"
+#endif
+#if DPC_CFG_APP_DAB_SPS
+#include "L3/app/power/dcdc/dpc_dab_sps_f32.h"
 #endif
 #if DPC_CFG_APP_BUCK
 #include "L3/app/power/dcdc/dpc_buck_f32.h"

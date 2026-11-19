@@ -36,6 +36,10 @@
 #include "dpc_m2_f64_checks.h"
 #endif
 
+#if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
+#include "dpc_m3_dab_checks.h"
+#endif
+
 static uint32_t dpc_semihost(uint32_t command, const void *argument)
 {
     /* ARM 状态下 SVC 0x123456 由 QEMU 捕获；仅测试固件使用。 */
@@ -156,6 +160,21 @@ static uint32_t dpc_report_m2_f64(void)
 }
 #endif
 
+#if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
+static uint32_t dpc_report_m3_dab(void)
+{
+    const uint32_t modulation  = dpc_test_m3_modulation();
+    const uint32_t fra         = dpc_test_m3_fra();
+    const uint32_t safety      = dpc_test_m3_dab_contracts();
+    const uint32_t closed_loop = dpc_test_m3_dab_sil();
+    dpc_report("DPCK M3 SPS/PFM: 0x", modulation);
+    dpc_report("DPCK M3 FRA: 0x", fra);
+    dpc_report("DPCK M3 DAB safety: 0x", safety);
+    dpc_report("DPCK M3 DAB SIL: 0x", closed_loop);
+    return modulation | fra | safety | closed_loop;
+}
+#endif
+
 int main(void)
 {
     const uint32_t golden    = dpc_test_pi_golden();
@@ -188,6 +207,9 @@ int main(void)
 #if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
     failed |= dpc_report_m2_f64();
 #endif
+#if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
+    failed |= dpc_report_m3_dab();
+#endif
     const uint32_t exit_args[2] = {0x20026u, (failed == 0u) ? 0u : 1u};
     if (exit_args[1] == 0u)
     {
@@ -200,6 +222,10 @@ int main(void)
 #endif
 #if DPC_CFG_M2
         (void)dpc_semihost(0x04u, "DPCK M2 FULL PASS\n");
+#endif
+#if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST &&        \
+    DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
+        (void)dpc_semihost(0x04u, "DPCK M3 DAB SPS PASS\n");
 #endif
     }
     (void)dpc_semihost(0x20u, exit_args);

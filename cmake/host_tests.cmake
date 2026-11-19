@@ -93,6 +93,18 @@ if(DPC_CFG_M2 AND DPC_CFG_ENABLE_F64)
     add_test(NAME m2_f64_numeric COMMAND dpck_m2_f64_tests)
 endif()
 
+if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_INTERLEAVE AND DPC_CFG_MOD_BURST)
+    add_executable(dpck_m3_dab_tests test/unit/test_dpc_m3_dab.c
+        test/unit/dpc_m3_dab_checks.c)
+    target_include_directories(dpck_m3_dab_tests PRIVATE test/support)
+    target_link_libraries(dpck_m3_dab_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_m3_dab_tests)
+    dpc_instrument(dpck_m3_dab_tests)
+    dpc_test_assert(dpck_m3_dab_tests)
+    dpc_test_fp_traps(dpck_m3_dab_tests)
+    add_test(NAME m3_dab_sps_closed_loop COMMAND dpck_m3_dab_tests)
+endif()
+
 add_executable(dpck_generated_tests
     "${dpc_test_unit}/test_dpc_pi_generated.c" src/L2/ctrl/controller/dpc_pi_f64.c)
 target_link_libraries(dpck_generated_tests PRIVATE dpck::dpck)

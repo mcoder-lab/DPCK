@@ -31,3 +31,14 @@ config MOD_SMO
       有界饱和注入、低通反电势和 SRF-PLL，速度升起后才有效。
 
 endmenu
+
+menu "频率响应分析（FRA）"
+
+config MOD_FRA
+    bool "单频同步注入与增益测量（FRA）"
+    select MOD_TRIG
+    help
+      无动态存储的同步正弦注入和复数频响测量。
+      被测量的同拍采样、稳定等待和自动扫描由 BSP/调度器保证。
+
+endmenu

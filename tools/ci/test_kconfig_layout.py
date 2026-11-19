@@ -86,13 +86,19 @@ class KconfigNavigationTests(unittest.TestCase):
             "MOD_TRIG": ("L1 基础算法", "基础数学"),
             "MOD_PR": ("L2 控制与观测", "数字控制器"),
             "MOD_SMO": ("L2 控制与观测", "角度与电机"),
+            "MOD_FRA": ("L2 控制与观测", "频率响应"),
             "MOD_RAMP": ("L2 控制与观测", "参考生成"),
             "MOD_SVPWM": ("L2 电力电子基础", "PWM"),
+            "MOD_PHASE_SHIFT": ("L2 电力电子基础", "PWM"),
+            "MOD_PFM": ("L2 电力电子基础", "PWM"),
+            "MOD_INTERLEAVE": ("L2 电力电子基础", "PWM"),
+            "MOD_BURST": ("L2 电力电子基础", "PWM"),
             "MOD_POWER": ("L2 电力电子基础", "采样校准"),
             "MOD_FAULT": ("L2 电力电子基础", "软件阈值"),
             "APP_MC_FOC": ("L3 控制应用", "PMSM", "FOC"),
             "APP_MC_SMO": ("L3 控制应用", "PMSM", "FOC"),
             "APP_BOOST_PFC": ("L3 控制应用", "数字电源"),
+            "APP_DAB_SPS": ("L3 控制应用", "数字电源"),
             "HOST_BUILD_TESTS": ("主机测试",),
         }
         for symbol, prefixes in cases.items():
@@ -113,6 +119,20 @@ class KconfigNavigationTests(unittest.TestCase):
         for other in ("APP_BUCK", "APP_MC_FOC", "M1", "M2_PFC"):
             self.assertEqual(kconf.syms[other].str_value, "n", other)
         self.assertEqual(kconf.syms["MOD_SOGI_PLL"].str_value, "y")
+
+    def test_standalone_dab_does_not_pull_in_other_applications(self):
+        kconf = self.cli.new_config()
+        for symbol in ("APP_DAB_SPS", "MOD_FRA", "MOD_PFM",
+                       "MOD_INTERLEAVE", "MOD_BURST"):
+            kconf.syms[symbol].set_value("y")
+        self.cli.verify(kconf)
+        for symbol in ("APP_DAB_SPS", "MOD_PHASE_SHIFT", "MOD_PI",
+                       "MOD_SOFTSTART", "MOD_FAULT", "MOD_FRA",
+                       "MOD_PFM", "MOD_INTERLEAVE", "MOD_BURST"):
+            self.assertEqual(kconf.syms[symbol].str_value, "y", symbol)
+        for symbol in ("M1", "M2", "M2_PFC", "APP_BUCK",
+                       "APP_MC_FOC", "APP_MC_SMO", "APP_BOOST_PFC"):
+            self.assertEqual(kconf.syms[symbol].str_value, "n", symbol)
 
     def test_m2_pfc_preset_remains_cumulative(self):
         kconf = self.cli.new_config()

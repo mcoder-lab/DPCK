@@ -13,4 +13,25 @@ config MOD_DEADTIME_COMP
     help
       对电流过零使用线性连续过渡，输出可用于逆变器死区校正。
 
+config MOD_PHASE_SHIFT
+    bool "双有源桥单移相调制（DAB SPS）"
+    help
+      生成双桥 50% 占空比相位偏移；门极互补、死区和安全互锁属于 BSP。
+
+config MOD_PFM
+    bool "可变频脉冲频率调制（PFM）"
+    help
+      限幅和限速的开关频率命令，不包含硬件定时器驱动。
+
+config MOD_INTERLEAVE
+    bool "多相交错 PWM 周期偏移（Interleave）"
+    help
+      预计算 2 到 16 相的均匀交错偏移，BSP 实施同步定时器与互锁。
+
+config MOD_BURST
+    bool "轻载间歇运行门控（Burst）"
+    help
+      带迟滞、最短运行/休眠拍数的软件许可，关闭时不允许输出 PWM。
+      真实门极停启、谐振腔软启动和硬件保护由 BSP 实现。
+
 endmenu
