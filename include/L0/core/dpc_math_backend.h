@@ -8,55 +8,54 @@
 #include "L0/core/dpc_types.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
-    /** @brief 在 [-π, π] [rad] 内用 11 阶多项式计算正弦。
+/** @brief 在 [-π, π] [rad] 内用 11 阶多项式计算正弦。
  *  @param[in] angle 有限角度 [rad]。
  *  @return 正弦，误差目标 1e-6。
  *  @note 快速环，可重入。软件后端与 CLA 共用。
  */
-    DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_poly_f32(dpc_f32_t angle)
-    {
-        /* 接口把输入限制在 [-π, π]。先反射至 [-π/2, π/2]，
+DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_poly_f32(dpc_f32_t angle)
+{
+    /* 接口把输入限制在 [-π, π]。先反射至 [-π/2, π/2]，
      * 再用 11 阶 Taylor 多项式。该区间的截断误差不超过 (π/2)^13 / 13!。
      */
-        const dpc_f32_t pi      = 3.1415926535897932f;
-        const dpc_f32_t half_pi = 1.5707963267948966f;
-        dpc_f32_t       x       = angle;
-        if (angle > half_pi)
-        {
-            x = pi - angle;
-        }
-        else if (angle < -half_pi)
-        {
-            x = -pi - angle;
-        }
-        else
-        {
-            /* 输入已经在展开区间内。 */
-        }
-
-        const dpc_f32_t square = x * x;
-        const dpc_f32_t p11    = -1.0f / 39916800.0f;
-        const dpc_f32_t p9     = 1.0f / 362880.0f;
-        const dpc_f32_t p7     = -1.0f / 5040.0f;
-        const dpc_f32_t p5     = 1.0f / 120.0f;
-        const dpc_f32_t p3     = -1.0f / 6.0f;
-        const dpc_f32_t p      = (((p11 * square + p9) * square + p7) * square + p5) * square + p3;
-        return x + x * square * p;
+    const dpc_f32_t pi      = 3.1415926535897932f;
+    const dpc_f32_t half_pi = 1.5707963267948966f;
+    dpc_f32_t       x       = angle;
+    if (angle > half_pi)
+    {
+        x = pi - angle;
+    }
+    else if (angle < -half_pi)
+    {
+        x = -pi - angle;
+    }
+    else
+    {
+        /* 输入已经在展开区间内。 */
     }
 
+    const dpc_f32_t square = x * x;
+    const dpc_f32_t p11    = -1.0f / 39916800.0f;
+    const dpc_f32_t p9     = 1.0f / 362880.0f;
+    const dpc_f32_t p7     = -1.0f / 5040.0f;
+    const dpc_f32_t p5     = 1.0f / 120.0f;
+    const dpc_f32_t p3     = -1.0f / 6.0f;
+    const dpc_f32_t p      = (((p11 * square + p9) * square + p7) * square + p5) * square + p3;
+    return x + x * square * p;
+}
+
 #if DPC_TARGET_CLA
-    /** @brief CLA 正弦后端，输入 [-π, π] [rad]，返回正弦。快速、可重入。
+/** @brief CLA 正弦后端，输入 [-π, π] [rad]，返回正弦。快速、可重入。
  *  @param[in] angle 有限角度 [rad]。
  *  @return 正弦。
  */
-    DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle)
-    {
-        return dpc_port_sin_poly_f32(angle);
-    }
+DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle)
+{
+    return dpc_port_sin_poly_f32(angle);
+}
 #else
 /**
  * @brief 计算正弦。
@@ -75,24 +74,24 @@ dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle);
 dpc_f32_t dpc_port_sqrt_f32(dpc_f32_t value);
 #endif
 
-    /** @brief 计算正有限值的平方根倒数。
+/** @brief 计算正有限值的平方根倒数。
  *  @param[in] value 标准正浮点数 [-]，范围 [FLT_MIN, FLT_MAX]。
  *  @return 平方根的倒数。
  *  @note 快速环，仅饱和分支调用。可重入。
  */
-    DPC_FORCE_INLINE dpc_f32_t dpc_port_rsqrt_f32(dpc_f32_t value)
-    {
+DPC_FORCE_INLINE dpc_f32_t dpc_port_rsqrt_f32(dpc_f32_t value)
+{
 #if DPC_TARGET_CLA
-        /* MISRA 偏离 DEV-04：MEISQRTF32 提供约 8 位种子，两步 Newton 细化。
+    /* MISRA 偏离 DEV-04：MEISQRTF32 提供约 8 位种子，两步 Newton 细化。
      * 先算 (x·y)·y，避免 x 很小或很大时 y² 单独溢出或下溢。
      */
-        dpc_f32_t estimate = __meisqrtf32(value);
-        estimate *= 1.5f - 0.5f * (value * estimate) * estimate;
-        return estimate * (1.5f - 0.5f * (value * estimate) * estimate);
+    dpc_f32_t estimate = __meisqrtf32(value);
+    estimate *= 1.5f - 0.5f * (value * estimate) * estimate;
+    return estimate * (1.5f - 0.5f * (value * estimate) * estimate);
 #else
     return 1.0f / dpc_port_sqrt_f32(value);
 #endif
-    }
+}
 
 #ifdef __cplusplus
 }

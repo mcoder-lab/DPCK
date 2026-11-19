@@ -11,43 +11,42 @@
 #include <math.h>
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
-    /**
+/**
  * @brief 判断单精度输入是否有限。
  * @param[in] value 浮点值，单位不限。
  * @return 有限为 1，其他为 0。
  * @note 任意 CPU 上下文，执行时间有界，可重入。
  */
-    DPC_STATIC_INLINE uint16_t dpc_isfinite_f32(dpc_f32_t value)
-    {
+DPC_STATIC_INLINE uint16_t dpc_isfinite_f32(dpc_f32_t value)
+{
 #if defined(__GNUC__) || defined(__clang__)
-        return (uint16_t)((__builtin_isfinite(value) != 0) ? 1u : 0u);
+    return (uint16_t)((__builtin_isfinite(value) != 0) ? 1u : 0u);
 #elif defined(_MSC_VER)
     return (uint16_t)((_finite((dpc_f64_t)value) != 0) ? 1u : 0u);
 #else
     return (uint16_t)((isfinite(value) != 0) ? 1u : 0u);
 #endif
-    }
+}
 
-    /**
+/**
  * @brief 判断双精度输入是否有限。
  * @param[in] value 浮点值，单位不限。
  * @return 有限为 1，其他为 0。
  * @note 任意 CPU 上下文，执行时间有界，可重入。
  */
-    DPC_STATIC_INLINE uint16_t dpc_isfinite_f64(dpc_f64_t value)
-    {
+DPC_STATIC_INLINE uint16_t dpc_isfinite_f64(dpc_f64_t value)
+{
 #if defined(__GNUC__) || defined(__clang__)
-        return (uint16_t)((__builtin_isfinite(value) != 0) ? 1u : 0u);
+    return (uint16_t)((__builtin_isfinite(value) != 0) ? 1u : 0u);
 #elif defined(_MSC_VER)
     return (uint16_t)((_finite(value) != 0) ? 1u : 0u);
 #else
     return (uint16_t)((isfinite(value) != 0) ? 1u : 0u);
 #endif
-    }
+}
 
 #ifdef __cplusplus
 }

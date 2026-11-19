@@ -7,11 +7,10 @@
 
 static uint16_t dpc_priv_motor_limits(const dpc_mc_foc_cfg_f32_t *cfg)
 {
-    return (uint16_t)(dpc_isfinite_f32(cfg->speed_limit) && (cfg->speed_limit > 0.0f) &&
-                      (cfg->speed_limit <= 1.0e5f) && dpc_isfinite_f32(cfg->current_trip) &&
-                      (cfg->current_trip > 0.0f) && (cfg->current_trip <= 1.0e6f) &&
-                      dpc_isfinite_f32(cfg->bus_min) && dpc_isfinite_f32(cfg->bus_max) &&
-                      (cfg->bus_min >= 1.0e-3f) && (cfg->bus_max > cfg->bus_min) &&
+    return (uint16_t)(dpc_isfinite_f32(cfg->speed_limit) && (cfg->speed_limit > 0.0f) && (cfg->speed_limit <= 1.0e5f) &&
+                      dpc_isfinite_f32(cfg->current_trip) && (cfg->current_trip > 0.0f) &&
+                      (cfg->current_trip <= 1.0e6f) && dpc_isfinite_f32(cfg->bus_min) &&
+                      dpc_isfinite_f32(cfg->bus_max) && (cfg->bus_min >= 1.0e-3f) && (cfg->bus_max > cfg->bus_min) &&
                       (cfg->bus_max <= 1.0e6f));
 }
 
@@ -29,16 +28,14 @@ dpc_status_t dpc_mc_foc_init_f32(dpc_mc_foc_f32_t *motor, const dpc_mc_foc_cfg_f
         return DPC_ERR_PARAM;
     }
     if (!dpc_priv_motor_limits(cfg) || (dpc_pi_init_f32(&motor->speed, &cfg->speed) != DPC_OK) ||
-        (cfg->speed.out_min >= 0.0f) || (cfg->speed.out_min < -cfg->current_trip) ||
-        (cfg->speed.out_max <= 0.0f) || (cfg->speed.out_max > cfg->current_trip) ||
-        (cfg->speed.kp > 1.0e6f) || (cfg->speed.ki > 1.0e6f))
+        (cfg->speed.out_min >= 0.0f) || (cfg->speed.out_min < -cfg->current_trip) || (cfg->speed.out_max <= 0.0f) ||
+        (cfg->speed.out_max > cfg->current_trip) || (cfg->speed.kp > 1.0e6f) || (cfg->speed.ki > 1.0e6f))
     {
         return DPC_ERR_RANGE;
     }
     if ((dpc_enc_inc_init_f32(&motor->encoder, &cfg->encoder, cfg->speed.ts) != DPC_OK) ||
-        (dpc_lpf1_init_f32(&motor->filter, cfg->speed.ts, cfg->speed_tau) != DPC_OK) ||
-        (cfg->speed_tau < 1.0e-6f) || (cfg->speed_tau > 1.0f) ||
-        (dpc_foc_current_init_f32(&motor->current, &cfg->current) != DPC_OK))
+        (dpc_lpf1_init_f32(&motor->filter, cfg->speed.ts, cfg->speed_tau) != DPC_OK) || (cfg->speed_tau < 1.0e-6f) ||
+        (cfg->speed_tau > 1.0f) || (dpc_foc_current_init_f32(&motor->current, &cfg->current) != DPC_OK))
     {
         *motor = empty;
         return DPC_ERR_RANGE;
@@ -61,8 +58,7 @@ static void dpc_priv_motor_reset(dpc_mc_foc_f32_t *motor)
     motor->iq_ref        = 0.0f;
 }
 
-void dpc_mc_foc_slow_step_f32(dpc_mc_foc_f32_t *motor, uint32_t count, dpc_f32_t speed_ref,
-                              uint32_t enable)
+void dpc_mc_foc_slow_step_f32(dpc_mc_foc_f32_t *motor, uint32_t count, dpc_f32_t speed_ref, uint32_t enable)
 {
     if ((motor == NULL) || (motor->ready == 0u) || (enable == 0u) || (motor->fault.active != 0u))
     {
@@ -87,9 +83,8 @@ void dpc_mc_foc_slow_step_f32(dpc_mc_foc_f32_t *motor, uint32_t count, dpc_f32_t
 
 static uint32_t dpc_priv_motor_sample(const dpc_mc_foc_f32_t *motor, const dpc_mc_foc_in_f32_t *in)
 {
-    if ((in->sample_valid != 1u) || !dpc_isfinite_f32(in->bus) ||
-        !dpc_isfinite_f32(in->currents.a) || !dpc_isfinite_f32(in->currents.b) ||
-        !dpc_isfinite_f32(in->currents.c))
+    if ((in->sample_valid != 1u) || !dpc_isfinite_f32(in->bus) || !dpc_isfinite_f32(in->currents.a) ||
+        !dpc_isfinite_f32(in->currents.b) || !dpc_isfinite_f32(in->currents.c))
     {
         return DPC_FAULT_INPUT;
     }
@@ -110,8 +105,7 @@ static uint32_t dpc_priv_motor_sample(const dpc_mc_foc_f32_t *motor, const dpc_m
     return 0u;
 }
 
-void dpc_mc_foc_fast_step_f32(dpc_mc_foc_f32_t *motor, const dpc_mc_foc_in_f32_t *in,
-                              dpc_mc_foc_out_f32_t *out)
+void dpc_mc_foc_fast_step_f32(dpc_mc_foc_f32_t *motor, const dpc_mc_foc_in_f32_t *in, dpc_mc_foc_out_f32_t *out)
 {
     if (out == NULL)
     {

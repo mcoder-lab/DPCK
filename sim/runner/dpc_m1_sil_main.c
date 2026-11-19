@@ -16,7 +16,7 @@ int main(void)
     const uint32_t voltage = dpc_test_m1_buck_sil(DPC_BUCK_VOLTAGE_MODE);
     const uint32_t current = dpc_test_m1_buck_sil(DPC_BUCK_CURRENT_MODE);
     const uint32_t motor   = dpc_test_m1_foc_sil();
-    printf("Buck voltage-mode: %lu\nBuck current-mode: %lu\nEncoder PMSM FOC: %lu\n",
-           (unsigned long)voltage, (unsigned long)current, (unsigned long)motor);
+    printf("Buck voltage-mode: %lu\nBuck current-mode: %lu\nEncoder PMSM FOC: %lu\n", (unsigned long)voltage,
+           (unsigned long)current, (unsigned long)motor);
     return (voltage == 0u && current == 0u && motor == 0u) ? 0 : 1;
 }

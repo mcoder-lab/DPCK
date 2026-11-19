@@ -6,8 +6,7 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-dpc_status_t dpc_thresh_init_f32(dpc_thresh_f32_t *thresh, dpc_f32_t trip, dpc_f32_t release,
-                                 uint32_t samples)
+dpc_status_t dpc_thresh_init_f32(dpc_thresh_f32_t *thresh, dpc_f32_t trip, dpc_f32_t release, uint32_t samples)
 {
     if (thresh == NULL)
     {

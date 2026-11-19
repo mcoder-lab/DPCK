@@ -19,8 +19,7 @@ dpc_status_t dpc_ramp_init_f32(dpc_ramp_f32_t *ramp, dpc_f32_t rise, dpc_f32_t f
     {
         return DPC_ERR_PARAM;
     }
-    if ((rise < 0.0f) || (fall < 0.0f) || (ts <= 0.0f) || (rise > 1.0e6f) || (fall > 1.0e6f) ||
-        (ts > 1.0e6f))
+    if ((rise < 0.0f) || (fall < 0.0f) || (ts <= 0.0f) || (rise > 1.0e6f) || (fall > 1.0e6f) || (ts > 1.0e6f))
     {
         return DPC_ERR_RANGE;
     }

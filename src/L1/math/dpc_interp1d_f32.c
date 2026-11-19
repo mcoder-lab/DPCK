@@ -6,8 +6,8 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-dpc_status_t dpc_interp1d_init_f32(dpc_interp1d_f32_t *table, const dpc_f32_t *values,
-                                   uint32_t count, dpc_f32_t x0, dpc_f32_t step)
+dpc_status_t dpc_interp1d_init_f32(dpc_interp1d_f32_t *table, const dpc_f32_t *values, uint32_t count, dpc_f32_t x0,
+                                   dpc_f32_t step)
 {
     if (table == NULL)
     {
@@ -19,8 +19,7 @@ dpc_status_t dpc_interp1d_init_f32(dpc_interp1d_f32_t *table, const dpc_f32_t *v
     {
         return DPC_ERR_PARAM;
     }
-    if ((count < 2u) || (count > 65536u) || (step < FLT_MIN) || (x0 < -0.25f * FLT_MAX) ||
-        (x0 > 0.25f * FLT_MAX))
+    if ((count < 2u) || (count > 65536u) || (step < FLT_MIN) || (x0 < -0.25f * FLT_MAX) || (x0 > 0.25f * FLT_MAX))
     {
         return DPC_ERR_RANGE;
     }
@@ -37,8 +36,7 @@ dpc_status_t dpc_interp1d_init_f32(dpc_interp1d_f32_t *table, const dpc_f32_t *v
     for (uint32_t index = 0u; index < count; ++index)
     {
         /* 相邻点相减后仍须可表示。 */
-        if (!dpc_isfinite_f32(values[index]) || (values[index] > 0.5f * FLT_MAX) ||
-            (values[index] < -0.5f * FLT_MAX))
+        if (!dpc_isfinite_f32(values[index]) || (values[index] > 0.5f * FLT_MAX) || (values[index] < -0.5f * FLT_MAX))
         {
             return DPC_ERR_RANGE;
         }

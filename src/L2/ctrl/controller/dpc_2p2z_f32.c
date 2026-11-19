@@ -30,8 +30,7 @@ dpc_status_t dpc_2p2z_init_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *c
     }
     for (uint32_t index = 0u; index < 2u; ++index)
     {
-        if (!dpc_priv_valid_coefficient_f32(cfg->a[index]) ||
-            !dpc_priv_valid_coefficient_f32(cfg->b[index]))
+        if (!dpc_priv_valid_coefficient_f32(cfg->a[index]) || !dpc_priv_valid_coefficient_f32(cfg->b[index]))
         {
             return DPC_ERR_RANGE;
         }

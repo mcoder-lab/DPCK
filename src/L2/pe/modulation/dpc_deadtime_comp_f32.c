@@ -6,8 +6,7 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-dpc_status_t dpc_deadtime_comp_init_f32(dpc_deadtime_comp_f32_t *comp, dpc_f32_t fraction,
-                                        dpc_f32_t band)
+dpc_status_t dpc_deadtime_comp_init_f32(dpc_deadtime_comp_f32_t *comp, dpc_f32_t fraction, dpc_f32_t band)
 {
     if (comp == NULL)
     {

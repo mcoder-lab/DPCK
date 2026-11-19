@@ -75,8 +75,8 @@ static DPC_RAMFUNC __attribute__((noinline)) uint32_t dpc_bench_cycles(dpc_pi_f3
 #define DPC_FOC_BENCH_STEPS 128u
 static volatile dpc_f32_t dpc_foc_bench_observation;
 
-static DPC_RAMFUNC __attribute__((noinline)) uint32_t
-dpc_pmu_foc_batch(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32_t *sample)
+static DPC_RAMFUNC __attribute__((noinline)) uint32_t dpc_pmu_foc_batch(dpc_foc_current_f32_t *         loop,
+                                                                        const dpc_foc_current_in_f32_t *sample)
 {
     dpc_foc_current_out_f32_t out;
     dpc_f32_t                 observation = 0.0f;
@@ -93,8 +93,7 @@ dpc_pmu_foc_batch(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32_t *s
 static void dpc_pmu_foc(void)
 {
     static DPC_FASTDATA dpc_foc_current_f32_t loop;
-    const dpc_foc_current_in_f32_t            sample = {
-        {0.3f, -0.1f, -0.2f}, {0.1f, 30.0f}, 0.2f, 100.0f, 32.0f, 0.03125f};
+    const dpc_foc_current_in_f32_t sample = {{0.3f, -0.1f, -0.2f}, {0.1f, 30.0f}, 0.2f, 100.0f, 32.0f, 0.03125f};
     if (dpc_foc_current_init_f32(&loop, &dpc_test_motor_config.current) != DPC_OK)
     {
         return;

@@ -13,8 +13,8 @@ dpc_status_t dpc_biquad_init_f32(dpc_biquad_f32_t *filter, const dpc_biquad_cfg_
         return DPC_ERR_PARAM;
     }
     const dpc_biquad_f32_t empty = {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.0f};
-    if ((cfg == NULL) || !dpc_isfinite_f32(cfg->a1) || !dpc_isfinite_f32(cfg->a2) ||
-        !dpc_isfinite_f32(cfg->b0) || !dpc_isfinite_f32(cfg->b1) || !dpc_isfinite_f32(cfg->b2))
+    if ((cfg == NULL) || !dpc_isfinite_f32(cfg->a1) || !dpc_isfinite_f32(cfg->a2) || !dpc_isfinite_f32(cfg->b0) ||
+        !dpc_isfinite_f32(cfg->b1) || !dpc_isfinite_f32(cfg->b2))
     {
         *filter = empty;
         return DPC_ERR_PARAM;

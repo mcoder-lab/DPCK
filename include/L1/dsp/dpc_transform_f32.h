@@ -8,86 +8,83 @@
 #include "L1/math/dpc_trig_f32.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 #define DPC_M_INV_SQRT3_F32 0.5773502691896258f
 #define DPC_M_HALF_SQRT3_F32 0.8660254037844386f
 
-    /** 三相量。各分量单位一致，取值由调用者限定。 */
-    typedef struct
-    {
-        dpc_f32_t a; /**< A 相。 */
-        dpc_f32_t b; /**< B 相。 */
-        dpc_f32_t c; /**< C 相。 */
-    } dpc_abc_f32_t;
+/** 三相量。各分量单位一致，取值由调用者限定。 */
+typedef struct
+{
+    dpc_f32_t a; /**< A 相。 */
+    dpc_f32_t b; /**< B 相。 */
+    dpc_f32_t c; /**< C 相。 */
+} dpc_abc_f32_t;
 
-    /** 静止坐标系电量，单位与三相输入一致。 */
-    typedef struct
-    {
-        dpc_f32_t alpha; /**< α 轴。 */
-        dpc_f32_t beta;  /**< β 轴。 */
-    } dpc_ab_f32_t;
+/** 静止坐标系电量，单位与三相输入一致。 */
+typedef struct
+{
+    dpc_f32_t alpha; /**< α 轴。 */
+    dpc_f32_t beta;  /**< β 轴。 */
+} dpc_ab_f32_t;
 
-    /** 旋转坐标系电量，单位与 αβ 输入一致。 */
-    typedef struct
-    {
-        dpc_f32_t d; /**< d 轴，FOC 中与转子磁链对齐。 */
-        dpc_f32_t q; /**< q 轴，沿电角度正向超前 d 轴 90°。 */
-    } dpc_dq_f32_t;
+/** 旋转坐标系电量，单位与 αβ 输入一致。 */
+typedef struct
+{
+    dpc_f32_t d; /**< d 轴，FOC 中与转子磁链对齐。 */
+    dpc_f32_t q; /**< q 轴，沿电角度正向超前 d 轴 90°。 */
+} dpc_dq_f32_t;
 
-    /** @brief 等幅 Clarke（忽略零序）。
+/** @brief 等幅 Clarke（忽略零序）。
  *  @param[in] abc 有限的 A/B/C 三相量。
  *  @param[out] ab 有限的 αβ 分量，单位同输入。
  *  @note 快速环，可重入。
  */
-    DPC_FORCE_INLINE void dpc_clarke_f32(const dpc_abc_f32_t *abc, dpc_ab_f32_t *ab)
-    {
-        /* 等幅变换采用 2/3 归一化，保留零序偏差存在时的 αβ 正确值。 */
-        ab->alpha = (2.0f / 3.0f) * (abc->a - 0.5f * (abc->b + abc->c));
-        ab->beta  = DPC_M_INV_SQRT3_F32 * (abc->b - abc->c);
-    }
+DPC_FORCE_INLINE void dpc_clarke_f32(const dpc_abc_f32_t *abc, dpc_ab_f32_t *ab)
+{
+    /* 等幅变换采用 2/3 归一化，保留零序偏差存在时的 αβ 正确值。 */
+    ab->alpha = (2.0f / 3.0f) * (abc->a - 0.5f * (abc->b + abc->c));
+    ab->beta  = DPC_M_INV_SQRT3_F32 * (abc->b - abc->c);
+}
 
-    /** @brief 将零序为零的 αβ 转回三相。
+/** @brief 将零序为零的 αβ 转回三相。
  *  @param[in] ab 有限 αβ 量。
  *  @param[out] abc A/B/C 分量，单位同输入。
  *  @note 快速环，可重入。
  */
-    DPC_FORCE_INLINE void dpc_clarke_inv_f32(const dpc_ab_f32_t *ab, dpc_abc_f32_t *abc)
-    {
-        const dpc_f32_t half_alpha   = -0.5f * ab->alpha;
-        const dpc_f32_t shifted_beta = DPC_M_HALF_SQRT3_F32 * ab->beta;
-        abc->a                       = ab->alpha;
-        abc->b                       = half_alpha + shifted_beta;
-        abc->c                       = half_alpha - shifted_beta;
-    }
+DPC_FORCE_INLINE void dpc_clarke_inv_f32(const dpc_ab_f32_t *ab, dpc_abc_f32_t *abc)
+{
+    const dpc_f32_t half_alpha   = -0.5f * ab->alpha;
+    const dpc_f32_t shifted_beta = DPC_M_HALF_SQRT3_F32 * ab->beta;
+    abc->a                       = ab->alpha;
+    abc->b                       = half_alpha + shifted_beta;
+    abc->c                       = half_alpha - shifted_beta;
+}
 
-    /** @brief 将静止 αβ 坐标旋转到 dq。
+/** @brief 将静止 αβ 坐标旋转到 dq。
  *  @param[in] ab 有限 αβ 量。
  *  @param[in] angle 电角度的正弦与余弦。
  *  @param[out] dq 旋转坐标分量，单位同输入。
  *  @note 快速环，可重入。
  */
-    DPC_FORCE_INLINE void dpc_park_f32(const dpc_ab_f32_t *ab, const dpc_sincos_f32_t *angle,
-                                       dpc_dq_f32_t *dq)
-    {
-        dq->d = angle->cos * ab->alpha + angle->sin * ab->beta;
-        dq->q = angle->cos * ab->beta - angle->sin * ab->alpha;
-    }
+DPC_FORCE_INLINE void dpc_park_f32(const dpc_ab_f32_t *ab, const dpc_sincos_f32_t *angle, dpc_dq_f32_t *dq)
+{
+    dq->d = angle->cos * ab->alpha + angle->sin * ab->beta;
+    dq->q = angle->cos * ab->beta - angle->sin * ab->alpha;
+}
 
-    /** @brief 将 dq 坐标转回静止 αβ。
+/** @brief 将 dq 坐标转回静止 αβ。
  *  @param[in] dq 有限 dq 量。
  *  @param[in] angle 电角度的正弦与余弦。
  *  @param[out] ab 静止坐标分量，单位同输入。
  *  @note 快速环，可重入。
  */
-    DPC_FORCE_INLINE void dpc_park_inv_f32(const dpc_dq_f32_t *dq, const dpc_sincos_f32_t *angle,
-                                           dpc_ab_f32_t *ab)
-    {
-        ab->alpha = angle->cos * dq->d - angle->sin * dq->q;
-        ab->beta  = angle->sin * dq->d + angle->cos * dq->q;
-    }
+DPC_FORCE_INLINE void dpc_park_inv_f32(const dpc_dq_f32_t *dq, const dpc_sincos_f32_t *angle, dpc_ab_f32_t *ab)
+{
+    ab->alpha = angle->cos * dq->d - angle->sin * dq->q;
+    ab->beta  = angle->sin * dq->d + angle->cos * dq->q;
+}
 
 #ifdef __cplusplus
 }

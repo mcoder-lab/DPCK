@@ -59,8 +59,7 @@ typedef struct
 /* F28377S 每方向消息 RAM 128 个 16 位字。快照只含 32 位成员，无指针。 */
 DPC_STATIC_ASSERT(sizeof(dpc_cla_foc_input_t) * CHAR_BIT == 960, dpc_cla_foc_input_layout);
 DPC_STATIC_ASSERT(sizeof(dpc_foc_current_out_f32_t) * CHAR_BIT == 256, dpc_cla_foc_output_layout);
-DPC_STATIC_ASSERT((sizeof(dpc_cla_input_t) + sizeof(dpc_cla_foc_input_t)) * CHAR_BIT <= 2048,
-                  dpc_cla_foc_input_fits);
+DPC_STATIC_ASSERT((sizeof(dpc_cla_input_t) + sizeof(dpc_cla_foc_input_t)) * CHAR_BIT <= 2048, dpc_cla_foc_input_fits);
 DPC_STATIC_ASSERT((sizeof(dpc_cla_output_t) + sizeof(dpc_foc_current_out_f32_t)) * CHAR_BIT <= 2048,
                   dpc_cla_foc_output_fits);
 

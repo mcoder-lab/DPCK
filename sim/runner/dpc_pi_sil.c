@@ -28,8 +28,7 @@ int main(int argc, char *argv[])
         const dpc_f32_t demand    = dpc_pi_run_f32(&pi, reference - plant);
         if (!check)
         {
-            printf("%lu,%.7g,%.7g,%.7g\n", (unsigned long)step, (double)reference, (double)plant,
-                   (double)demand);
+            printf("%lu,%.7g,%.7g,%.7g\n", (unsigned long)step, (double)reference, (double)plant, (double)demand);
         }
         /* 一阶单位增益对象，时间常数 0.1 s；用本拍命令更新下一拍状态。 */
         plant += 0.01f * (demand - plant);

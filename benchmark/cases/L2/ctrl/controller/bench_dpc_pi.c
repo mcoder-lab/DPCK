@@ -27,9 +27,7 @@ int main(void)
     {
         return 1;
     }
-    const double ns =
-        ((double)(end - start) * 1.0e9) / ((double)CLOCKS_PER_SEC * (double)pairs * 2.0);
-    printf("PI host: %.2f ns/step, steps=%lu, output=%.8g\n", ns, (unsigned long)(2u * pairs),
-           (double)pi.out);
+    const double ns = ((double)(end - start) * 1.0e9) / ((double)CLOCKS_PER_SEC * (double)pairs * 2.0);
+    printf("PI host: %.2f ns/step, steps=%lu, output=%.8g\n", ns, (unsigned long)(2u * pairs), (double)pi.out);
     return 0;
 }

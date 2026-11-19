@@ -33,10 +33,8 @@ uint32_t dpc_test_pi_golden(void)
         {
             const dpc_test_pi_sample_t *sample = &test->samples[index];
             const dpc_f32_t             actual = dpc_pi_run_f32(&pi, sample->err);
-            if (!dpc_priv_close_f32(sample->output, actual) ||
-                !dpc_priv_close_f32(sample->output, pi.out) ||
-                !dpc_priv_close_f32(sample->integral, pi.integ) ||
-                (sample->saturated != pi.is_saturated))
+            if (!dpc_priv_close_f32(sample->output, actual) || !dpc_priv_close_f32(sample->output, pi.out) ||
+                !dpc_priv_close_f32(sample->integral, pi.integ) || (sample->saturated != pi.is_saturated))
             {
                 return (scenario + 1u) * 1000u + index + 1u;
             }

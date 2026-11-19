@@ -23,7 +23,7 @@
 | 编码 | UTF-8 无 BOM |
 | 换行 | LF（`.gitattributes` 强制） |
 | 缩进 | 4 个空格，不用 Tab |
-| 行宽 | ≤ 100 列（中文字符按 2 列计） |
+| 行宽 | ≤ 120 列（中文字符按 2 列计），优先保持结构体成员与尾随注释整齐 |
 | 文件末尾 | 以一个换行结束 |
 | 格式化 | 提交前必须用 `clang-format` 格式化（配置见第 14 章） |
 
@@ -416,12 +416,26 @@ L1/L2 的快速路径不处理 NaN（为了性能）。但是 **L3 交给 BSP �
 BasedOnStyle: LLVM
 IndentWidth: 4
 UseTab: Never
-ColumnLimit: 100
-BreakBeforeBraces: Allman        # 大括号另起一行
+ColumnLimit: 120               # 兼顾字段注释对齐与可读性
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: false       # extern "C" 的大括号不单独换行
+  BeforeElse: true             # 保持 Allman 风格的 else 独立行
+  BeforeCatch: true
+  BeforeWhile: true
+IndentExternBlock: false       # 公共接口不额外缩进一级
 PointerAlignment: Right          # dpc_f32_t *p
 AlignConsecutiveDeclarations: true
 AlignConsecutiveAssignments: true
 AlignTrailingComments: true
+ReflowComments: true           # Doxygen 多行注释缩进一致
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortFunctionsOnASingleLine: None
 SortIncludes: Never              # include 顺序按 2.4 节手工维护

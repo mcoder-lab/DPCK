@@ -7,8 +7,7 @@
 #include "L1/math/dpc_angle_f32.h"
 #include <stddef.h>
 
-dpc_status_t dpc_enc_inc_init_f32(dpc_enc_inc_f32_t *enc, const dpc_enc_inc_cfg_f32_t *cfg,
-                                  dpc_f32_t ts_speed)
+dpc_status_t dpc_enc_inc_init_f32(dpc_enc_inc_f32_t *enc, const dpc_enc_inc_cfg_f32_t *cfg, dpc_f32_t ts_speed)
 {
     if (enc == NULL)
     {
@@ -20,10 +19,9 @@ dpc_status_t dpc_enc_inc_init_f32(dpc_enc_inc_f32_t *enc, const dpc_enc_inc_cfg_
     {
         return DPC_ERR_PARAM;
     }
-    if ((cfg->counts_per_rev < 2u) || (cfg->counts_per_rev > 1048576u) ||
-        (cfg->zero >= cfg->counts_per_rev) || (cfg->pole_pairs == 0u) || (cfg->pole_pairs > 128u) ||
-        ((cfg->direction != 1) && (cfg->direction != -1)) || (ts_speed < 1.0e-6f) ||
-        (ts_speed > 1.0f))
+    if ((cfg->counts_per_rev < 2u) || (cfg->counts_per_rev > 1048576u) || (cfg->zero >= cfg->counts_per_rev) ||
+        (cfg->pole_pairs == 0u) || (cfg->pole_pairs > 128u) || ((cfg->direction != 1) && (cfg->direction != -1)) ||
+        (ts_speed < 1.0e-6f) || (ts_speed > 1.0f))
     {
         return DPC_ERR_RANGE;
     }

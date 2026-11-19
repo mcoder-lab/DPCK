@@ -9,14 +9,15 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-#define DPC_CHECK(condition)                                                                       \
-    do                                                                                             \
-    {                                                                                              \
-        if (!(condition))                                                                          \
-        {                                                                                          \
-            return __LINE__;                                                                       \
-        }                                                                                          \
-    } while (0)
+#define DPC_CHECK(condition)                                                                                           \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(condition))                                                                                              \
+        {                                                                                                              \
+            return __LINE__;                                                                                           \
+        }                                                                                                              \
+    }                                                                                                                  \
+    while (0)
 
 static uint16_t dpc_close_f32(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tolerance)
 {
@@ -26,16 +27,14 @@ static uint16_t dpc_close_f32(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t to
 
 static uint32_t dpc_test_trig_transform(void)
 {
-    for (uint32_t index = 0u; index < sizeof(dpc_m1_trig_vectors) / sizeof(dpc_m1_trig_vectors[0]);
-         ++index)
+    for (uint32_t index = 0u; index < sizeof(dpc_m1_trig_vectors) / sizeof(dpc_m1_trig_vectors[0]); ++index)
     {
         const dpc_f32_t *row = dpc_m1_trig_vectors[index];
         dpc_sincos_f32_t trig;
         dpc_trig_sincos_f32(row[0], &trig);
         DPC_CHECK(dpc_close_f32(trig.sin, row[1], 3.0e-6f));
         DPC_CHECK(dpc_close_f32(trig.cos, row[2], 3.0e-6f));
-        DPC_CHECK(dpc_close_f32(dpc_port_sin_poly_f32(dpc_angle_wrap_pm_pi_f32(row[0])), row[1],
-                                3.0e-6f));
+        DPC_CHECK(dpc_close_f32(dpc_port_sin_poly_f32(dpc_angle_wrap_pm_pi_f32(row[0])), row[1], 3.0e-6f));
         const dpc_abc_f32_t phase = {2.0f, -0.5f, -1.5f};
         dpc_abc_f32_t       recovered;
         dpc_ab_f32_t        ab;
@@ -61,12 +60,11 @@ static uint32_t dpc_test_filters(void)
     const dpc_biquad_cfg_f32_t good     = {0.125f, 0.25f, 0.125f, -0.5f, 0.125f};
     const dpc_biquad_cfg_f32_t unstable = {1.0f, 0.0f, 0.0f, -2.0f, 0.0f};
     const dpc_2p2z_cfg_f32_t   cfg2     = {{0.4f, 0.15f, -0.05f}, {-0.4f, 0.15f}, -0.6f, 0.65f};
-    const dpc_3p3z_cfg_f32_t   cfg3     = {
-        {0.2f, 0.1f, -0.03f, 0.025f}, {-0.45f, 0.21f, -0.08f}, -0.45f, 0.4f};
-    dpc_lpf1_f32_t   lpf;
-    dpc_biquad_f32_t biquad;
-    dpc_2p2z_f32_t   second;
-    dpc_3p3z_f32_t   third;
+    const dpc_3p3z_cfg_f32_t   cfg3     = {{0.2f, 0.1f, -0.03f, 0.025f}, {-0.45f, 0.21f, -0.08f}, -0.45f, 0.4f};
+    dpc_lpf1_f32_t             lpf;
+    dpc_biquad_f32_t           biquad;
+    dpc_2p2z_f32_t             second;
+    dpc_3p3z_f32_t             third;
 
     DPC_CHECK(dpc_lpf1_init_f32(NULL, 1.0f, 1.0f) == DPC_ERR_PARAM);
     DPC_CHECK(dpc_lpf1_init_f32(&lpf, DPC_TEST_INF_F32, 1.0f) == DPC_ERR_PARAM);
@@ -79,8 +77,7 @@ static uint32_t dpc_test_filters(void)
     DPC_CHECK(dpc_2p2z_init_f32(&second, &cfg2) == DPC_OK);
     DPC_CHECK(dpc_3p3z_init_f32(&third, &cfg3) == DPC_OK);
 
-    for (uint32_t index = 0u;
-         index < sizeof(dpc_m1_filter_vectors) / sizeof(dpc_m1_filter_vectors[0]); ++index)
+    for (uint32_t index = 0u; index < sizeof(dpc_m1_filter_vectors) / sizeof(dpc_m1_filter_vectors[0]); ++index)
     {
         const dpc_f32_t *row = dpc_m1_filter_vectors[index];
         DPC_CHECK(dpc_close_f32(dpc_lpf1_run_f32(&lpf, row[0]), row[1], 1.0e-6f));
@@ -369,8 +366,7 @@ static uint32_t dpc_test_foc_golden(void)
 {
     dpc_foc_current_f32_t loop;
     DPC_CHECK(dpc_foc_current_init_f32(&loop, &dpc_test_motor_config.current) == DPC_OK);
-    for (uint32_t index = 0u; index < sizeof(dpc_m1_foc_vectors) / sizeof(dpc_m1_foc_vectors[0]);
-         ++index)
+    for (uint32_t index = 0u; index < sizeof(dpc_m1_foc_vectors) / sizeof(dpc_m1_foc_vectors[0]); ++index)
     {
         const dpc_f32_t *              row = dpc_m1_foc_vectors[index];
         const dpc_foc_current_in_f32_t in  = {
@@ -393,14 +389,12 @@ static uint32_t dpc_test_foc_saturation(void)
 {
     dpc_foc_current_f32_t          loop;
     dpc_foc_current_out_f32_t      out;
-    const dpc_foc_current_in_f32_t in = {
-        {0.0f, 0.0f, 0.0f}, {20.0f, 20.0f}, 0.2f, 100.0f, 20.0f, 0.05f};
+    const dpc_foc_current_in_f32_t in = {{0.0f, 0.0f, 0.0f}, {20.0f, 20.0f}, 0.2f, 100.0f, 20.0f, 0.05f};
     DPC_CHECK(dpc_foc_current_init_f32(&loop, &dpc_test_motor_config.current) == DPC_OK);
     dpc_foc_current_run_f32(&loop, &in, &out);
     const dpc_f32_t radius = loop.radius_ratio * in.vdc;
     DPC_CHECK(out.saturated == 1u);
-    DPC_CHECK(dpc_close_f32(out.voltage.d * out.voltage.d + out.voltage.q * out.voltage.q,
-                            radius * radius, 1.0e-4f));
+    DPC_CHECK(dpc_close_f32(out.voltage.d * out.voltage.d + out.voltage.q * out.voltage.q, radius * radius, 1.0e-4f));
     DPC_CHECK(dpc_close_f32(loop.d.integ, 0.0f, 1.0e-6f));
     DPC_CHECK(dpc_close_f32(loop.q.integ, 0.0f, 1.0e-6f));
     /* 强解耦前馈和误差反向时，电压虽饱和，积分仍允许朝退出方向变化。 */

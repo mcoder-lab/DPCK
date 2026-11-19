@@ -6,14 +6,15 @@
 #include "dpc_m1_fixture.h"
 #include <math.h>
 
-#define DPC_SIL_REQUIRE(condition)                                                                 \
-    do                                                                                             \
-    {                                                                                              \
-        if (!(condition))                                                                          \
-        {                                                                                          \
-            return __LINE__;                                                                       \
-        }                                                                                          \
-    } while (0)
+#define DPC_SIL_REQUIRE(condition)                                                                                     \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(condition))                                                                                              \
+        {                                                                                                              \
+            return __LINE__;                                                                                           \
+        }                                                                                                              \
+    }                                                                                                                  \
+    while (0)
 
 typedef struct
 {
@@ -29,8 +30,7 @@ typedef struct
     dpc_f32_t theta_m;
 } dpc_sil_motor_plant_f32_t;
 
-static void dpc_sil_buck_update(dpc_sil_buck_plant_f32_t *plant, dpc_f32_t duty, dpc_f32_t bus,
-                                dpc_f32_t load)
+static void dpc_sil_buck_update(dpc_sil_buck_plant_f32_t *plant, dpc_f32_t duty, dpc_f32_t bus, dpc_f32_t load)
 {
     /* 平均模型：L=0.5 mH，C=2 mF，电感串联阻抗 0.15 Ω。
      * 中点法在同一拍内保持实际占空比和负载不变。
@@ -156,9 +156,9 @@ uint32_t dpc_test_m1_foc_sil(void)
         dpc_sil_currents(&plant, &in.currents);
         in.bus = (step >= 4800u) ? 36.0f : 48.0f;
         /* 角度按一圈量化，掩码消除角度端点的浮点向上舍入。 */
-        in.encoder_count = ((uint32_t)(plant.theta_m * (4096.0f / DPC_M_TWO_PI_F32))) & 4095u;
-        in.sample_valid  = 1u;
-        in.enable        = 1u;
+        in.encoder_count           = ((uint32_t)(plant.theta_m * (4096.0f / DPC_M_TWO_PI_F32))) & 4095u;
+        in.sample_valid            = 1u;
+        in.enable                  = 1u;
         const dpc_f32_t speed_goal = (step >= 6400u) ? -60.0f : 100.0f;
         if ((step % 20u) == 0u)
         {

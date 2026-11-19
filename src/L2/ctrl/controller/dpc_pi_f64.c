@@ -26,9 +26,8 @@ dpc_status_t dpc_pi_init_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg)
     pi->out          = 0.0;
     pi->is_saturated = 0u;
 
-    if ((cfg == NULL) || !dpc_isfinite_f64(cfg->kp) || !dpc_isfinite_f64(cfg->ki) ||
-        !dpc_isfinite_f64(cfg->ts) || !dpc_isfinite_f64(cfg->out_min) ||
-        !dpc_isfinite_f64(cfg->out_max))
+    if ((cfg == NULL) || !dpc_isfinite_f64(cfg->kp) || !dpc_isfinite_f64(cfg->ki) || !dpc_isfinite_f64(cfg->ts) ||
+        !dpc_isfinite_f64(cfg->out_min) || !dpc_isfinite_f64(cfg->out_max))
     {
         return DPC_ERR_PARAM;
     }

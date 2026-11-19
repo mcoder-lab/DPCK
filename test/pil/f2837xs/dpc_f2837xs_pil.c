@@ -201,8 +201,7 @@ static uint32_t dpc_pil_timing(void)
 
     SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_TIMER2);
     CPUTimer_stopTimer(CPUTIMER2_BASE);
-    CPUTimer_selectClockSource(CPUTIMER2_BASE, CPUTIMER_CLOCK_SOURCE_SYS,
-                               CPUTIMER_CLOCK_PRESCALER_1);
+    CPUTimer_selectClockSource(CPUTIMER2_BASE, CPUTIMER_CLOCK_SOURCE_SYS, CPUTIMER_CLOCK_PRESCALER_1);
     CPUTimer_setPeriod(CPUTIMER2_BASE, UINT32_MAX);
     CPUTimer_setPreScaler(CPUTIMER2_BASE, 0u);
     CPUTimer_reloadTimerCounter(CPUTIMER2_BASE);
@@ -223,8 +222,7 @@ static uint32_t dpc_pil_timing(void)
     }
     dpc_f2837xs_pil_result.rounds          = DPC_TIMING_ROUNDS;
     dpc_f2837xs_pil_result.steps_per_round = 2u * DPC_TIMING_PAIRS;
-    if ((dpc_f2837xs_pil_result.cpu.min_cycles == 0u) ||
-        (dpc_f2837xs_pil_result.cla_roundtrip.min_cycles == 0u))
+    if ((dpc_f2837xs_pil_result.cpu.min_cycles == 0u) || (dpc_f2837xs_pil_result.cla_roundtrip.min_cycles == 0u))
     {
         return 4u;
     }
@@ -258,8 +256,8 @@ static uint32_t dpc_pil_foc_compare(dpc_foc_current_f32_t *cpu, dpc_foc_current_
     return 0u;
 }
 
-static DPC_RAMFUNC __attribute__((noinline)) uint32_t
-dpc_pil_foc_cpu_cycles(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32_t *in)
+static DPC_RAMFUNC __attribute__((noinline)) uint32_t dpc_pil_foc_cpu_cycles(dpc_foc_current_f32_t *         loop,
+                                                                             const dpc_foc_current_in_f32_t *in)
 {
     dpc_foc_current_out_f32_t out;
     dpc_f32_t                 observation = 0.0f;
@@ -277,8 +275,7 @@ dpc_pil_foc_cpu_cycles(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32
 static uint32_t dpc_pil_foc_check(void)
 {
     static dpc_foc_current_f32_t cpu;
-    dpc_foc_current_in_f32_t     sample = {
-        {0.3f, -0.1f, -0.2f}, {0.1f, 1.0f}, 0.2f, 100.0f, 32.0f, 0.03125f};
+    dpc_foc_current_in_f32_t     sample = {{0.3f, -0.1f, -0.2f}, {0.1f, 1.0f}, 0.2f, 100.0f, 32.0f, 0.03125f};
     if (dpc_foc_current_init_f32(&cpu, &dpc_test_motor_config.current) != DPC_OK)
     {
         return 1u;
@@ -297,10 +294,8 @@ static uint32_t dpc_pil_foc_check(void)
             return 100u + index;
         }
     }
-    if ((dpc_pil_cla_command(DPC_CLA_M1_KERNELS, 0.0f) != 0u) ||
-        !dpc_pil_foc_close(0.25f, dpc_cla_foc_output.duty.a) ||
-        !dpc_pil_foc_close(0.31f, dpc_cla_foc_output.duty.b) ||
-        !dpc_pil_foc_close(0.19f, dpc_cla_foc_output.duty.c))
+    if ((dpc_pil_cla_command(DPC_CLA_M1_KERNELS, 0.0f) != 0u) || !dpc_pil_foc_close(0.25f, dpc_cla_foc_output.duty.a) ||
+        !dpc_pil_foc_close(0.31f, dpc_cla_foc_output.duty.b) || !dpc_pil_foc_close(0.19f, dpc_cla_foc_output.duty.c))
     {
         return 3u;
     }
@@ -317,8 +312,7 @@ static uint32_t dpc_pil_foc_check(void)
         {
             return 4u;
         }
-        dpc_pil_add_time(&dpc_f2837xs_pil_result.foc_cla_roundtrip,
-                         start - CPUTimer_getTimerCount(CPUTIMER2_BASE));
+        dpc_pil_add_time(&dpc_f2837xs_pil_result.foc_cla_roundtrip, start - CPUTimer_getTimerCount(CPUTIMER2_BASE));
     }
     return 0u;
 }

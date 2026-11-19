@@ -8,9 +8,8 @@
 static uint16_t dpc_priv_buck_limits(const dpc_buck_cfg_f32_t *cfg)
 {
     return (uint16_t)(dpc_isfinite_f32(cfg->v_in_min) && dpc_isfinite_f32(cfg->v_in_max) &&
-                      (cfg->v_in_min >= 1.0e-3f) && (cfg->v_in_max > cfg->v_in_min) &&
-                      (cfg->v_in_max <= 1.0e6f) && dpc_isfinite_f32(cfg->v_out_trip) &&
-                      (cfg->v_out_trip > 0.0f) && (cfg->v_out_trip <= 1.0e6f) &&
+                      (cfg->v_in_min >= 1.0e-3f) && (cfg->v_in_max > cfg->v_in_min) && (cfg->v_in_max <= 1.0e6f) &&
+                      dpc_isfinite_f32(cfg->v_out_trip) && (cfg->v_out_trip > 0.0f) && (cfg->v_out_trip <= 1.0e6f) &&
                       dpc_isfinite_f32(cfg->current_trip) && (cfg->current_trip > 0.0f) &&
                       (cfg->current_trip <= 1.0e6f));
 }
@@ -18,18 +17,16 @@ static uint16_t dpc_priv_buck_limits(const dpc_buck_cfg_f32_t *cfg)
 static uint16_t dpc_priv_buck_pi_range(const dpc_pi_cfg_f32_t *cfg, dpc_f32_t ts, dpc_f32_t limit)
 {
     /* 两个方向比较用于精确验证周期一致性，保持 -Wfloat-equal。 */
-    return (uint16_t)((cfg->ts >= ts) && (cfg->ts <= ts) && (cfg->out_min >= 0.0f) &&
-                      (cfg->out_min <= 0.0f) && (cfg->out_max <= limit) && (cfg->kp <= 1.0e6f) &&
-                      (cfg->ki <= 1.0e6f));
+    return (uint16_t)((cfg->ts >= ts) && (cfg->ts <= ts) && (cfg->out_min >= 0.0f) && (cfg->out_min <= 0.0f) &&
+                      (cfg->out_max <= limit) && (cfg->kp <= 1.0e6f) && (cfg->ki <= 1.0e6f));
 }
 
 static dpc_status_t dpc_priv_buck_mode(dpc_buck_f32_t *buck, const dpc_buck_cfg_f32_t *cfg)
 {
     if (cfg->mode == DPC_BUCK_VOLTAGE_MODE)
     {
-        if ((dpc_2p2z_init_f32(&buck->voltage, &cfg->voltage) != DPC_OK) ||
-            (cfg->voltage.out_min < 0.0f) || (cfg->voltage.out_min > 0.0f) ||
-            (cfg->voltage.out_max > 1.0f))
+        if ((dpc_2p2z_init_f32(&buck->voltage, &cfg->voltage) != DPC_OK) || (cfg->voltage.out_min < 0.0f) ||
+            (cfg->voltage.out_min > 0.0f) || (cfg->voltage.out_max > 1.0f))
         {
             return DPC_ERR_RANGE;
         }
@@ -124,8 +121,7 @@ static uint32_t dpc_priv_buck_sample(const dpc_buck_f32_t *buck, const dpc_buck_
     return 0u;
 }
 
-static void dpc_priv_buck_run(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in,
-                              dpc_buck_out_f32_t *out)
+static void dpc_priv_buck_run(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, dpc_buck_out_f32_t *out)
 {
     out->ramp_ref         = dpc_softstart_run_f32(&buck->start, in->reference, 1u);
     const dpc_f32_t error = out->ramp_ref - in->vout;
@@ -140,8 +136,7 @@ static void dpc_priv_buck_run(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in,
     }
 }
 
-void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in,
-                            dpc_buck_out_f32_t *out)
+void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, dpc_buck_out_f32_t *out)
 {
     if (out == NULL)
     {
