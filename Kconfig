@@ -1,8 +1,25 @@
-mainmenu "DPCK M0 配置"
+mainmenu "DPCK 配置"
 
 source "port/Kconfig"
 source "src/L0/core/Kconfig"
 source "src/L1/math/Kconfig"
+source "src/L1/dsp/Kconfig"
 source "src/L2/ctrl/controller/Kconfig"
+source "src/L2/ctrl/ref/Kconfig"
+source "src/L2/pe/modulation/Kconfig"
+source "src/L2/pe/measure/Kconfig"
+source "src/L2/pe/protect/Kconfig"
 source "src/L3/app/Kconfig"
 source "tools/Kconfig.host"
+
+config M1
+    bool "构建 M1 算法与应用"
+    select MOD_INTERP1D
+    select MOD_BIQUAD
+    select MOD_3P3Z
+    select MOD_ADC_CAL
+    select MOD_THRESH
+    select APP_MC_FOC
+    select APP_BUCK
+    help
+      启用 M1 的完整算法集合、增量编码器 FOC 和 Buck。

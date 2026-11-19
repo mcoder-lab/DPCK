@@ -32,6 +32,9 @@ include(cmake/quality.cmake)
 
 add_library(dpck STATIC ${DPC_CPU_SOURCES})
 add_library(dpck::dpck ALIAS dpck)
+# 即使旧 Windows 构建缓存中的对象路径大小写不同，重新生成配置也必须重编译。
+set_property(SOURCE ${DPC_CPU_SOURCES} APPEND PROPERTY OBJECT_DEPENDS
+    "${DPC_BUILD}/generated/L0/core/dpc_autoconf.h")
 set_target_properties(dpck PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${DPC_BUILD}/lib")
 target_include_directories(dpck PUBLIC
     "$<BUILD_INTERFACE:${DPC_ROOT}/include>"
@@ -68,6 +71,16 @@ if(DPC_CFG_HOST_BUILD_SIL)
     dpc_test_assert(dpck_pi_sil)
     enable_testing()
     add_test(NAME pi_sil COMMAND dpck_pi_sil --check)
+    if(DPC_CFG_M1)
+        add_executable(dpck_m1_sil sim/runner/dpc_m1_sil_main.c test/sil/dpc_m1_sil.c)
+        target_include_directories(dpck_m1_sil PRIVATE test/sil test/support)
+        target_link_libraries(dpck_m1_sil PRIVATE dpck::dpck)
+        dpc_quality(dpck_m1_sil)
+        dpc_instrument(dpck_m1_sil)
+        dpc_test_assert(dpck_m1_sil)
+        dpc_test_fp_traps(dpck_m1_sil)
+        add_test(NAME m1_closed_loop COMMAND dpck_m1_sil)
+    endif()
 endif()
 
 install(TARGETS dpck EXPORT dpckTargets ARCHIVE DESTINATION lib)

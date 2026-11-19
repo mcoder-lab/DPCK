@@ -5,4 +5,20 @@ config MOD_BASIC
     help
       启用 L1/math/dpc_basic_f32.h 中的单精度限幅。实现会内联到调用者。
 
+config MOD_ANGLE
+    bool "角度回绕"
+    help
+      在有界弧度区间做角度和角差回绕。
+
+config MOD_TRIG
+    bool "正弦和余弦"
+    select MOD_ANGLE
+    help
+      使用移植层数学后端，同时给出正交正弦和余弦。
+
+config MOD_INTERP1D
+    bool "等距一维插值"
+    help
+      等距表线性插值，表外限制到最近端点。
+
 endmenu

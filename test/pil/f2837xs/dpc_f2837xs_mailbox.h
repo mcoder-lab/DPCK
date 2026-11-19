@@ -7,9 +7,17 @@
 
 #include "L2/ctrl/controller/dpc_pi_f32.h"
 
+#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#include "L3/app/motor/foc/dpc_foc_current_f32.h"
+#endif
+
 #define DPC_CLA_LOAD 1u
 #define DPC_CLA_RUN 2u
 #define DPC_CLA_BENCH 3u
+#define DPC_CLA_FOC_LOAD 4u
+#define DPC_CLA_FOC_RUN 5u
+#define DPC_CLA_FOC_BENCH 6u
+#define DPC_CLA_M1_KERNELS 7u
 #define DPC_TIMING_PAIRS 512u
 #define DPC_TIMING_ROUNDS 32u
 
@@ -38,5 +46,26 @@ extern volatile dpc_cla_input_t  dpc_cla_input;
 extern volatile dpc_cla_output_t dpc_cla_output;
 
 void dpc_cla_task(void);
+
+#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#define DPC_TIMING_FOC_STEPS 128u
+
+typedef struct
+{
+    dpc_foc_current_f32_t    initial;
+    dpc_foc_current_in_f32_t sample;
+} dpc_cla_foc_input_t;
+
+/* F28377S 每方向消息 RAM 128 个 16 位字。快照只含 32 位成员，无指针。 */
+DPC_STATIC_ASSERT(sizeof(dpc_cla_foc_input_t) * CHAR_BIT == 960, dpc_cla_foc_input_layout);
+DPC_STATIC_ASSERT(sizeof(dpc_foc_current_out_f32_t) * CHAR_BIT == 256, dpc_cla_foc_output_layout);
+DPC_STATIC_ASSERT((sizeof(dpc_cla_input_t) + sizeof(dpc_cla_foc_input_t)) * CHAR_BIT <= 2048,
+                  dpc_cla_foc_input_fits);
+DPC_STATIC_ASSERT((sizeof(dpc_cla_output_t) + sizeof(dpc_foc_current_out_f32_t)) * CHAR_BIT <= 2048,
+                  dpc_cla_foc_output_fits);
+
+extern volatile dpc_cla_foc_input_t       dpc_cla_foc_input;
+extern volatile dpc_foc_current_out_f32_t dpc_cla_foc_output;
+#endif
 
 #endif

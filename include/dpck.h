@@ -15,4 +15,62 @@
 #include "L2/ctrl/controller/dpc_pi.h"
 #endif
 
+#if DPC_CFG_MOD_ANGLE
+#include "L1/math/dpc_angle_f32.h"
+#endif
+#if DPC_CFG_MOD_TRIG
+#include "L1/math/dpc_trig_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERP1D
+#include "L1/math/dpc_interp1d_f32.h"
+#endif
+#if DPC_CFG_MOD_LPF1
+#include "L1/dsp/dpc_lpf1_f32.h"
+#endif
+#if DPC_CFG_MOD_BIQUAD
+#include "L1/dsp/dpc_biquad_f32.h"
+#endif
+#if DPC_CFG_MOD_TRANSFORM
+#include "L1/dsp/dpc_transform_f32.h"
+#endif
+#if DPC_CFG_MOD_2P2Z
+#include "L2/ctrl/controller/dpc_2p2z_f32.h"
+#endif
+#if DPC_CFG_MOD_3P3Z
+#include "L2/ctrl/controller/dpc_3p3z_f32.h"
+#endif
+#if DPC_CFG_MOD_RAMP
+#include "L2/ctrl/ref/dpc_ramp_f32.h"
+#endif
+#if DPC_CFG_MOD_SOFTSTART
+#include "L2/ctrl/ref/dpc_softstart_f32.h"
+#endif
+#if DPC_CFG_MOD_SVPWM
+#include "L2/pe/modulation/dpc_svpwm_f32.h"
+#endif
+#if DPC_CFG_MOD_DEADTIME_COMP
+#include "L2/pe/modulation/dpc_deadtime_comp_f32.h"
+#endif
+#if DPC_CFG_MOD_ADC_CAL
+#include "L2/pe/measure/dpc_adc_cal_f32.h"
+#endif
+#if DPC_CFG_MOD_THRESH
+#include "L2/pe/protect/dpc_thresh_f32.h"
+#endif
+#if DPC_CFG_MOD_FAULT
+#include "L2/pe/protect/dpc_fault.h"
+#endif
+#if DPC_CFG_MOD_ENC_INC
+#include "L3/app/motor/sensor/dpc_enc_inc_f32.h"
+#endif
+#if DPC_CFG_MOD_FOC_CURRENT
+#include "L3/app/motor/foc/dpc_foc_current_f32.h"
+#endif
+#if DPC_CFG_APP_MC_FOC
+#include "L3/app/motor/foc/dpc_mc_foc_f32.h"
+#endif
+#if DPC_CFG_APP_BUCK
+#include "L3/app/power/dcdc/dpc_buck_f32.h"
+#endif
+
 #endif

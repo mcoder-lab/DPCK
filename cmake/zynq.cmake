@@ -20,7 +20,7 @@ add_executable(dpck_zynq_qemu
     test/unit/L2/ctrl/controller/dpc_pi_checks.c)
 set_target_properties(dpck_zynq_qemu PROPERTIES SUFFIX ".elf")
 target_include_directories(dpck_zynq_qemu PRIVATE test/unit/L2/ctrl/controller
-                                                 test/golden/L2/ctrl/controller)
+                                                 test/golden/L2/ctrl/controller test/support)
 target_link_libraries(dpck_zynq_qemu PRIVATE dpck::dpck)
 dpc_quality(dpck_zynq_qemu)
 
@@ -29,9 +29,16 @@ add_executable(dpck_zynq_pil
     test/unit/L2/ctrl/controller/dpc_pi_checks.c)
 set_target_properties(dpck_zynq_pil PROPERTIES SUFFIX ".elf")
 target_include_directories(dpck_zynq_pil PRIVATE test/unit/L2/ctrl/controller
-                                                test/golden/L2/ctrl/controller)
+                                                test/golden/L2/ctrl/controller test/support)
 target_link_libraries(dpck_zynq_pil PRIVATE dpck::dpck)
 dpc_quality(dpck_zynq_pil)
+
+if(DPC_CFG_M1)
+    foreach(dpc_target IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
+        target_sources(${dpc_target} PRIVATE test/unit/dpc_m1_checks.c test/sil/dpc_m1_sil.c)
+        target_include_directories(${dpc_target} PRIVATE test/unit test/sil test/support test/golden/L1)
+    endforeach()
+endif()
 
 foreach(dpc_zynq_image IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
     dpc_test_assert(${dpc_zynq_image})
@@ -42,8 +49,14 @@ endforeach()
 
 if(DPC_QEMU)
     enable_testing()
-    add_test(NAME zynq_pi_qemu
+    set(dpc_qemu_test zynq_pi_qemu)
+    set(dpc_qemu_args)
+    if(DPC_CFG_M1)
+        set(dpc_qemu_test zynq_m1_qemu)
+        set(dpc_qemu_args --require-m1)
+    endif()
+    add_test(NAME ${dpc_qemu_test}
         COMMAND "${Python3_EXECUTABLE}" "${dpc_pil}/run_qemu.py"
-                "${DPC_QEMU}" "$<TARGET_FILE:dpck_zynq_qemu>")
-    set_tests_properties(zynq_pi_qemu PROPERTIES TIMEOUT 65)
+                "${DPC_QEMU}" "$<TARGET_FILE:dpck_zynq_qemu>" ${dpc_qemu_args})
+    set_tests_properties(${dpc_qemu_test} PROPERTIES TIMEOUT 65)
 endif()

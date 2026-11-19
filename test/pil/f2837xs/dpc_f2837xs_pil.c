@@ -12,6 +12,12 @@
 #include "sysctl.h"
 #include "L0/core/dpc_barrier.h"
 
+#if DPC_CFG_M1
+#include "dpc_m1_checks.h"
+#include "dpc_m1_sil.h"
+#include "dpc_m1_fixture.h"
+#endif
+
 #define DPC_CLA_TIMEOUT 1000000u
 #define DPC_PIL_TOL 1.0e-6f
 
@@ -20,6 +26,15 @@ volatile dpc_cla_input_t dpc_cla_input;
 
 #pragma DATA_SECTION(dpc_cla_output, "Cla1ToCpuMsgRAM")
 volatile dpc_cla_output_t dpc_cla_output;
+
+#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#pragma DATA_SECTION(dpc_cla_foc_input, "CpuToCla1MsgRAM")
+volatile dpc_cla_foc_input_t dpc_cla_foc_input;
+
+#pragma DATA_SECTION(dpc_cla_foc_output, "Cla1ToCpuMsgRAM")
+volatile dpc_foc_current_out_f32_t dpc_cla_foc_output;
+static volatile dpc_f32_t          dpc_foc_bench_observation;
+#endif
 
 typedef struct
 {
@@ -40,6 +55,19 @@ typedef struct
     uint32_t         rounds;
     uint32_t         steps_per_round;
     uint32_t         completed;
+#if DPC_CFG_M1
+    uint32_t m1_components;
+    uint32_t m1_limits;
+    uint32_t m1_buck_voltage;
+    uint32_t m1_buck_current;
+    uint32_t m1_encoder_foc;
+#if DPC_CFG_CLA_MOD_FOC_CURRENT
+    uint32_t         m1_cla;
+    uint32_t         foc_steps;
+    dpc_pil_timing_t foc_cpu;
+    dpc_pil_timing_t foc_cla_roundtrip;
+#endif
+#endif
 } dpc_f2837xs_pil_result_t;
 
 volatile dpc_f2837xs_pil_result_t dpc_f2837xs_pil_result;
@@ -203,6 +231,99 @@ static uint32_t dpc_pil_timing(void)
     return 0u;
 }
 
+#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+static uint16_t dpc_pil_foc_close(dpc_f32_t expected, dpc_f32_t actual)
+{
+    const dpc_f32_t error = actual - expected;
+    return (uint16_t)((error <= 3.0e-5f) && (error >= -3.0e-5f));
+}
+
+static uint32_t dpc_pil_foc_compare(dpc_foc_current_f32_t *cpu, dpc_foc_current_in_f32_t *sample)
+{
+    dpc_foc_current_out_f32_t out;
+    dpc_foc_current_run_f32(cpu, sample, &out);
+    dpc_cla_foc_input.sample = *sample;
+    if ((dpc_pil_cla_command(DPC_CLA_FOC_RUN, 0.0f) != 0u) ||
+        !dpc_pil_foc_close(out.duty.a, dpc_cla_foc_output.duty.a) ||
+        !dpc_pil_foc_close(out.duty.b, dpc_cla_foc_output.duty.b) ||
+        !dpc_pil_foc_close(out.duty.c, dpc_cla_foc_output.duty.c) ||
+        !dpc_pil_foc_close(out.current.d, dpc_cla_foc_output.current.d) ||
+        !dpc_pil_foc_close(out.current.q, dpc_cla_foc_output.current.q) ||
+        !dpc_pil_foc_close(out.voltage.d, dpc_cla_foc_output.voltage.d) ||
+        !dpc_pil_foc_close(out.voltage.q, dpc_cla_foc_output.voltage.q) ||
+        (out.saturated != dpc_cla_foc_output.saturated))
+    {
+        return 1u;
+    }
+    return 0u;
+}
+
+static DPC_RAMFUNC __attribute__((noinline)) uint32_t
+dpc_pil_foc_cpu_cycles(dpc_foc_current_f32_t *loop, const dpc_foc_current_in_f32_t *in)
+{
+    dpc_foc_current_out_f32_t out;
+    dpc_f32_t                 observation = 0.0f;
+    const uint32_t            start       = CPUTimer_getTimerCount(CPUTIMER2_BASE);
+    for (uint32_t step = 0u; step < DPC_TIMING_FOC_STEPS; ++step)
+    {
+        dpc_foc_current_run_f32(loop, in, &out);
+        observation += out.duty.a + out.duty.b + out.duty.c;
+    }
+    /* 消费输出，使编译器保留调制及死区补偿。 */
+    dpc_foc_bench_observation = observation;
+    return start - CPUTimer_getTimerCount(CPUTIMER2_BASE);
+}
+
+static uint32_t dpc_pil_foc_check(void)
+{
+    static dpc_foc_current_f32_t cpu;
+    dpc_foc_current_in_f32_t     sample = {
+        {0.3f, -0.1f, -0.2f}, {0.1f, 1.0f}, 0.2f, 100.0f, 32.0f, 0.03125f};
+    if (dpc_foc_current_init_f32(&cpu, &dpc_test_motor_config.current) != DPC_OK)
+    {
+        return 1u;
+    }
+    dpc_cla_foc_input.initial = cpu;
+    if (dpc_pil_cla_command(DPC_CLA_FOC_LOAD, 0.0f) != 0u)
+    {
+        return 2u;
+    }
+    for (uint32_t index = 0u; index < 32u; ++index)
+    {
+        sample.theta_e = 0.18f * (dpc_f32_t)index;
+        sample.ref.q   = (index < 16u) ? 1.0f : 30.0f;
+        if (dpc_pil_foc_compare(&cpu, &sample) != 0u)
+        {
+            return 100u + index;
+        }
+    }
+    if ((dpc_pil_cla_command(DPC_CLA_M1_KERNELS, 0.0f) != 0u) ||
+        !dpc_pil_foc_close(0.25f, dpc_cla_foc_output.duty.a) ||
+        !dpc_pil_foc_close(0.31f, dpc_cla_foc_output.duty.b) ||
+        !dpc_pil_foc_close(0.19f, dpc_cla_foc_output.duty.c))
+    {
+        return 3u;
+    }
+
+    dpc_f2837xs_pil_result.foc_steps                    = DPC_TIMING_FOC_STEPS;
+    dpc_f2837xs_pil_result.foc_cpu.min_cycles           = UINT32_MAX;
+    dpc_f2837xs_pil_result.foc_cla_roundtrip.min_cycles = UINT32_MAX;
+    for (uint32_t round = 0u; round < DPC_TIMING_ROUNDS; ++round)
+    {
+        dpc_pil_add_time(&dpc_f2837xs_pil_result.foc_cpu, dpc_pil_foc_cpu_cycles(&cpu, &sample));
+        dpc_cla_foc_input.sample = sample;
+        const uint32_t start     = CPUTimer_getTimerCount(CPUTIMER2_BASE);
+        if (dpc_pil_cla_command(DPC_CLA_FOC_BENCH, 0.0f) != 0u)
+        {
+            return 4u;
+        }
+        dpc_pil_add_time(&dpc_f2837xs_pil_result.foc_cla_roundtrip,
+                         start - CPUTimer_getTimerCount(CPUTIMER2_BASE));
+    }
+    return 0u;
+}
+#endif
+
 int main(void)
 {
     SysCtl_disableWatchdog();
@@ -217,6 +338,23 @@ int main(void)
     }
     dpc_f2837xs_pil_result.cla_golden    = dpc_pil_cla_golden();
     dpc_f2837xs_pil_result.timing_status = dpc_pil_timing();
-    dpc_f2837xs_pil_result.completed     = 1u;
+#if DPC_CFG_M1
+    dpc_f2837xs_pil_result.m1_components   = dpc_test_m1_components();
+    dpc_f2837xs_pil_result.m1_limits       = dpc_test_m1_app_limits();
+    dpc_f2837xs_pil_result.m1_buck_voltage = dpc_test_m1_buck_sil(DPC_BUCK_VOLTAGE_MODE);
+    dpc_f2837xs_pil_result.m1_buck_current = dpc_test_m1_buck_sil(DPC_BUCK_CURRENT_MODE);
+    dpc_f2837xs_pil_result.m1_encoder_foc  = dpc_test_m1_foc_sil();
+#if DPC_CFG_CLA_MOD_FOC_CURRENT
+    if (dpc_f2837xs_pil_result.timing_status == 0u)
+    {
+        dpc_f2837xs_pil_result.m1_cla = dpc_pil_foc_check();
+    }
+    else
+    {
+        dpc_f2837xs_pil_result.m1_cla = UINT32_MAX;
+    }
+#endif
+#endif
+    dpc_f2837xs_pil_result.completed = 1u;
     return 0;
 }

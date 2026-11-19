@@ -43,7 +43,7 @@ def main():
     build = args.build.resolve()
     coverage = {}
     notes = []
-    for name in ("dpck", "dpck_pi_tests"):
+    for name in ("dpck", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil"):
         notes.extend((build / f"CMakeFiles/{name}.dir").rglob("*.gcno"))
     if not notes:
         sys.exit("no .gcno files; build with DPC_COVERAGE=ON and run CTest first")
@@ -54,17 +54,34 @@ def main():
             for details in Path(temporary).glob("*.gcov"):
                 merge(coverage, details, details.read_text(encoding="utf-8", errors="replace"))
 
-    counts = collections.Counter(key[0] for key in coverage)
-    hit = collections.Counter(key[0] for key, covered in coverage.items() if covered)
-    if not counts["line"] or not counts["branch"]:
+    groups = {
+        "L0-L2": {key: covered for key, covered in coverage.items()
+                  if "L3" not in key[1].relative_to(ROOT).parts},
+        "L3": {key: covered for key, covered in coverage.items()
+               if "L3" in key[1].relative_to(ROOT).parts},
+    }
+    if not groups["L0-L2"]:
         sys.exit("gcov reported no DPCK statements or branches")
-    rates = {kind: hit[kind] / counts[kind] for kind in ("line", "branch")}
-    for kind in rates:
-        print(f"{kind}: {hit[kind]}/{counts[kind]} ({rates[kind]:.2%})")
-    if rates["line"] < 0.95 or rates["branch"] < 0.90:
-        for key, covered in sorted(coverage.items()):
-            if not covered:
-                print(f"uncovered {key[0]}: {key[1].relative_to(ROOT)}:{key[2]}")
+    failed = False
+    for group, entries in groups.items():
+        if not entries:
+            continue
+        counts = collections.Counter(key[0] for key in entries)
+        hit = collections.Counter(key[0] for key, covered in entries.items() if covered)
+        if not counts["line"] or not counts["branch"]:
+            sys.exit(f"gcov did not report both lines and branches for {group}")
+        rates = {kind: hit[kind] / counts[kind] for kind in ("line", "branch")}
+        for kind, rate in rates.items():
+            print(f"{group} {kind}: {hit[kind]}/{counts[kind]} ({rate:.2%})")
+        # D8 为 L0-L2 规定 95/90%，L3 规定 85% 行覆盖。
+        group_failed = (rates["line"] < 0.95 or rates["branch"] < 0.90
+                        if group == "L0-L2" else rates["line"] < 0.85)
+        if group_failed:
+            failed = True
+            for key, covered in sorted(entries.items()):
+                if not covered:
+                    print(f"uncovered {key[0]}: {key[1].relative_to(ROOT)}:{key[2]}")
+    if failed:
         sys.exit("DPCK coverage gate failed")
 
 

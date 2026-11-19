@@ -3,6 +3,7 @@
  *  @brief 跨平台检查初始化、复位、饱和、黄金向量和积分漂移。
  */
 #include "dpc_pi_checks.h"
+#include "dpc_test_nonfinite_f32.h"
 #include "dpc_pi_cases.h"
 #include "L0/core/dpc_barrier.h"
 #include "L0/core/dpc_finite.h"
@@ -66,7 +67,7 @@ uint32_t dpc_test_pi_contracts(void)
     {
         return __LINE__;
     }
-    cfg.kp = NAN;
+    cfg.kp = DPC_TEST_NAN_F32;
     if (dpc_pi_init_f32(&pi, &cfg) != DPC_ERR_PARAM)
     {
         return __LINE__;
@@ -77,7 +78,7 @@ uint32_t dpc_test_pi_contracts(void)
         return __LINE__;
     }
     cfg.kp = 0.5f;
-    cfg.ki = INFINITY;
+    cfg.ki = DPC_TEST_INF_F32;
     if (dpc_pi_init_f32(&pi, &cfg) != DPC_ERR_PARAM)
     {
         return __LINE__;

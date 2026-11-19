@@ -17,6 +17,7 @@ PORT_SOURCES = {
     "ARCH_ARMV7A": "port/armv7a/dpc_barrier.c",
     "ARCH_C28X": "port/c28x/dpc_barrier.c",
 }
+HEADER_ONLY = {"MOD_BASIC", "MOD_ANGLE", "MOD_TRIG", "MOD_TRANSFORM", "MOD_SVPWM"}
 
 
 def new_config():
@@ -74,11 +75,11 @@ def sources(values):
         cpu.append("port/generic/dpc_math_f32.c")
     cla = []
     for symbol, selected in values.items():
-        if selected and symbol.startswith("MOD_"):
-            module = symbol.removeprefix("MOD_").lower()
-            source = module_source(f"dpc_{module}_f32", ".c")
-            # MOD_BASIC 仅含内联实现。其它模块必须有与公共头对应的源文件。
-            if symbol != "MOD_BASIC":
+        if selected and symbol.startswith(("MOD_", "APP_")):
+            module = symbol[4:].lower()
+            stem = f"dpc_{module}" if symbol == "MOD_FAULT" else f"dpc_{module}_f32"
+            source = module_source(stem, ".c")
+            if symbol not in HEADER_ONLY:
                 cpu.append(source)
         elif selected and symbol.startswith("CLA_MOD_"):
             module = symbol.removeprefix("CLA_MOD_").lower()
@@ -128,7 +129,7 @@ def automatic(kconf, mode, seed):
     rng = random.Random(seed)
     for symbol in kconf.unique_defined_syms:
         if symbol.orig_type == kcl.BOOL and symbol.choice is None:
-            if symbol.name.startswith(("MOD_", "HOST_")):
+            if symbol.name.startswith(("MOD_", "APP_", "HOST_")):
                 value = mode == "allyesconfig" or (mode == "randomconfig" and rng.randrange(2))
                 # 先尊重可见性，再启用主机子功能，保证自动配置合法。
                 if symbol.visibility and value:

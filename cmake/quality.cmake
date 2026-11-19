@@ -15,6 +15,12 @@ function(dpc_test_assert target)
     endif()
 endfunction()
 
+function(dpc_test_fp_traps target)
+    if(DPC_FLOAT_TRAPS)
+        target_compile_definitions(${target} PRIVATE _GNU_SOURCE DPC_TEST_FLOAT_TRAPS)
+    endif()
+endfunction()
+
 function(dpc_instrument target)
     if(DPC_SANITIZE)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined

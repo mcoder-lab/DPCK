@@ -7,6 +7,18 @@ config MOD_PI
       使用条件积分抗饱和。运行实现位于 L2/ctrl/controller/dpc_pi_f32.h，
       初始化和复位位于 src/L2/ctrl/controller/dpc_pi_f32.c。
 
+config MOD_2P2Z
+    bool "2P2Z 补偿器"
+    select MOD_BASIC
+    help
+      两段式二阶补偿器，使用施加输出反馈并以浮点系数初始化。
+
+config MOD_3P3Z
+    bool "3P3Z 补偿器"
+    select MOD_BASIC
+    help
+      两段式三阶补偿器，适合需要三阶补偿的电源控制。
+
 config CLA_MOD_PI
     bool "在 CLA 上构建 PI"
     depends on ENABLE_CLA

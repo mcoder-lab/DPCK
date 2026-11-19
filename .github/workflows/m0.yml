@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-name: DPCK M0
+name: DPCK M0 and M1
 
 on: [push, pull_request]
 permissions:
@@ -36,6 +36,9 @@ jobs:
       - run: python -m dpck_tools.golden.pi --check
         env:
           PYTHONPATH: tools
+      - run: python -m dpck_tools.golden.m1 --check
+        env:
+          PYTHONPATH: tools
       - if: runner.os == 'Linux'
         shell: bash
         env:
@@ -46,9 +49,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
           else
-            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_SANITIZE=ON
+            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_SANITIZE=ON
           fi
           cmake --build build/host
           ctest --test-dir build/host --output-on-failure --no-tests=error
@@ -62,7 +65,7 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cmake -S . -B build/host -G 'Visual Studio 17 2022' -A x64
+          cmake -S . -B build/host -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m1_defconfig
           cmake --build build/host --config Release
           ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
 
@@ -80,7 +83,7 @@ jobs:
           for cpu in 0 1; do
             cmake -S . -B "build/zynq-$cpu" -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake \
-              -DDPC_DEFCONFIG="zynq7000_cpu${cpu}_baremetal_defconfig"
+              -DDPC_DEFCONFIG="zynq7000_cpu${cpu}_m1_defconfig"
             cmake --build "build/zynq-$cpu"
           done
           ctest --test-dir build/zynq-0 -V --no-tests=error
@@ -110,10 +113,11 @@ jobs:
           git clone --depth 1 --sparse --branch REL_C2000Ware_v26.02.00.00.LTS \
             https://github.com/TexasInstruments/c2000ware-core-sdk.git "$RUNNER_TEMP/c2000ware"
           git -C "$RUNNER_TEMP/c2000ware" sparse-checkout set driverlib/f2837xs
-          cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_defconfig \
+          cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m1_defconfig \
             "-DC2000WARE_ROOT=$RUNNER_TEMP/c2000ware"
           cmake --build build/f2837xs
           test -s build/f2837xs/lib/dpck.lib
           test -s build/f2837xs/lib/dpck_cla.lib
           test -s build/f2837xs/dpck_f28377s.out
           grep -q dpc_cla_pi_run_f32 build/f2837xs/dpck_f28377s.map
+          grep -q dpc_cla_foc_current_run_f32 build/f2837xs/dpck_f28377s.map

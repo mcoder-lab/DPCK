@@ -3,16 +3,11 @@
  *  @brief Unity 主机测试入口。
  */
 #include "dpc_pi_checks.h"
+#include "dpc_test_nonfinite_f32.h"
+#include "dpc_test_fp.h"
 #include "dpck.h"
 #include "unity.h"
 
-#if defined(DPC_TEST_FLOAT_TRAPS)
-#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
-#include <xmmintrin.h>
-#else
-#include <fenv.h>
-#endif
-#endif
 #include <math.h>
 #include <string.h>
 
@@ -43,7 +38,7 @@ static void test_reset_nonfinite(void)
 {
     static const dpc_pi_cfg_f32_t cfg = {0.5f, 1.0f, 0.125f, 0.25f, 1.0f};
     dpc_pi_f32_t                  pi;
-    const dpc_f32_t               nan_value = NAN;
+    const dpc_f32_t               nan_value = DPC_TEST_NAN_F32;
 
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_init_f32(&pi, &cfg));
     dpc_pi_reset_f32(&pi, nan_value);
@@ -61,9 +56,9 @@ static void test_port(void)
 static void test_parameter_boundaries(void)
 {
     const dpc_pi_cfg_f32_t invalid[] = {
-        {1.0f, 1.0f, INFINITY, -1.0f, 1.0f},
-        {1.0f, 1.0f, 0.5f, -INFINITY, 1.0f},
-        {1.0f, 1.0f, 0.5f, -1.0f, NAN},
+        {1.0f, 1.0f, DPC_TEST_INF_F32, -1.0f, 1.0f},
+        {1.0f, 1.0f, 0.5f, DPC_TEST_NEG_INF_F32, 1.0f},
+        {1.0f, 1.0f, 0.5f, -1.0f, DPC_TEST_NAN_F32},
     };
     dpc_pi_f32_t pi;
     for (uint32_t index = 0u; index < sizeof(invalid) / sizeof(invalid[0]); ++index)
@@ -78,18 +73,10 @@ static void test_parameter_boundaries(void)
 
 int main(void)
 {
-#if defined(DPC_TEST_FLOAT_TRAPS)
-#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
-    /* Windows x64 的浮点路径使用 SSE。清除既有异常标志，再解开三类陷阱。 */
-    const unsigned int traps = _MM_MASK_INVALID | _MM_MASK_DIV_ZERO | _MM_MASK_OVERFLOW;
-    _mm_setcsr(_mm_getcsr() & ~(traps | (unsigned int)_MM_EXCEPT_MASK));
-#else
-    if (feenableexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW) == -1)
+    if (dpc_test_enable_fp_traps() != 0)
     {
         return 1;
     }
-#endif
-#endif
     UNITY_BEGIN();
     RUN_TEST(test_golden);
     RUN_TEST(test_contracts);
