@@ -1,6 +1,6 @@
 # DPCK
 
-DPCK 是跨平台的数字电源及电机控制 C 算法库。M0 用单精度 PI 验证交付链路。M1 加入有感 PMSM FOC 和同步 Buck 两种控制模式。
+DPCK 是跨平台的数字电源及电机控制 C 算法库。M0 用单精度 PI 验证交付链路，M1 加入有感 PMSM FOC 和同步 Buck。M2 首批软件切片加入 SRF-PLL、SOGI-PLL、RMS、单相功率与 ZCD（完整 M2 仍未验收）。
 
 | 目录 | 职责 |
 |---|---|
@@ -49,6 +49,19 @@ cmake --build build/f2837xs
 ```
 
 产物为 `lib/dpck.lib`、`lib/dpck_cla.lib`，以及启用 C2000Ware 时的 `dpck_f28377s.out` 和链接映射。普通库使用 C28x EABI、FPU32、TMU0 与 VCU2。CLA 独立以 CLA1 编译 PI 与共享 FOC 电流环，RAM PIL 包含 CPU/CLA 比对入口。 [F28377S 移植与 PIL](docs/porting/f2837xs.md)
+
+## M2 第一组：电网同步与测量
+
+本阶段新增专用配置 `host_m2_grid_defconfig`，它选择 M1 以及五个 L2 电网组件；亦可单独在 `menuconfig/guiconfig` 中开启模块。接口及电网安全边界见 [M2 Grid 算法](docs/algorithms/m2_grid.md)，软件回归与未验收项见 [M2 Grid 验证](docs/verification/m2_grid.md)。
+
+```sh
+cmake -S . -B build/m2-host -DDPC_DEFCONFIG=host_m2_grid_defconfig -DCMAKE_BUILD_TYPE=Release
+cmake --build build/m2-host --config Release
+ctest --test-dir build/m2-host -C Release --output-on-failure --no-tests=error
+PYTHONPATH=tools python -m dpck_tools.golden.m2_grid --check
+```
+
+Zynq CPU0/CPU1 采用 `zynq7000_cpu0_m2_grid_defconfig` / `zynq7000_cpu1_m2_grid_defconfig`；F28377S 采用 `f2837xs_m2_grid_defconfig`。M2_GRID **尚无**单相 PFC 的功率级闭环、PF/THD 指标和无感电机实板启动验证。
 
 ## 代码格式与注释对齐
 

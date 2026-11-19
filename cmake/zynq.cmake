@@ -40,6 +40,13 @@ if(DPC_CFG_M1)
     endforeach()
 endif()
 
+if(DPC_CFG_M2_GRID)
+    foreach(dpc_target IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
+        target_sources(${dpc_target} PRIVATE test/unit/dpc_m2_grid_checks.c)
+        target_include_directories(${dpc_target} PRIVATE test/support test/golden/L2/ctrl/observer)
+    endforeach()
+endif()
+
 foreach(dpc_zynq_image IN ITEMS dpck_zynq_qemu dpck_zynq_pil)
     dpc_test_assert(${dpc_zynq_image})
     target_link_options(${dpc_zynq_image} PRIVATE -nostartfiles -Wl,--gc-sections
@@ -54,6 +61,10 @@ if(DPC_QEMU)
     if(DPC_CFG_M1)
         set(dpc_qemu_test zynq_m1_qemu)
         set(dpc_qemu_args --require-m1)
+    endif()
+    if(DPC_CFG_M2_GRID)
+        set(dpc_qemu_test zynq_m2_grid_qemu)
+        set(dpc_qemu_args --require-m2)
     endif()
     add_test(NAME ${dpc_qemu_test}
         COMMAND "${Python3_EXECUTABLE}" "${dpc_pil}/run_qemu.py"

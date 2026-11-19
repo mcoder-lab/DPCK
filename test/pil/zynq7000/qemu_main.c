@@ -11,6 +11,10 @@
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
 #endif
 
+#if DPC_CFG_M2_GRID
+#include "dpc_m2_grid_checks.h"
+#endif
+
 static uint32_t dpc_semihost(uint32_t command, const void *argument)
 {
     /* ARM 状态下 SVC 0x123456 由 QEMU 捕获；仅测试固件使用。 */
@@ -57,6 +61,21 @@ static uint32_t dpc_report_m1(void)
 }
 #endif
 
+#if DPC_CFG_M2_GRID
+static uint32_t dpc_report_m2(void)
+{
+    const uint32_t golden    = dpc_test_m2_grid_golden();
+    const uint32_t contracts = dpc_test_m2_grid_contracts();
+    const uint32_t waveforms = dpc_test_m2_grid_waveforms();
+    const uint32_t long_run  = dpc_test_m2_grid_long_run();
+    dpc_report("DPCK M2 golden: 0x", golden);
+    dpc_report("DPCK M2 contracts: 0x", contracts);
+    dpc_report("DPCK M2 waveforms: 0x", waveforms);
+    dpc_report("DPCK M2 long-run: 0x", long_run);
+    return golden | contracts | waveforms | long_run;
+}
+#endif
+
 int main(void)
 {
     const uint32_t golden    = dpc_test_pi_golden();
@@ -71,12 +90,18 @@ int main(void)
 #if DPC_CFG_M1
     failed |= dpc_report_m1();
 #endif
+#if DPC_CFG_M2_GRID
+    failed |= dpc_report_m2();
+#endif
     const uint32_t exit_args[2] = {0x20026u, (failed == 0u) ? 0u : 1u};
     if (exit_args[1] == 0u)
     {
         (void)dpc_semihost(0x04u, "DPCK ZYNQ PI PASS\n");
 #if DPC_CFG_M1
         (void)dpc_semihost(0x04u, "DPCK M1 PASS\n");
+#endif
+#if DPC_CFG_M2_GRID
+        (void)dpc_semihost(0x04u, "DPCK M2 GRID PASS\n");
 #endif
     }
     (void)dpc_semihost(0x20u, exit_args);

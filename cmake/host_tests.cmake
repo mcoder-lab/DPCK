@@ -24,6 +24,17 @@ if(DPC_CFG_M1)
     add_test(NAME m1_components COMMAND dpck_m1_tests)
 endif()
 
+if(DPC_CFG_M2_GRID)
+    add_executable(dpck_m2_grid_tests test/unit/test_dpc_m2_grid.c test/unit/dpc_m2_grid_checks.c)
+    target_include_directories(dpck_m2_grid_tests PRIVATE test/support test/golden/L2/ctrl/observer)
+    target_link_libraries(dpck_m2_grid_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_m2_grid_tests)
+    dpc_instrument(dpck_m2_grid_tests)
+    dpc_test_assert(dpck_m2_grid_tests)
+    dpc_test_fp_traps(dpck_m2_grid_tests)
+    add_test(NAME m2_grid_components COMMAND dpck_m2_grid_tests)
+endif()
+
 add_executable(dpck_generated_tests
     "${dpc_test_unit}/test_dpc_pi_generated.c" src/L2/ctrl/controller/dpc_pi_f64.c)
 target_link_libraries(dpck_generated_tests PRIVATE dpck::dpck)

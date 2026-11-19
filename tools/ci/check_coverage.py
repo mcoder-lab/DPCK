@@ -43,7 +43,7 @@ def main():
     build = args.build.resolve()
     coverage = {}
     notes = []
-    for name in ("dpck", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil"):
+    for name in ("dpck", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil", "dpck_m2_grid_tests"):
         notes.extend((build / f"CMakeFiles/{name}.dir").rglob("*.gcno"))
     if not notes:
         sys.exit("no .gcno files; build with DPC_COVERAGE=ON and run CTest first")

@@ -1,0 +1,16 @@
+menu "L2 电网同步观测"
+
+config MOD_SRF_PLL
+    bool "SRF-PLL 正交同步环"
+    select MOD_PI
+    select MOD_TRANSFORM
+    help
+      以归一化 αβ 输入进行 Park-q 锁相，PI 输出频率偏移；固定采样时间。
+
+config MOD_SOGI_PLL
+    bool "单相 SOGI-PLL"
+    select MOD_SRF_PLL
+    help
+      双线性 SOGI 以标称频率产生正交量，与 SRF-PLL 构成单相锁相环。
+
+endmenu

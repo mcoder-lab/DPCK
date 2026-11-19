@@ -5,6 +5,7 @@ source "src/L0/core/Kconfig"
 source "src/L1/math/Kconfig"
 source "src/L1/dsp/Kconfig"
 source "src/L2/ctrl/controller/Kconfig"
+source "src/L2/ctrl/observer/Kconfig"
 source "src/L2/ctrl/ref/Kconfig"
 source "src/L2/pe/modulation/Kconfig"
 source "src/L2/pe/measure/Kconfig"
@@ -23,3 +24,14 @@ config M1
     select APP_BUCK
     help
       启用 M1 的完整算法集合、增量编码器 FOC 和 Buck。
+
+config M2_GRID
+    bool "构建 M2 电网同步与测量基础切片"
+    select M1
+    select MOD_SOGI_PLL
+    select MOD_RMS
+    select MOD_POWER
+    select MOD_ZCD
+    help
+      启用 M1 和 M2 第一组电网同步、RMS、功率及过零检测算法。
+      不包含尚未完成的 PFC、无感电机与 f64 全量交付。

@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_srf_pll_f32.h
+ *  @brief 归一化正交输入的 SRF-PLL，采用 PI 调频和有界角度积分。
+ */
+#ifndef DPC_SRF_PLL_F32_H
+#define DPC_SRF_PLL_F32_H
+
+#include "L2/ctrl/controller/dpc_pi_f32.h"
+#include "L1/dsp/dpc_transform_f32.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** SRF-PLL 配置，所有角频率均为 rad/s。 */
+typedef struct
+{
+    dpc_f32_t ts;           /**< 采样周期 [s]，范围 [1e-6, 1e-3]。 */
+    dpc_f32_t kp;           /**< q 误差比例调频增益 [rad/s]，非负。 */
+    dpc_f32_t ki;           /**< q 误差积分调频增益 [rad/s²]，非负。 */
+    dpc_f32_t omega_nom;    /**< 标称角频率 [rad/s]，位于限制范围内。 */
+    dpc_f32_t omega_min;    /**< 锁频下限 [rad/s]，严格正值。 */
+    dpc_f32_t omega_max;    /**< 锁频上限 [rad/s]，不大于 1000。 */
+} dpc_srf_pll_cfg_f32_t;
+
+/** SRF-PLL 状态。 */
+typedef struct
+{
+    dpc_pi_f32_t loop;      /**< q 误差 PI，直接产生频率偏移。 */
+    dpc_f32_t    ts;        /**< 采样周期 [s]。 */
+    dpc_f32_t    theta;     /**< 估计角度 [rad]，范围 [0,2π)。 */
+    dpc_f32_t    omega;     /**< 估计角频率 [rad/s]。 */
+    dpc_f32_t    omega_nom; /**< 标称角频率 [rad/s]。 */
+} dpc_srf_pll_f32_t;
+
+#if !DPC_TARGET_CLA
+/** @brief 配置 PI 频率限幅和角度积分。
+ *  @param[out] pll 实例，失败时清零。
+ *  @param[in] cfg 合法频率范围、采样率及 PI 参数。
+ *  @return 状态码。
+ *  @note CPU 初始化阶段，无动态内存。
+ */
+dpc_status_t dpc_srf_pll_init_f32(dpc_srf_pll_f32_t *pll, const dpc_srf_pll_cfg_f32_t *cfg);
+#endif
+
+/** @brief 归一化正交输入执行一次 Park-q 相位锁定。
+ *  @param[in,out] pll 已初始化的独占实例。
+ *  @param[in] ab 有限、近似单位幅值的正交 αβ 输入；幅值偏离会改变环路带宽。
+ *  @return 本拍更新后的估计角 [rad]，范围 [0,2π)。
+ *  @note 快速环，可在 CLA 上使用。无除法、动态分配或迭代求解。
+ */
+DPC_FORCE_INLINE dpc_f32_t dpc_srf_pll_run_f32(dpc_srf_pll_f32_t *pll, const dpc_ab_f32_t *ab)
+{
+    dpc_sincos_f32_t trig;
+    dpc_dq_f32_t     dq;
+    dpc_trig_sincos_f32(pll->theta, &trig);
+    dpc_park_f32(ab, &trig, &dq);
+    pll->omega = pll->omega_nom + dpc_pi_run_f32(&pll->loop, dq.q);
+    pll->theta += pll->omega * pll->ts;
+    if (pll->theta >= DPC_M_TWO_PI_F32)
+    {
+        pll->theta -= DPC_M_TWO_PI_F32;
+    }
+    return pll->theta;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif

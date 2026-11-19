@@ -12,6 +12,7 @@ def main():
     parser.add_argument("qemu")
     parser.add_argument("elf", type=Path)
     parser.add_argument("--require-m1", action="store_true")
+    parser.add_argument("--require-m2", action="store_true")
     args = parser.parse_args()
     result = subprocess.run(
         [args.qemu, "-M", "xilinx-zynq-a9", "-smp", "1", "-m", "128M",
@@ -21,7 +22,7 @@ def main():
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60, check=False,
     )
     print(result.stdout, end="")
-    marker = "DPCK M1 PASS" if args.require_m1 else "DPCK ZYNQ PI PASS"
+    marker = "DPCK M2 GRID PASS" if args.require_m2 else ("DPCK M1 PASS" if args.require_m1 else "DPCK ZYNQ PI PASS")
     return 0 if result.returncode == 0 and marker in result.stdout else 1
 
 

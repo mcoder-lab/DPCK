@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-name: DPCK M0 and M1
+name: DPCK M0, M1 and M2 grid
 
 on: [push, pull_request]
 permissions:
@@ -42,6 +42,9 @@ jobs:
       - run: python -m dpck_tools.golden.m1 --check
         env:
           PYTHONPATH: tools
+      - run: python -m dpck_tools.golden.m2_grid --check
+        env:
+          PYTHONPATH: tools
       - if: runner.os == 'Linux'
         shell: bash
         env:
@@ -65,12 +68,25 @@ jobs:
             cmake --build build/sil
             ctest --test-dir build/sil --output-on-failure --no-tests=error
           fi
+          if [ "$GATE" = coverage ]; then
+            cmake -S . -B build/m2-grid -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m2_grid_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+          else
+            cmake -S . -B build/m2-grid -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m2_grid_defconfig -DDPC_SANITIZE=ON
+          fi
+          cmake --build build/m2-grid
+          ctest --test-dir build/m2-grid --output-on-failure --no-tests=error
+          if [ "$GATE" = coverage ]; then
+            python tools/ci/check_coverage.py build/m2-grid --gcov gcov-13
+          fi
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
           cmake -S . -B build/host -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m1_defconfig
           cmake --build build/host --config Release
           ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
+          cmake -S . -B build/m2-grid -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m2_grid_defconfig
+          cmake --build build/m2-grid --config Release
+          ctest --test-dir build/m2-grid -C Release --output-on-failure --no-tests=error
 
   zynq:
     runs-on: ubuntu-24.04
@@ -90,6 +106,13 @@ jobs:
             cmake --build "build/zynq-$cpu"
           done
           ctest --test-dir build/zynq-0 -V --no-tests=error
+          for cpu in 0 1; do
+            cmake -S . -B "build/m2-zynq-$cpu" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake \
+              -DDPC_DEFCONFIG="zynq7000_cpu${cpu}_m2_grid_defconfig"
+            cmake --build "build/m2-zynq-$cpu"
+          done
+          ctest --test-dir build/m2-zynq-0 -V --no-tests=error
 
   f28377s:
     runs-on: ubuntu-24.04
@@ -124,3 +147,9 @@ jobs:
           test -s build/f2837xs/dpck_f28377s.out
           grep -q dpc_cla_pi_run_f32 build/f2837xs/dpck_f28377s.map
           grep -q dpc_cla_foc_current_run_f32 build/f2837xs/dpck_f28377s.map
+          cmake -S . -B build/m2-f2837xs -DDPC_DEFCONFIG=f2837xs_m2_grid_defconfig \
+            "-DC2000WARE_ROOT=$RUNNER_TEMP/c2000ware"
+          cmake --build build/m2-f2837xs
+          test -s build/m2-f2837xs/lib/dpck.lib
+          test -s build/m2-f2837xs/lib/dpck_cla.lib
+          test -s build/m2-f2837xs/dpck_f28377s.out

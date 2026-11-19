@@ -39,6 +39,12 @@
 #if DPC_CFG_MOD_3P3Z
 #include "L2/ctrl/controller/dpc_3p3z_f32.h"
 #endif
+#if DPC_CFG_MOD_SRF_PLL
+#include "L2/ctrl/observer/dpc_srf_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_SOGI_PLL
+#include "L2/ctrl/observer/dpc_sogi_pll_f32.h"
+#endif
 #if DPC_CFG_MOD_RAMP
 #include "L2/ctrl/ref/dpc_ramp_f32.h"
 #endif
@@ -53,6 +59,15 @@
 #endif
 #if DPC_CFG_MOD_ADC_CAL
 #include "L2/pe/measure/dpc_adc_cal_f32.h"
+#endif
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f32.h"
+#endif
+#if DPC_CFG_MOD_POWER
+#include "L2/pe/measure/dpc_power_f32.h"
+#endif
+#if DPC_CFG_MOD_ZCD
+#include "L2/pe/measure/dpc_zcd_f32.h"
 #endif
 #if DPC_CFG_MOD_THRESH
 #include "L2/pe/protect/dpc_thresh_f32.h"
