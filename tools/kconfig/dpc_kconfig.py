@@ -164,7 +164,7 @@ def main():
             menuconfig.menuconfig(kconf)
         else:
             import guiconfig
-            guiconfig.guiconfig(kconf)
+            guiconfig.menuconfig(kconf)
         kconf = new_config()
         kconf.load_config(str(dotconfig))
 

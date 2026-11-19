@@ -35,6 +35,7 @@ jobs:
       - run: python -m unittest discover -s tools/ci -p 'test_code_style.py'
       - run: python tools/codegen/gen_precision.py --check
       - run: python tools/ci/check_configs.py
+      - run: python -m unittest discover -s tools/ci -p 'test_kconfig_ui.py'
       - run: python -m dpck_tools.golden.pi --check
         env:
           PYTHONPATH: tools

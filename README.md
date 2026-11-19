@@ -69,6 +69,15 @@ Windows 上若 `clang-format` 没有加入 PATH，可给 `--fix` 增加 `--clang
 
 用 `DPC_DEFCONFIG` 选择 `configs/` 中的配置，或用 `DPC_CONFIG_FILE` 指向已有配置。每种目标 ABI 使用独立构建目录。构建目标 `menuconfig`、`guiconfig` 修改当前配置，`savedefconfig` 将当前配置回写到选定的种子配置。生成头和静态库使用同一份配置，应用可比对 `DPC_CONFIG_SHA256` 和 `dpc_config_hash()`。
 
+在已配置的构建目录中打开交互界面（Windows 的 `menuconfig` 必须在真正的交互式控制台运行，`guiconfig` 需要 Tkinter）：
+
+```sh
+cmake --build build/host --target guiconfig
+cmake --build build/host --target menuconfig
+```
+
+修改保存到该构建目录的 `.config`；如需同步回种子配置，再运行 `savedefconfig`。不要在非交互式、无终端的 CI 管道中直接启动 curses 界面。
+
 ```sh
 python tools/export/dpc_export.py -c configs/f2837xs_m1_defconfig -o build/export-f2837xs-m1
 python tools/ci/check_tree.py
