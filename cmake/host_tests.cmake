@@ -3,6 +3,17 @@ set(dpc_test_unit "${DPC_ROOT}/test/unit/L2/ctrl/controller")
 set(dpc_test_golden "${DPC_ROOT}/test/golden/L2/ctrl/controller")
 add_library(dpck_unity STATIC third_party/unity/src/unity.c)
 target_include_directories(dpck_unity SYSTEM PUBLIC third_party/unity/src)
+# L0 需要真正执行 f64 精度断言；Unity 默认关闭 double 检查。
+target_compile_definitions(dpck_unity PRIVATE UNITY_INCLUDE_DOUBLE)
+# L0 回归独立于 PI 和旧累计 M 预设，涵盖所有配置的数值/ABI/后端语义。
+add_executable(dpck_l0_tests test/unit/L0/core/test_dpc_l0.c)
+target_include_directories(dpck_l0_tests PRIVATE test/golden/L0/core test/support)
+target_link_libraries(dpck_l0_tests PRIVATE dpck::dpck dpck_unity)
+target_compile_definitions(dpck_l0_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+dpc_quality(dpck_l0_tests)
+dpc_instrument(dpck_l0_tests)
+dpc_test_fp_traps(dpck_l0_tests)
+add_test(NAME l0_core COMMAND dpck_l0_tests)
 
 include(cmake/module_tests.cmake)
 

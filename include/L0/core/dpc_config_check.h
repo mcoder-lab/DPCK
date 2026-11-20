@@ -11,6 +11,22 @@
 #if (DPC_CFG_PLATFORM_HOST + DPC_CFG_PLATFORM_ZYNQ7000 + DPC_CFG_PLATFORM_F2837XS) != 1
 #error "Select exactly one DPCK platform"
 #endif
+#if (DPC_CFG_BACKEND_TRIG_LIBM + DPC_CFG_BACKEND_TRIG_POLY + DPC_CFG_BACKEND_TRIG_TMU) != 1
+#error "Select exactly one DPCK f32 trigonometric backend"
+#endif
+
+#if (DPC_CFG_SAFE_DENORMAL != 0) && (DPC_CFG_SAFE_DENORMAL != 1)
+#error "DPC_CFG_SAFE_DENORMAL must be 0 or 1"
+#endif
+
+#if (DPC_CFG_DEBUG_ASSERT_LEVEL < 0) || (DPC_CFG_DEBUG_ASSERT_LEVEL > 2)
+#error "DPC_CFG_DEBUG_ASSERT_LEVEL must be within 0..2"
+#endif
+
+#if DPC_CFG_BACKEND_TRIG_TMU && !DPC_CFG_PLATFORM_F2837XS
+#error "TMU backend requires the F28377S platform"
+#endif
+
 
 #if defined(__TMS320C28XX_CLA__) || defined(__TMS320C28XX_CLA1__)
 #define DPC_TARGET_CLA 1

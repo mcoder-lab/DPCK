@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_math_backend.h
  *  @brief 单精度后端接口。调用方校验输入范围。
+ *  @details 快速路径按已校验的调用契约执行；NaN/Inf、越界角度及负开方不在此层隐式修复。
+ *           三角后端由 Kconfig 唯一选择，平方根由当前 CPU 平台提供。
  */
 #ifndef DPC_MATH_BACKEND_H
 #define DPC_MATH_BACKEND_H
@@ -13,7 +15,7 @@ extern "C" {
 
 /** @brief 在 [-π, π] [rad] 内用 11 阶多项式计算正弦。
  *  @param[in] angle 有限角度 [rad]。
- *  @return 正弦，误差目标 1e-6。
+ *  @return 正弦，在 [-π,π] 内绝对误差目标小于 1e-6（以参考 libm 检验）。
  *  @note 快速环，可重入。软件后端与 CLA 共用。
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_poly_f32(dpc_f32_t angle)

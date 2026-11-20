@@ -4,9 +4,16 @@
  */
 #include "dpck.h"
 #include "L0/core/dpc_finite.h"
+#include "L0/core/dpc_numeric.h"
 
 int main()
 {
+    const uint32_t version = ((uint32_t)DPC_VERSION_MAJOR << 16u) |
+                             ((uint32_t)DPC_VERSION_MINOR << 8u) | (uint32_t)DPC_VERSION_PATCH;
+    if (dpc_version_get() != version || !dpc_isfinite_f32(dpc_flush_tiny_f32(0.5f)))
+    {
+        return 1;
+    }
 #if DPC_CFG_MOD_PI
     dpc_pi_f32_t           pi{};
     const dpc_pi_cfg_f32_t cfg{0.5f, 1.0f, 0.125f, -1.0f, 1.0f};

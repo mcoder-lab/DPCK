@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_math_backend_f64.h
  *  @brief 双精度正弦、平方根与平方根倒数通用后端。
+ *  @details 仅 CPU 使用。输入有限且在文档规定的定义域内；不以隐式限幅掩盖调用错误。
  */
 #ifndef DPC_MATH_BACKEND_F64_H
 #define DPC_MATH_BACKEND_F64_H

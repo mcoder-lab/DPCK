@@ -187,6 +187,20 @@ class KconfigNavigationTests(unittest.TestCase):
         for name in ("MOD_PI", "M1", "M2", "M3", "APP_DAB_SPS"):
             self.assertEqual(kconf.syms[name].str_value, "n", name)
 
+    def test_l0_denormal_default_and_assert_level_range(self):
+        kconf = self.cli.new_config()
+        self.assertEqual(kconf.syms["SAFE_DENORMAL"].str_value, "y")
+        self.assertEqual(kconf.syms["DEBUG_ASSERT_LEVEL"].str_value, "0")
+        kconf.syms["SAFE_DENORMAL"].set_value("n")
+        self.cli.verify(kconf)
+        self.assertEqual(kconf.syms["SAFE_DENORMAL"].str_value, "n")
+        for level in ("0", "1", "2"):
+            with self.subTest(level=level):
+                selected = self.cli.new_config()
+                selected.syms["DEBUG_ASSERT_LEVEL"].set_value(level)
+                self.cli.verify(selected)
+                self.assertEqual(selected.syms["DEBUG_ASSERT_LEVEL"].str_value, level)
+
     def test_export_order_independent_of_ui_menu_position(self):
         minimal = ("DPC_CFG_M2=y\n"
                    "DPC_CFG_HOST_BUILD_TESTS=y\n"

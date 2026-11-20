@@ -14,6 +14,16 @@ config ENABLE_F64
       F28377S 只有 FPU32，手动启用会使用软件模拟 double，
       严禁在快速 ISR/CLA 中使用双精度热点算法。
 
+config SAFE_DENORMAL
+    bool "清理衰减状态的非正规浮点数"
+    default y
+    help
+      默认开启。由滤波器、积分器、观测器在状态更新后显式调用
+      L0/core/dpc_numeric.h 的 dpc_flush_tiny_f32/f64。
+      绝对值严格小于阈值的状态归零，避免主机/Zynq 与 C28x 的
+      非正规浮点差异。关闭后原样返回，不改变其他数值 API。
+      此开关本身不会自动清理所有浮点运算结果。
+
 config DEBUG_ASSERT_LEVEL
     int "断言级别"
     range 0 2

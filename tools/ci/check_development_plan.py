@@ -30,6 +30,10 @@ def verify():
                          f"extra={sorted(set(found) - set(names))}; duplicates={repeats}")
     roadmap = (DOCS / "l0_l2_roadmap.md").read_text(encoding="utf-8")
     acceptance = (DOCS / "b0_acceptance.md").read_text(encoding="utf-8")
+    b1 = (DOCS / "b1_acceptance.md").read_text(encoding="utf-8")
+    foundation = ROOT / "docs/algorithms/L0/core/foundations.md"
+    if not foundation.is_file() or "B1" not in b1 or "dpc_flush_tiny_f32" not in foundation.read_text(encoding="utf-8"):
+        raise ValueError("B1 L0 algorithm contract or acceptance record is missing")
     for index in range(9):
         if f"### B{index} " not in roadmap:
             raise ValueError(f"B{index} roadmap section absent")

@@ -38,6 +38,8 @@
 
 核对 `dpc_types`（ABI、CHAR_BIT、f32/f64、q 类型）、`dpc_compiler`、`dpc_assert`、`dpc_config`、`dpc_finite`、`dpc_math_backend`、`dpc_barrier`，完善非正规数策略、数学函数输入域与误差界、异常处理和配置一致性。维持现有平台后端，不扩平台。数值安全限幅属 L1 原语，硬件安全职责不转移到 L0。
 
+B1 的完整实现范围与软件验证证据见 [B1 验收记录](b1_acceptance.md) 和 [L0 基础算法设计](../algorithms/L0/core/foundations.md)。
+
 ### B2 — L1/math（先基础、后扩展）
 
 | 级别 | 模块 | 计划内容 |

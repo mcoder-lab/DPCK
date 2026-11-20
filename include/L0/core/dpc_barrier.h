@@ -14,7 +14,8 @@ extern "C" {
 #if !DPC_TARGET_CLA
 /**
  * @brief 约束屏障两侧的内存访问顺序。
- * @note 任意上下文，可重入，执行时间有界。调用方另行保证共享数据所有权与原子性。
+ * @note 任意 CPU 上下文，可重入、执行时间有界。调用方另行保证共享数据所有权与原子性。
+ *       此函数只提供顺序屏障，不提供锁、Cache 一致性、IPC、总线完成确认或 DMA 同步。
  */
 void dpc_mem_barrier(void);
 

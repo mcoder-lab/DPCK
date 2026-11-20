@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, str(ROOT / "tools/kconfig/dpc_kconfig.py")]
@@ -60,15 +61,25 @@ def reject_invalid(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-o", "--output", type=Path, default=ROOT / "build/config-checks")
+    parser.add_argument("-o", "--output", type=Path,
+                        help="验证目录；未指定时使用隔离临时目录，避免旧 CMakeCache 跨路径污染")
     parser.add_argument("--generator", help="CMake generator to build and test the host matrix")
     args = parser.parse_args()
-    directory = args.output.resolve()
+    if args.output is None:
+        # 不重用其他工作树或已经迁移的仓库留下的 CMakeCache.txt。
+        with tempfile.TemporaryDirectory(prefix="dpck-config-checks-") as temporary:
+            verify(Path(temporary), args.generator)
+    else:
+        verify(args.output.resolve(), args.generator)
+
+
+def verify(directory, generator):
+    directory.mkdir(parents=True, exist_ok=True)
     roundtrip(directory)
     reject_invalid(directory)
-    matrix(directory, args.generator)
+    matrix(directory, generator)
     print(json.dumps({"defconfig_roundtrips": "pass", "invalid_config": "rejected",
-                      "host_matrix": "built" if args.generator else "generated"}))
+                      "host_matrix": "built" if generator else "generated"}))
 
 
 if __name__ == "__main__":

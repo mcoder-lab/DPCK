@@ -8,6 +8,18 @@
 #include "L0/core/dpc_config.h"
 
 #define DPC_STATIC_INLINE static inline
+/* C99 普通内联仅提供关键字；对外热点入口应选 static/force 形式。 */
+#define DPC_INLINE inline
+
+/* 分支倾向仅提示编译器，不改变条件求值次数或正常控制流。 */
+#if defined(__GNUC__) || defined(__clang__)
+#define DPC_LIKELY(condition) (__builtin_expect(!!(condition), 1))
+#define DPC_UNLIKELY(condition) (__builtin_expect(!!(condition), 0))
+#else
+#define DPC_LIKELY(condition) (!!(condition))
+#define DPC_UNLIKELY(condition) (!!(condition))
+#endif
+
 
 /* MISRA 偏离 DEV-04：段属性和强制内联需要编译器扩展。 */
 #if defined(__TI_COMPILER_VERSION__) || defined(__GNUC__) || defined(__clang__)

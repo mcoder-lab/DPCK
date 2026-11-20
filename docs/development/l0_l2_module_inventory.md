@@ -8,17 +8,18 @@
 
 | 模块/领域 | 当前状态 | 本轮重点 | 批次 |
 |---|---|---|---|
-| `dpc_types.h` | 已有 | f32/f64 ABI、定宽整型、q 类型、C28x CHAR_BIT 编译期校验 | B1 |
-| `dpc_compiler.h` | 已有 | 内联、段、对齐、编译器扩展和偏离说明 | B1 |
-| `dpc_assert.h` | 已有 | 实际 `DEBUG_ASSERT_LEVEL` 与规范文本对应、回调语义 | B1 |
-| `dpc_config.h` / `dpc_config_check.h` | 已有 | Kconfig 一致性、新数值策略开关 | B1 |
+| `dpc_types.h` | B1 软件实现 | f32/f64、q15/q31、status、CHAR_BIT 编译期断言 | B1 |
+| `dpc_compiler.h` | B1 软件实现 | C99 内联、分支预测、段/对齐及编译器偏离约束 | B1 |
+| `dpc_assert.h` | B1 软件实现 | 0/1/2 等级矩阵验证；等级 2 失败路径禁止自动运行 | B1 |
+| `dpc_config.h` / `dpc_config_check.h` | B1 软件实现 | 唯一后端、开关值域、断言等级和现有平台配置约束 | B1 |
 | `dpc_barrier.h` | 已有 | 屏障语义；不增加 IPC 或多核实例共享 | B1 |
 | `dpc_finite.h` | 已有 | CPU f32/f64 finite、非有限输入策略 | B1 |
+| `dpc_numeric.h`（新增） | B1 软件实现 | 默认开启的有限状态 tiny 清理；实际状态接入归 B3/B6 | B1 |
 | `dpc_math_backend.h` / `_f64.h` | 已有 | 数值边界、三角/平方根误差、现有实现比较 | B1 |
-| `dpc_version.h` / `.c` | 已有 | 版本与配置哈希稳定性 | B1 |
+| `dpc_version.h` / `.c` | B1 软件实现 | 版本编码 API 与 64 字符配置 SHA-256 哈希区分 | B1 |
 | Host/Zynq/C28x 现有移植 | 已有 | 只维护回归，不新增硬件后端 | B1/B8 |
 
-L0 中缺少规范明确提出的非正规数统一策略；相关 L1/L2 调用点须随 B1–B3 补充。L3 的 NaN 安全输出不能由 L0 冒充完成。
+L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧 L1/L2 状态，滤波器/观测器使用和长跑验收保留 B3/B6。L3 的 NaN 安全输出不能由 L0 冒充完成。B1 的 Host 验证不等于实板 WCET/人工评审通过。
 
 ## L1：7 个现有 Kconfig 模块
 
