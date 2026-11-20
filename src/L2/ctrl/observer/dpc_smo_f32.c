@@ -47,3 +47,41 @@ dpc_status_t dpc_smo_init_f32(dpc_smo_f32_t *smo, const dpc_smo_cfg_f32_t *cfg)
     smo->confirm_ticks = cfg->confirm_ticks;
     return DPC_OK;
 }
+
+void dpc_smo_reset_f32(dpc_smo_f32_t *smo)
+{
+    smo->i_model.alpha = 0.0f;
+    smo->i_model.beta = 0.0f;
+    smo->emf.alpha = 0.0f;
+    smo->emf.beta = 0.0f;
+    dpc_pi_reset_f32(&smo->pll.loop, 0.0f);
+    smo->pll.theta = 0.0f;
+    smo->pll.omega = smo->pll.omega_nom;
+    smo->pll.q_error = 0.0f;
+    smo->pll.d_axis = 0.0f;
+    smo->theta = 0.0f;
+    smo->stable = 0u;
+    smo->unlock = 0u;
+    smo->valid = 0u;
+}
+dpc_status_t dpc_smo_run_checked_f32(dpc_smo_f32_t *smo,
+                                      const dpc_ab_f32_t *v, const dpc_ab_f32_t *i)
+{
+    if ((smo == NULL) || (smo->ts_over_l <= 0.0f))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((v == NULL) || (i == NULL) ||
+        (dpc_isfinite_f32(v->alpha) == 0u) || (dpc_isfinite_f32(v->beta) == 0u) ||
+        (dpc_isfinite_f32(i->alpha) == 0u) || (dpc_isfinite_f32(i->beta) == 0u) ||
+        (v->alpha < -1000.0f) || (v->alpha > 1000.0f) ||
+        (v->beta < -1000.0f) || (v->beta > 1000.0f) ||
+        (i->alpha < -100.0f) || (i->alpha > 100.0f) ||
+        (i->beta < -100.0f) || (i->beta > 100.0f))
+    {
+        dpc_smo_reset_f32(smo);
+        return DPC_ERR_RANGE;
+    }
+    dpc_smo_run_f32(smo, v, i);
+    return DPC_OK;
+}

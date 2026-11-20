@@ -132,6 +132,20 @@ DPC_FORCE_INLINE void dpc_smo_run_f32(dpc_smo_f32_t *smo, const dpc_ab_f32_t *v,
     }
 }
 
+
+/** @brief 清滑模模型、PLL 积分、失锁资格，保留配置。
+ *  @param[in,out] smo 已初始化实例。
+ */
+void dpc_smo_reset_f32(dpc_smo_f32_t *smo);
+/** @brief 有限范围核验后调用旧滑模快环，异常立即撤销资格。
+ *  @param[in,out] smo 有效独占实例。
+ *  @param[in] v 同拍实际电压 αβ，各分量 [-1000,1000] [V]。
+ *  @param[in] i 同拍电流 αβ，各分量 [-100,100] [A]。
+ *  @return DPC_OK / DPC_ERR_RANGE / DPC_ERR_STATE。
+ */
+dpc_status_t dpc_smo_run_checked_f32(dpc_smo_f32_t *smo,
+                                      const dpc_ab_f32_t *v, const dpc_ab_f32_t *i);
+
 #ifdef __cplusplus
 }
 #endif

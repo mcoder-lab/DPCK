@@ -98,6 +98,32 @@ if(DPC_CFG_MOD_ENERGY AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_I2T AND DPC_CFG_MOD_PL
     dpc_quality(dpck_b5_longrun)
 endif()
 
+
+# B6 既有同步/观测 6 个扩展 + 9 个新增独立模块，f32/f64 黄金及失锁测试。
+if(DPC_CFG_MOD_SRF_PLL AND DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_ATO AND
+   DPC_CFG_MOD_SMO AND DPC_CFG_MOD_FLUX AND DPC_CFG_MOD_FRA AND
+   DPC_CFG_MOD_SOGI AND DPC_CFG_MOD_DSOGI_PLL AND DPC_CFG_MOD_FREQMEAS AND
+   DPC_CFG_MOD_DOB AND DPC_CFG_MOD_DDSRF_PLL AND DPC_CFG_MOD_SOGI_FLL AND
+   DPC_CFG_MOD_EKF AND DPC_CFG_MOD_LUENBERGER AND DPC_CFG_MOD_RELAY_TUNE)
+    add_executable(dpck_b6_tests test/unit/L2/ctrl/observer/test_dpc_b6_observer.c
+        test/unit/L2/ctrl/observer/dpc_b6_guards.c
+        test/unit/L2/ctrl/observer/dpc_b6_statepaths.c)
+    target_include_directories(dpck_b6_tests PRIVATE test/golden/L2/ctrl/observer test/support)
+    target_link_libraries(dpck_b6_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b6_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b6_tests)
+    dpc_instrument(dpck_b6_tests)
+    dpc_test_fp_traps(dpck_b6_tests)
+    add_test(NAME b6_observer COMMAND dpck_b6_tests)
+endif()
+
+if(DPC_CFG_MOD_SOGI AND DPC_CFG_MOD_SOGI_FLL AND
+   DPC_CFG_MOD_DOB AND DPC_CFG_MOD_LUENBERGER)
+    add_executable(dpck_b6_longrun test/unit/L2/ctrl/observer/test_dpc_b6_longrun.c)
+    target_link_libraries(dpck_b6_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b6_longrun)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

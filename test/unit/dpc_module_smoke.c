@@ -116,6 +116,33 @@
 #if DPC_CFG_MOD_NOTCH
 #include "L2/ctrl/controller/dpc_notch_f32.h"
 #endif
+#if DPC_CFG_MOD_SOGI
+#include "L2/ctrl/observer/dpc_sogi_f32.h"
+#endif
+#if DPC_CFG_MOD_DSOGI_PLL
+#include "L2/ctrl/observer/dpc_dsogi_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_FREQMEAS
+#include "L2/ctrl/observer/dpc_freqmeas_f32.h"
+#endif
+#if DPC_CFG_MOD_DOB
+#include "L2/ctrl/observer/dpc_dob_f32.h"
+#endif
+#if DPC_CFG_MOD_DDSRF_PLL
+#include "L2/ctrl/observer/dpc_ddsrf_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_SOGI_FLL
+#include "L2/ctrl/observer/dpc_sogi_fll_f32.h"
+#endif
+#if DPC_CFG_MOD_EKF
+#include "L2/ctrl/observer/dpc_ekf_f32.h"
+#endif
+#if DPC_CFG_MOD_LUENBERGER
+#include "L2/ctrl/observer/dpc_luenberger_f32.h"
+#endif
+#if DPC_CFG_MOD_RELAY_TUNE
+#include "L2/ctrl/observer/dpc_relay_tune_f32.h"
+#endif
 #if DPC_CFG_MOD_SRF_PLL
 #include "L2/ctrl/observer/dpc_srf_pll_f32.h"
 #endif
@@ -767,6 +794,91 @@ static int dpc_probe_mod_plausibility(void)
     return dpc_plausibility_run_f32(&check, 0.0f, 2.0f) == 1u ? 0 : 1;
 }
 #endif
+#if DPC_CFG_MOD_SOGI
+static int dpc_probe_mod_sogi(void)
+{
+    dpc_sogi_f32_t a;
+    dpc_ab_f32_t out;
+    const dpc_sogi_cfg_f32_t cfg = {0.0001f,314.0f,1.0f,1.0f};
+
+    return ((dpc_sogi_init_f32(&a,&cfg)==DPC_OK)&&(dpc_sogi_run_f32(&a,0.1f,&out)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_DSOGI_PLL
+static int dpc_probe_mod_dsogi_pll(void)
+{
+    dpc_dsogi_pll_f32_t a;
+    const dpc_dsogi_pll_cfg_f32_t cfg = {{0.0001f,10.0f,1000.0f,314.0f,200.0f,500.0f},1.0f,0.1f,0.2f,4u};
+    const dpc_ab_f32_t ab={0.5f,0.0f};
+
+    return ((dpc_dsogi_pll_init_f32(&a,&cfg)==DPC_OK)&&(dpc_dsogi_pll_run_f32(&a,&ab)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_FREQMEAS
+static int dpc_probe_mod_freqmeas(void)
+{
+    dpc_freqmeas_f32_t a;
+    const dpc_freqmeas_cfg_f32_t cfg={0.0001f,0.1f,40.0f,60.0f,400u};
+
+    return ((dpc_freqmeas_init_f32(&a,&cfg)==DPC_OK)&&(dpc_freqmeas_run_f32(&a,0.1f)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_DOB
+static int dpc_probe_mod_dob(void)
+{
+    dpc_dob_f32_t a;
+    const dpc_dob_cfg_f32_t cfg={0.8f,0.2f,0.5f,0.2f,10.0f};
+
+    return ((dpc_dob_init_f32(&a,&cfg)==DPC_OK)&&(dpc_dob_run_f32(&a,0.0f,0.0f)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_DDSRF_PLL
+static int dpc_probe_mod_ddsrf_pll(void)
+{
+    dpc_ddsrf_pll_f32_t a;
+    const dpc_ddsrf_pll_cfg_f32_t cfg = {{0.0001f,10.0f,1000.0f,314.0f,200.0f,500.0f},0.001f,0.1f,0.2f,4u};
+    const dpc_ab_f32_t ab={0.5f,0.0f};
+
+    return ((dpc_ddsrf_pll_init_f32(&a,&cfg)==DPC_OK)&&(dpc_ddsrf_pll_run_f32(&a,&ab)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_SOGI_FLL
+static int dpc_probe_mod_sogi_fll(void)
+{
+    dpc_sogi_fll_f32_t a;
+    const dpc_sogi_fll_cfg_f32_t cfg={0.0001f,314.0f,250.0f,400.0f,1.0f,50.0f,0.1f};
+
+    return ((dpc_sogi_fll_init_f32(&a,&cfg)==DPC_OK)&&(dpc_sogi_fll_run_f32(&a,0.1f)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_EKF
+static int dpc_probe_mod_ekf(void)
+{
+    dpc_ekf_f32_t a;
+    const dpc_ekf_cfg_f32_t cfg={0.0001f,0.001f,0.1f,0.01f,1000.0f};
+
+    return ((dpc_ekf_init_f32(&a,&cfg)==DPC_OK)&&(dpc_ekf_run_f32(&a,0.1f)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_LUENBERGER
+static int dpc_probe_mod_luenberger(void)
+{
+    dpc_luenberger_f32_t a;
+    const dpc_luenberger_cfg_f32_t cfg={0.9f,0.0f,0.0f,0.8f,0.1f,0.1f,1.0f,0.0f,0.5f,0.0f};
+
+    return ((dpc_luenberger_init_f32(&a,&cfg)==DPC_OK)&&(dpc_luenberger_run_f32(&a,0.1f,0.1f)==DPC_OK))?0:1;
+}
+#endif
+#if DPC_CFG_MOD_RELAY_TUNE
+static int dpc_probe_mod_relay_tune(void)
+{
+    dpc_relay_tune_f32_t a;
+    dpc_f32_t command=0.0f;
+    const dpc_relay_tune_cfg_f32_t cfg={0.001f,0.1f,0.05f,2u,4u};
+
+    return ((dpc_relay_tune_init_f32(&a,&cfg)==DPC_OK)&&(dpc_relay_tune_run_f32(&a,0.0f,0.0f,&command)==DPC_OK))?0:1;
+}
+#endif
 #if DPC_CFG_MOD_FAULT
 static int dpc_probe_mod_fault(void)
 {
@@ -962,6 +1074,33 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_PLAUSIBILITY
     {"MOD_PLAUSIBILITY", dpc_probe_mod_plausibility},
+#endif
+#if DPC_CFG_MOD_SOGI
+    {"MOD_SOGI", dpc_probe_mod_sogi},
+#endif
+#if DPC_CFG_MOD_DSOGI_PLL
+    {"MOD_DSOGI_PLL", dpc_probe_mod_dsogi_pll},
+#endif
+#if DPC_CFG_MOD_FREQMEAS
+    {"MOD_FREQMEAS", dpc_probe_mod_freqmeas},
+#endif
+#if DPC_CFG_MOD_DOB
+    {"MOD_DOB", dpc_probe_mod_dob},
+#endif
+#if DPC_CFG_MOD_DDSRF_PLL
+    {"MOD_DDSRF_PLL", dpc_probe_mod_ddsrf_pll},
+#endif
+#if DPC_CFG_MOD_SOGI_FLL
+    {"MOD_SOGI_FLL", dpc_probe_mod_sogi_fll},
+#endif
+#if DPC_CFG_MOD_EKF
+    {"MOD_EKF", dpc_probe_mod_ekf},
+#endif
+#if DPC_CFG_MOD_LUENBERGER
+    {"MOD_LUENBERGER", dpc_probe_mod_luenberger},
+#endif
+#if DPC_CFG_MOD_RELAY_TUNE
+    {"MOD_RELAY_TUNE", dpc_probe_mod_relay_tune},
 #endif
 #if DPC_CFG_MOD_FAULT
     {"MOD_FAULT", dpc_probe_mod_fault},

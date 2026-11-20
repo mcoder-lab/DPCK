@@ -48,3 +48,58 @@ config MOD_FRA
       被测量的同拍采样、稳定等待和自动扫描由 BSP/调度器保证。
 
 endmenu
+
+menu "B6 独立同步与信号观测"
+
+config MOD_SOGI
+    bool "独立单路双线性 SOGI 正交信号发生器"
+    select MOD_TRANSFORM
+    help
+      固定中心频率双状态 SOGI；作为 DSOGI 基元独立裁剪。
+
+config MOD_DSOGI_PLL
+    bool "双 SOGI 正负序分离与 SRF PLL"
+    select MOD_SOGI
+    select MOD_SRF_PLL
+    help
+      双路同步正交信号，经正负序分离再做 SRF，支持幅值/相位锁定资格。
+
+config MOD_FREQMEAS
+    bool "滞回过零周期频率计"
+    help
+      上升沿完整周期、掉脉冲超时、限频和无效输入撤销资格。
+
+config MOD_DOB
+    bool "一阶离散对象输入端扰动观测器"
+    help
+      固定一阶模型与二状态估计，输出已施加量补偿，异常清状态。
+
+config MOD_DDSRF_PLL
+    bool "双同步参考系解耦 DDSRF PLL"
+    select MOD_SRF_PLL
+    help
+      2theta 交叉耦合补偿、正负序 dq 分离与有限锁定资格。
+
+config MOD_SOGI_FLL
+    bool "基于正交误差的 SOGI 频率锁定环"
+    help
+      Euler SOGI 加频率梯度，自适应频率限幅与失效复位。
+
+config MOD_EKF
+    bool "角度和速度二状态扩展卡尔曼观测"
+    select MOD_ANGLE
+    help
+      常速预测、周期角度测量与 2x2 covariance；慢环除法。
+
+config MOD_LUENBERGER
+    bool "二状态离散 Luenberger 观测器"
+    help
+      固定矩阵 A B C L，单输入单输出，两状态快速计算。
+
+config MOD_RELAY_TUNE
+    bool "带滞回继电反馈临界增益辨识"
+    select MOD_CONST
+    help
+      固定时间、限幅的软注入与背景 Ku Tu 估计，必须由应用互锁授权。
+
+endmenu

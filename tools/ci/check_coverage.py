@@ -41,12 +41,13 @@ def main():
     parser.add_argument("--gcov", default="gcov")
     parser.add_argument("--b4-details", action="store_true")
     parser.add_argument("--b5-details", action="store_true")
+    parser.add_argument("--b6-details", action="store_true")
     args = parser.parse_args()
     build = args.build.resolve()
     coverage = {}
     notes = []
     for name in (
-        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_b5_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
+        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_b5_tests", "dpck_b6_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
         "dpck_m2_grid_tests", "dpck_m2_control_tests", "dpck_m2_pfc_tests",
         "dpck_m2_hall_tests", "dpck_m2_smo_tests", "dpck_m2_f64_tests",
         "dpck_m3_dab_tests", "dpck_m3_full_tests",
@@ -140,6 +141,37 @@ def main():
         for kind in ("line", "branch"):
             rate = b5_hits[kind] / b5_counts[kind]
             print(f"B5 touched {kind}: {b5_hits[kind]}/{b5_counts[kind]} ({rate:.2%})")
+    if args.b6_details:
+        stems = ("srf_pll", "sogi_pll", "ato", "smo", "flux", "fra", "sogi",
+                 "dsogi_pll", "freqmeas", "dob", "ddsrf_pll", "sogi_fll",
+                 "ekf", "luenberger", "relay_tune")
+        b6_counts = collections.Counter()
+        b6_hits = collections.Counter()
+        for stem in stems:
+            selected = {key: covered for key, covered in coverage.items()
+                        if key[1].stem == "dpc_" + stem + "_f32" and
+                        key[1].relative_to(ROOT).parts[1:3] == ("L2", "ctrl")}
+            if not selected:
+                sys.exit("missing B6 coverage: " + stem)
+            counts = collections.Counter(key[0] for key in selected)
+            hits = collections.Counter(key[0] for key, covered in selected.items() if covered)
+            for kind in ("line", "branch"):
+                if counts[kind] == 0:
+                    sys.exit("B6 lacks " + kind + " coverage: " + stem)
+                b6_counts[kind] += counts[kind]
+                b6_hits[kind] += hits[kind]
+                print(f"B6 dpc_{stem} {kind}: {hits[kind]}/{counts[kind]} "
+                      f"({hits[kind]/counts[kind]:.2%})")
+                minimum = 0.95 if kind == "line" else 0.90
+                if hits[kind] / counts[kind] < minimum:
+                    failed = True
+                    print(f"B6 per-module gate FAILED: dpc_{stem} {kind} < {minimum:.0%}")
+                    for key, was_hit in sorted(selected.items()):
+                        if key[0] == kind and not was_hit:
+                            print(f"uncovered {kind}: {key[1].relative_to(ROOT)}:{key[2]}")
+        for kind in ("line", "branch"):
+            print(f"B6 touched {kind}: {b6_hits[kind]}/{b6_counts[kind]} "
+                  f"({b6_hits[kind]/b6_counts[kind]:.2%})")
     if failed:
         sys.exit("DPCK coverage gate failed")
 

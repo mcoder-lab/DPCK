@@ -38,3 +38,87 @@ dpc_status_t dpc_srf_pll_init_f64(dpc_srf_pll_f64_t *pll, const dpc_srf_pll_cfg_
     pll->ts        = cfg->ts;
     return DPC_OK;
 }
+dpc_status_t dpc_srf_pll_guard_init_f64(dpc_srf_pll_guard_f64_t *guard,
+                                         const dpc_srf_pll_cfg_f64_t *cfg,
+                                         dpc_f64_t min_amplitude, dpc_f64_t q_tol,
+                                         uint32_t confirm)
+{
+    if (guard == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_srf_pll_guard_f64_t empty = {0};
+    *guard = empty;
+    if ((dpc_isfinite_f64(min_amplitude) == 0u) || (dpc_isfinite_f64(q_tol) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((min_amplitude <= 0.0) || (min_amplitude >= 1.0) ||
+        (q_tol <= 0.0) || (q_tol >= 1.0) || (confirm < 4u) || (confirm > 10000u))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_status_t status = dpc_srf_pll_init_f64(&guard->pll, cfg);
+    if (status != DPC_OK)
+    {
+        *guard = empty;
+        return status;
+    }
+    guard->min2 = min_amplitude*min_amplitude;
+    guard->q_tol = q_tol;
+    guard->confirm = confirm;
+    return DPC_OK;
+}
+dpc_status_t dpc_srf_pll_guard_run_f64(dpc_srf_pll_guard_f64_t *guard,
+                                        const dpc_ab_f64_t *ab)
+{
+    if ((guard == NULL) || (guard->confirm == 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((ab == NULL) || (dpc_isfinite_f64(ab->alpha) == 0u) ||
+        (dpc_isfinite_f64(ab->beta) == 0u) ||
+        (ab->alpha < -2.0) || (ab->alpha > 2.0) ||
+        (ab->beta < -2.0) || (ab->beta > 2.0))
+    {
+        dpc_srf_pll_guard_reset_f64(guard);
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t mag2 = ab->alpha*ab->alpha + ab->beta*ab->beta;
+    if (mag2 < guard->min2)
+    {
+        guard->count = 0u;
+        guard->valid = 0u;
+        return DPC_OK;
+    }
+    (void)dpc_srf_pll_run_f64(&guard->pll, ab);
+    if ((guard->pll.d_axis > 0.0) &&
+        (guard->pll.q_error < guard->q_tol) &&
+        (guard->pll.q_error > -guard->q_tol))
+    {
+        if (guard->count < guard->confirm)
+        {
+            ++guard->count;
+        }
+        if (guard->count >= guard->confirm)
+        {
+            guard->valid = 1u;
+        }
+    }
+    else
+    {
+        guard->count = 0u;
+        guard->valid = 0u;
+    }
+    return DPC_OK;
+}
+void dpc_srf_pll_guard_reset_f64(dpc_srf_pll_guard_f64_t *guard)
+{
+    dpc_pi_reset_f64(&guard->pll.loop, 0.0);
+    guard->pll.theta = 0.0;
+    guard->pll.omega = guard->pll.omega_nom;
+    guard->pll.q_error = 0.0;
+    guard->pll.d_axis = 0.0;
+    guard->count = 0u;
+    guard->valid = 0u;
+}

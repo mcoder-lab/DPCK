@@ -64,6 +64,19 @@ DPC_FORCE_INLINE dpc_f64_t dpc_sogi_pll_run_f64(dpc_sogi_pll_f64_t *sogi, dpc_f6
     return dpc_srf_pll_run_f64(&sogi->pll, &sogi->quadrature);
 }
 
+
+/** @brief 保留原 SOGI-PLL 系数，显式复位双线性和 PI 历史。
+ *  @param[in,out] sogi 原实例。
+ */
+void dpc_sogi_pll_reset_f64(dpc_sogi_pll_f64_t *sogi);
+/** @brief 有限值防护包装；不改旧运行接口。
+ *  @param[in,out] sogi 有效独占实例。
+ *  @param[in] sample 归一化后必须在 [-2,2] [pu]。
+ *  @param[out] theta 估计角度 [rad]，错误归零。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE / DPC_ERR_PARAM。
+ */
+dpc_status_t dpc_sogi_pll_run_checked_f64(dpc_sogi_pll_f64_t *sogi,
+                                           dpc_f64_t sample, dpc_f64_t *theta);
 #ifdef __cplusplus
 }
 #endif

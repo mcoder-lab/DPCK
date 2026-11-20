@@ -33,3 +33,41 @@ dpc_status_t dpc_ato_init_f64(dpc_ato_f64_t *ato, const dpc_ato_cfg_f64_t *cfg)
     }
     return status;
 }
+
+dpc_status_t dpc_ato_reset_f64(dpc_ato_f64_t *ato, dpc_f64_t theta)
+{
+    if ((ato == NULL) || (ato->ts <= 0.0))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f64(theta) == 0u) ||
+        (theta < 0.0) || (theta >= DPC_M_TWO_PI_F64))
+    {
+        return DPC_ERR_RANGE;
+    }
+    dpc_pi_reset_f64(&ato->loop, 0.0);
+    ato->omega = 0.0;
+    ato->theta = theta;
+    return DPC_OK;
+}
+dpc_status_t dpc_ato_run_checked_f64(dpc_ato_f64_t *ato,
+                                      dpc_f64_t measured, dpc_f64_t *theta)
+{
+    if (theta == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *theta = 0.0;
+    if ((ato == NULL) || (ato->ts <= 0.0))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f64(measured) == 0u) ||
+        (measured < 0.0) || (measured >= DPC_M_TWO_PI_F64))
+    {
+        (void)dpc_ato_reset_f64(ato, 0.0);
+        return DPC_ERR_RANGE;
+    }
+    *theta = dpc_ato_run_f64(ato, measured);
+    return DPC_OK;
+}

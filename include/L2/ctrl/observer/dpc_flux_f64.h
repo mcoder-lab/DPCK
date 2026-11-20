@@ -51,6 +51,12 @@ dpc_status_t dpc_flux_init_f64(dpc_flux_f64_t *obs, const dpc_flux_cfg_f64_t *cf
  *  @note 无法在零速辨识 ψf；输入需要真实电压补偿和同步时间戳。
  */
 dpc_status_t dpc_flux_run_f64(dpc_flux_f64_t *obs, dpc_f64_t vq, dpc_f64_t id, dpc_f64_t iq, dpc_f64_t omega);
+
+/** @brief 清磁链历史及低速失效资格，不修改电机参数。
+ *  @param[in,out] obs 有效独占实例。
+ */
+void dpc_flux_reset_f64(dpc_flux_f64_t *obs);
+
 #ifdef __cplusplus
 }
 #endif

@@ -87,6 +87,21 @@ DPC_FORCE_INLINE uint32_t dpc_fra_sample_f64(dpc_fra_f64_t *fra, dpc_f64_t measu
 /** @brief 在完成全部整周期同步采样后提取复数增益。 */
 dpc_status_t dpc_fra_finish_f64(const dpc_fra_f64_t *fra, dpc_fra_result_f64_t *result);
 
+
+/** @brief 清 FRA 振荡器和同步检波历史，不修改扫描点系数。
+ *  @param[in,out] fra 有效实例。
+ */
+void dpc_fra_reset_f64(dpc_fra_f64_t *fra);
+/** @brief 校验同步测量点后运行原 FRA 快环。
+ *  @param[in,out] fra 独占实例。
+ *  @param[in] measured 有限测量值 [-1e4,1e4]。
+ *  @param[out] done 采样完成标志，错误归零。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE / DPC_ERR_PARAM。
+ *  @note 不自动管理设备激励安全授权。
+ */
+dpc_status_t dpc_fra_sample_checked_f64(dpc_fra_f64_t *fra,
+                                         dpc_f64_t measured, uint16_t *done);
+
 #ifdef __cplusplus
 }
 #endif

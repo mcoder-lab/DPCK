@@ -85,6 +85,7 @@ P0：ADC Cal 上电偏置流程；RMS 明确分开指数估计、滑窗和同步
 ### B6 — L2 同步、观测和辨识
 
 P0：SRF-PLL、独立 SOGI/SOGI-PLL、ATO、SMO、Flux 的有效区间、限幅、失锁、复位、漂移。P1：FRA 完整注入/分析、DSOGI-PLL、Freqmeas、DOB。P2：DDSRF-PLL、SOGI-FLL、EKF、Luenberger。保留当前头文件层级，目录迁移须另经正式决策。
+完整 B6 交付同时包含模块台账明确的 Relay Tune（P2），其软件注入许可需由上层安全仲裁。数学和边界契约见 [B6 同步/观测设计](../algorithms/L2/ctrl/observer/b6.md)，可复现软件验证与剩余硬件证据见 [B6 验收](b6_acceptance.md)。既有六个 API 保持默认快环兼容；新增九个模块均可由独立 Kconfig 裁剪。
 
 ### B7 — L2 通用调制
 

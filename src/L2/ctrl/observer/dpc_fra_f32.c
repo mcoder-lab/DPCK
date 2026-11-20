@@ -58,3 +58,33 @@ dpc_status_t dpc_fra_finish_f32(const dpc_fra_f32_t *fra, dpc_fra_result_f32_t *
     }
     return DPC_OK;
 }
+
+void dpc_fra_reset_f32(dpc_fra_f32_t *fra)
+{
+    fra->sine = 0.0f;
+    fra->cosine = 1.0f;
+    fra->response_sin = 0.0f;
+    fra->response_cos = 0.0f;
+    fra->count = 0u;
+}
+dpc_status_t dpc_fra_sample_checked_f32(dpc_fra_f32_t *fra,
+                                         dpc_f32_t measured, uint16_t *done)
+{
+    if (done == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *done = 0u;
+    if ((fra == NULL) || (fra->ready == 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f32(measured) == 0u) ||
+        (measured > 1.0e4f) || (measured < -1.0e4f))
+    {
+        dpc_fra_reset_f32(fra);
+        return DPC_ERR_RANGE;
+    }
+    *done = (uint16_t)dpc_fra_sample_f32(fra, measured);
+    return DPC_OK;
+}

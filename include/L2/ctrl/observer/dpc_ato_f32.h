@@ -61,6 +61,22 @@ DPC_FORCE_INLINE dpc_f32_t dpc_ato_run_f32(dpc_ato_f32_t *ato, dpc_f32_t measure
     return ato->theta;
 }
 
+
+/** @brief 预置电角 [0,2π) 并清追踪 PI，不修改原 ATO 参数。
+ *  @param[in,out] ato 已初始化实例。
+ *  @param[in] theta 有限绝对角度 [rad]。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_ato_reset_f32(dpc_ato_f32_t *ato, dpc_f32_t theta);
+/** @brief 拦截无效测量角，防止异常传播进入原有快速环。
+ *  @param[in,out] ato 独占实例。
+ *  @param[in] measured [rad]，有限且 [0,2π)。
+ *  @param[out] theta 更新角度 [rad]，失败归零。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_ato_run_checked_f32(dpc_ato_f32_t *ato,
+                                      dpc_f32_t measured, dpc_f32_t *theta);
+
 #ifdef __cplusplus
 }
 #endif

@@ -85,3 +85,11 @@ dpc_status_t dpc_flux_run_f64(dpc_flux_f64_t *obs, dpc_f64_t vq, dpc_f64_t id, d
     obs->valid = 1u;
     return DPC_OK;
 }
+
+void dpc_flux_reset_f64(dpc_flux_f64_t *obs)
+{
+    obs->prev_iq = 0.0;
+    obs->flux = 0.0;
+    obs->primed = 0u;
+    obs->valid = 0u;
+}

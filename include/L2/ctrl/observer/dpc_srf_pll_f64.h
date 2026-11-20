@@ -69,6 +69,41 @@ DPC_FORCE_INLINE dpc_f64_t dpc_srf_pll_run_f64(dpc_srf_pll_f64_t *pll, const dpc
     return pll->theta;
 }
 
+
+/** @brief SRF 原接口不变；新增锁定和失锁资格监测实例。 */
+typedef struct
+{
+    dpc_srf_pll_f64_t pll;  /**< 原 SRF PI 与角度状态。 */
+    dpc_f64_t min2;         /**< 最小有效正序幅值平方 [pu²]。 */
+    dpc_f64_t q_tol;        /**< 最大 q 误差 [pu]。 */
+    uint32_t confirm;       /**< 连续确认样本 [4,10000]。 */
+    uint32_t count;         /**< 累积合格样本。 */
+    uint16_t valid;         /**< 锁定资格。 */
+} dpc_srf_pll_guard_f64_t;
+/** @brief 配置独立 SRF PLL 信号资格和锁相环。
+ *  @param[out] guard 失败清零。
+ *  @param[in] cfg 原 PLL 参数。
+ *  @param[in] min_amplitude [pu] 正序最小幅值 (0,1)。
+ *  @param[in] q_tol [pu] 最大相位误差 (0,1)。
+ *  @param[in] confirm 连续合格拍数 [4,10000]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_srf_pll_guard_init_f64(dpc_srf_pll_guard_f64_t *guard,
+                                         const dpc_srf_pll_cfg_f64_t *cfg,
+                                         dpc_f64_t min_amplitude, dpc_f64_t q_tol,
+                                         uint32_t confirm);
+/** @brief 检查有限正交输入及连续锁定资格，异常安全复位。
+ *  @param[in,out] guard 有效独占实例。
+ *  @param[in] ab [pu] 两分量在 [-2,2]。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE。
+ *  @note 幅值不足时清 valid，不向原 PLL 传入零向量。
+ */
+dpc_status_t dpc_srf_pll_guard_run_f64(dpc_srf_pll_guard_f64_t *guard,
+                                        const dpc_ab_f64_t *ab);
+/** @brief 清同步 PI、角度及资格，不改配置。
+ *  @param[in,out] guard 已初始化实例。
+ */
+void dpc_srf_pll_guard_reset_f64(dpc_srf_pll_guard_f64_t *guard);
 #ifdef __cplusplus
 }
 #endif

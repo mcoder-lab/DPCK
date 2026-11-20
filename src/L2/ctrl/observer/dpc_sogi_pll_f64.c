@@ -47,3 +47,35 @@ dpc_status_t dpc_sogi_pll_init_f64(dpc_sogi_pll_f64_t *sogi, const dpc_sogi_pll_
     sogi->scale         = cfg->input_scale;
     return DPC_OK;
 }
+void dpc_sogi_pll_reset_f64(dpc_sogi_pll_f64_t *sogi)
+{
+    dpc_pi_reset_f64(&sogi->pll.loop, 0.0);
+    sogi->pll.theta = 0.0;
+    sogi->pll.omega = sogi->pll.omega_nom;
+    sogi->pll.q_error = 0.0;
+    sogi->pll.d_axis = 0.0;
+    sogi->previous = 0.0;
+    sogi->quadrature.alpha = 0.0;
+    sogi->quadrature.beta = 0.0;
+}
+dpc_status_t dpc_sogi_pll_run_checked_f64(dpc_sogi_pll_f64_t *sogi,
+                                           dpc_f64_t sample, dpc_f64_t *theta)
+{
+    if (theta == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *theta = 0.0;
+    if ((sogi == NULL) || (sogi->scale <= 0.0))
+    {
+        return DPC_ERR_STATE;
+    }
+    const dpc_f64_t value = sample*sogi->scale;
+    if ((dpc_isfinite_f64(value) == 0u) || (value > 2.0) || (value < -2.0))
+    {
+        dpc_sogi_pll_reset_f64(sogi);
+        return DPC_ERR_RANGE;
+    }
+    *theta = dpc_sogi_pll_run_f64(sogi, sample);
+    return DPC_OK;
+}

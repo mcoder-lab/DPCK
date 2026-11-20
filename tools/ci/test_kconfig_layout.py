@@ -179,7 +179,7 @@ class KconfigNavigationTests(unittest.TestCase):
 
     def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
         names = self.cli.l0_l2_modules(self.cli.new_config())
-        self.assertEqual(len(names), 64)
+        self.assertEqual(len(names), 73)
         self.assertIn("MOD_BASIC", names)
         for symbol in ("MOD_NTC", "MOD_ENERGY", "MOD_I2T", "MOD_DERATE",
                        "MOD_THD", "MOD_PLAUSIBILITY"):

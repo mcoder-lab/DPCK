@@ -121,6 +121,33 @@
 #if DPC_CFG_MOD_NOTCH
 #include "L2/ctrl/controller/dpc_notch_f64.h"
 #endif
+#if DPC_CFG_MOD_SOGI
+#include "L2/ctrl/observer/dpc_sogi_f64.h"
+#endif
+#if DPC_CFG_MOD_DSOGI_PLL
+#include "L2/ctrl/observer/dpc_dsogi_pll_f64.h"
+#endif
+#if DPC_CFG_MOD_FREQMEAS
+#include "L2/ctrl/observer/dpc_freqmeas_f64.h"
+#endif
+#if DPC_CFG_MOD_DOB
+#include "L2/ctrl/observer/dpc_dob_f64.h"
+#endif
+#if DPC_CFG_MOD_DDSRF_PLL
+#include "L2/ctrl/observer/dpc_ddsrf_pll_f64.h"
+#endif
+#if DPC_CFG_MOD_SOGI_FLL
+#include "L2/ctrl/observer/dpc_sogi_fll_f64.h"
+#endif
+#if DPC_CFG_MOD_EKF
+#include "L2/ctrl/observer/dpc_ekf_f64.h"
+#endif
+#if DPC_CFG_MOD_LUENBERGER
+#include "L2/ctrl/observer/dpc_luenberger_f64.h"
+#endif
+#if DPC_CFG_MOD_RELAY_TUNE
+#include "L2/ctrl/observer/dpc_relay_tune_f64.h"
+#endif
 #if DPC_CFG_MOD_SRF_PLL
 #include "L2/ctrl/observer/dpc_srf_pll_f64.h"
 #endif
@@ -316,6 +343,33 @@
 #endif
 #if DPC_CFG_MOD_ATO
 #include "L2/ctrl/observer/dpc_ato_f32.h"
+#endif
+#if DPC_CFG_MOD_SOGI
+#include "L2/ctrl/observer/dpc_sogi_f32.h"
+#endif
+#if DPC_CFG_MOD_DSOGI_PLL
+#include "L2/ctrl/observer/dpc_dsogi_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_FREQMEAS
+#include "L2/ctrl/observer/dpc_freqmeas_f32.h"
+#endif
+#if DPC_CFG_MOD_DOB
+#include "L2/ctrl/observer/dpc_dob_f32.h"
+#endif
+#if DPC_CFG_MOD_DDSRF_PLL
+#include "L2/ctrl/observer/dpc_ddsrf_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_SOGI_FLL
+#include "L2/ctrl/observer/dpc_sogi_fll_f32.h"
+#endif
+#if DPC_CFG_MOD_EKF
+#include "L2/ctrl/observer/dpc_ekf_f32.h"
+#endif
+#if DPC_CFG_MOD_LUENBERGER
+#include "L2/ctrl/observer/dpc_luenberger_f32.h"
+#endif
+#if DPC_CFG_MOD_RELAY_TUNE
+#include "L2/ctrl/observer/dpc_relay_tune_f32.h"
 #endif
 #if DPC_CFG_MOD_SRF_PLL
 #include "L2/ctrl/observer/dpc_srf_pll_f32.h"
