@@ -18,6 +18,7 @@ PORT_SOURCES = {
     "ARCH_C28X": "port/c28x/dpc_barrier.c",
 }
 HEADER_ONLY = {"MOD_CONST", "MOD_ANGLE", "MOD_TRANSFORM"}
+NON_NUMERIC_MODS = {"MOD_FAULT", "MOD_FSM", "MOD_SEQ", "MOD_RATEDIV", "MOD_PARAM_SHADOW"}
 
 
 def new_config():
@@ -77,7 +78,7 @@ def sources(values):
     for symbol, selected in values.items():
         if selected and symbol.startswith(("MOD_", "APP_")):
             module = symbol[4:].lower()
-            stem = f"dpc_{module}" if symbol == "MOD_FAULT" else f"dpc_{module}_f32"
+            stem = f"dpc_{module}" if symbol in NON_NUMERIC_MODS else f"dpc_{module}_f32"
             source = module_source(stem, ".c")
             if symbol not in HEADER_ONLY:
                 cpu.append(source)

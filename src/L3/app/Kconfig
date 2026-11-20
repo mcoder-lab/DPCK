@@ -1,5 +1,7 @@
 menu "L3 控制应用"
 
+source "src/L3/app/common/Kconfig"
+
 menu "PMSM 电机控制"
 
 source "src/L3/app/motor/sensor/Kconfig"

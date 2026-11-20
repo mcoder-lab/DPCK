@@ -485,6 +485,21 @@
 #if DPC_CFG_MOD_FAULT
 #include "L2/pe/protect/dpc_fault.h"
 #endif
+#if DPC_CFG_MOD_FSM
+#include "L3/app/common/dpc_fsm.h"
+#endif
+#if DPC_CFG_MOD_RATEDIV
+#include "L3/app/common/dpc_ratediv.h"
+#endif
+#if DPC_CFG_MOD_PARAM_SHADOW
+#include "L3/app/common/dpc_param_shadow.h"
+#endif
+#if DPC_CFG_MOD_SEQ
+#include "L3/app/common/dpc_seq.h"
+#endif
+#if DPC_CFG_MOD_SCOPE
+#include "L3/app/common/dpc_scope_f32.h"
+#endif
 #if DPC_CFG_MOD_ENC_INC
 #include "L3/app/motor/sensor/dpc_enc_inc_f32.h"
 #endif

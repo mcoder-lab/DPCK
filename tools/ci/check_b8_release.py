@@ -27,6 +27,9 @@ def invoke(*args, env=None):
     return proc.stdout
 
 
+APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE")
+
+
 def write_full_config(kconf_mod, directory, platform, extra_syms):
     cfg = kconf_mod.new_config()
     all_mods = kconf_mod.l0_l2_modules(cfg)
@@ -36,11 +39,11 @@ def write_full_config(kconf_mod, directory, platform, extra_syms):
             cfg.syms[sym[:-2]].set_value("n")
         else:
             cfg.syms[sym].set_value("y")
-    for name in all_mods:
+    for name in (*all_mods, *APP_COMMON_MODS):
         cfg.syms[name].set_value("y")
     kconf_mod.generate(cfg, directory)
     cfg.write_config(str(directory / ".config"), save_old=False)
-    for name in all_mods:
+    for name in (*all_mods, *APP_COMMON_MODS):
         if cfg.syms[name].str_value != "y":
             raise AssertionError(f"{platform}: failed to select {name}")
     return directory / ".config", len(all_mods)

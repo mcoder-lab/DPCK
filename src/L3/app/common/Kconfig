@@ -1,0 +1,29 @@
+menu "公共运行框架（app/common）"
+
+config MOD_FSM
+    bool "表驱动有限状态机（FSM，无函数指针）"
+    help
+      无函数指针、固定有界转移表的确定性状态机，适用于 MISRA 与 CLA 环境。
+
+config MOD_RATEDIV
+    bool "多速率任务分频器（RateDiv）"
+    help
+      在快速中断中生成带相位错峰的慢速环/后台节拍，降低最坏中断峰值。
+
+config MOD_PARAM_SHADOW
+    bool "跨上下文无锁参数影子更新（ParamShadow）"
+    help
+      基于双缓冲与 L0 内存屏障实现后台写入、快环原子切换，支持 C28x 16 位寻址与 Cortex-A9 弱序内存。
+
+config MOD_SEQ
+    bool "通用电源上电与保护时序框架（Seq）"
+    help
+      管理初始化、自检、预充电、软启动、运行、停机、故障与受限恢复时序。
+      不包含硬件继电器驱动或快速过流保护。
+
+config MOD_SCOPE
+    bool "多通道环形触发录波器（Scope）"
+    help
+      静态分配的 1..4 通道、最多 256 点环形缓冲触发录波，支持预触发与抽取，便于 JTAG/串口导出波形。
+
+endmenu

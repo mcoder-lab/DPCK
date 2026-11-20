@@ -123,6 +123,11 @@ class KconfigNavigationTests(unittest.TestCase):
             "APP_TOTEM_PFC": ("L3 控制应用", "数字电源"),
             "APP_GRID_TIE": ("L3 控制应用", "数字电源", "三相"),
             "APP_MOTOR_ID": ("L3 控制应用", "PMSM", "电机参数"),
+            "MOD_FSM": ("L3 控制应用", "公共运行框架"),
+            "MOD_RATEDIV": ("L3 控制应用", "公共运行框架"),
+            "MOD_PARAM_SHADOW": ("L3 控制应用", "公共运行框架"),
+            "MOD_SEQ": ("L3 控制应用", "公共运行框架"),
+            "MOD_SCOPE": ("L3 控制应用", "公共运行框架"),
             "HOST_BUILD_TESTS": ("主机测试",),
         }
         for symbol, prefixes in cases.items():

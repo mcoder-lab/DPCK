@@ -146,6 +146,18 @@ if(DPC_CFG_MOD_PFM AND DPC_CFG_MOD_BURST AND DPC_CFG_MOD_DITHER)
     dpc_quality(dpck_b7_longrun)
 endif()
 
+# L3 公共运行框架（app/common）完整单元测试。
+if(DPC_CFG_MOD_FSM AND DPC_CFG_MOD_RATEDIV AND DPC_CFG_MOD_PARAM_SHADOW AND
+   DPC_CFG_MOD_SEQ AND DPC_CFG_MOD_SCOPE)
+    add_executable(dpck_app_common_tests test/unit/L3/app/common/test_dpc_app_common.c)
+    target_include_directories(dpck_app_common_tests PRIVATE test/support)
+    target_link_libraries(dpck_app_common_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_app_common_tests)
+    dpc_instrument(dpck_app_common_tests)
+    dpc_test_fp_traps(dpck_app_common_tests)
+    add_test(NAME l3_app_common COMMAND dpck_app_common_tests)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

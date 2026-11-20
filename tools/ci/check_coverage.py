@@ -48,7 +48,7 @@ def main():
     coverage = {}
     notes = []
     for name in (
-        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_b5_tests", "dpck_b6_tests", "dpck_b7_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
+        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_b5_tests", "dpck_b6_tests", "dpck_b7_tests", "dpck_app_common_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
         "dpck_m2_grid_tests", "dpck_m2_control_tests", "dpck_m2_pfc_tests",
         "dpck_m2_hall_tests", "dpck_m2_smo_tests", "dpck_m2_f64_tests",
         "dpck_m3_dab_tests", "dpck_m3_full_tests",
