@@ -5,6 +5,7 @@
  */
 #include "L2/ctrl/controller/dpc_2p2z_f64.h"
 #include "L0/core/dpc_finite.h"
+#include "L1/math/dpc_basic_f64.h"
 #include <stddef.h>
 
 static uint16_t dpc_priv_valid_coefficient_f64(dpc_f64_t value)
@@ -42,4 +43,18 @@ dpc_status_t dpc_2p2z_init_f64(dpc_2p2z_f64_t *ctrl, const dpc_2p2z_cfg_f64_t *c
     }
     ctrl->cfg = *cfg;
     return DPC_OK;
+}
+void dpc_2p2z_track_f64(dpc_2p2z_f64_t *ctrl, dpc_f64_t error, dpc_f64_t applied)
+{
+    const dpc_f64_t limited = dpc_clamp_f64(applied, ctrl->cfg.out_min, ctrl->cfg.out_max);
+    ctrl->state[0] = limited - ctrl->cfg.b[0] * error;
+    for (uint16_t index = 1u; index < 2u; ++index)
+    {
+        ctrl->state[index] = 0.0;
+    }
+}
+
+dpc_status_t dpc_2p2z_set_cfg_f64(dpc_2p2z_f64_t *ctrl, const dpc_2p2z_cfg_f64_t *cfg)
+{
+    return dpc_2p2z_init_f64(ctrl, cfg);
 }

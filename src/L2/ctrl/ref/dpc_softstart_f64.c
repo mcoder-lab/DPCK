@@ -31,3 +31,21 @@ dpc_f64_t dpc_softstart_run_f64(dpc_softstart_f64_t *start, dpc_f64_t goal, uint
     }
     return dpc_ramp_run_f64(&start->ramp, goal);
 }
+void dpc_softstart_reset_f64(dpc_softstart_f64_t *start, dpc_f64_t preset)
+{
+    dpc_ramp_reset_f64(&start->ramp, preset);
+}
+
+dpc_status_t dpc_softstart_set_rate_f64(dpc_softstart_f64_t *start,
+                                        dpc_f64_t rate, dpc_f64_t ts)
+{
+    if (start == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((dpc_isfinite_f64(rate) == 0u) || (rate <= 0.0))
+    {
+        return DPC_ERR_PARAM;
+    }
+    return dpc_ramp_set_rate_f64(&start->ramp, rate, rate, ts);
+}

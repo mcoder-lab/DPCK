@@ -79,6 +79,33 @@
 #if DPC_CFG_MOD_TRANSFORM
 #include "L1/dsp/dpc_transform_f64.h"
 #endif
+#if DPC_CFG_MOD_PID
+#include "L2/ctrl/controller/dpc_pid_f64.h"
+#endif
+#if DPC_CFG_MOD_GAINSCHED
+#include "L2/ctrl/controller/dpc_gainsched_f64.h"
+#endif
+#if DPC_CFG_MOD_FF
+#include "L2/ctrl/controller/dpc_ff_f64.h"
+#endif
+#if DPC_CFG_MOD_ADRC
+#include "L2/ctrl/controller/dpc_adrc_f64.h"
+#endif
+#if DPC_CFG_MOD_REPETITIVE
+#include "L2/ctrl/controller/dpc_repetitive_f64.h"
+#endif
+#if DPC_CFG_MOD_DEADBEAT
+#include "L2/ctrl/controller/dpc_deadbeat_f64.h"
+#endif
+#if DPC_CFG_MOD_SMC
+#include "L2/ctrl/controller/dpc_smc_f64.h"
+#endif
+#if DPC_CFG_MOD_SINEGEN
+#include "L2/ctrl/ref/dpc_sinegen_f64.h"
+#endif
+#if DPC_CFG_MOD_SCURVE
+#include "L2/ctrl/ref/dpc_scurve_f64.h"
+#endif
 #if DPC_CFG_MOD_PI
 #include "L2/ctrl/controller/dpc_pi_f64.h"
 #endif
@@ -229,6 +256,33 @@
 #endif
 #if DPC_CFG_MOD_TRANSFORM
 #include "L1/dsp/dpc_transform_f32.h"
+#endif
+#if DPC_CFG_MOD_PID
+#include "L2/ctrl/controller/dpc_pid_f32.h"
+#endif
+#if DPC_CFG_MOD_GAINSCHED
+#include "L2/ctrl/controller/dpc_gainsched_f32.h"
+#endif
+#if DPC_CFG_MOD_FF
+#include "L2/ctrl/controller/dpc_ff_f32.h"
+#endif
+#if DPC_CFG_MOD_ADRC
+#include "L2/ctrl/controller/dpc_adrc_f32.h"
+#endif
+#if DPC_CFG_MOD_REPETITIVE
+#include "L2/ctrl/controller/dpc_repetitive_f32.h"
+#endif
+#if DPC_CFG_MOD_DEADBEAT
+#include "L2/ctrl/controller/dpc_deadbeat_f32.h"
+#endif
+#if DPC_CFG_MOD_SMC
+#include "L2/ctrl/controller/dpc_smc_f32.h"
+#endif
+#if DPC_CFG_MOD_SINEGEN
+#include "L2/ctrl/ref/dpc_sinegen_f32.h"
+#endif
+#if DPC_CFG_MOD_SCURVE
+#include "L2/ctrl/ref/dpc_scurve_f32.h"
 #endif
 #if DPC_CFG_MOD_2P2Z
 #include "L2/ctrl/controller/dpc_2p2z_f32.h"

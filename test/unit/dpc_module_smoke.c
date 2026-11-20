@@ -74,6 +74,33 @@
 #if DPC_CFG_MOD_TRANSFORM
 #include "L1/dsp/dpc_transform_f32.h"
 #endif
+#if DPC_CFG_MOD_PID
+#include "L2/ctrl/controller/dpc_pid_f32.h"
+#endif
+#if DPC_CFG_MOD_GAINSCHED
+#include "L2/ctrl/controller/dpc_gainsched_f32.h"
+#endif
+#if DPC_CFG_MOD_FF
+#include "L2/ctrl/controller/dpc_ff_f32.h"
+#endif
+#if DPC_CFG_MOD_ADRC
+#include "L2/ctrl/controller/dpc_adrc_f32.h"
+#endif
+#if DPC_CFG_MOD_REPETITIVE
+#include "L2/ctrl/controller/dpc_repetitive_f32.h"
+#endif
+#if DPC_CFG_MOD_DEADBEAT
+#include "L2/ctrl/controller/dpc_deadbeat_f32.h"
+#endif
+#if DPC_CFG_MOD_SMC
+#include "L2/ctrl/controller/dpc_smc_f32.h"
+#endif
+#if DPC_CFG_MOD_SINEGEN
+#include "L2/ctrl/ref/dpc_sinegen_f32.h"
+#endif
+#if DPC_CFG_MOD_SCURVE
+#include "L2/ctrl/ref/dpc_scurve_f32.h"
+#endif
 #if DPC_CFG_MOD_PI
 #include "L2/ctrl/controller/dpc_pi_f32.h"
 #endif
@@ -162,7 +189,9 @@
     DPC_CFG_MOD_SDFT || DPC_CFG_MOD_KALMAN1 || \
     DPC_CFG_MOD_BIQUAD || DPC_CFG_MOD_TRANSFORM || DPC_CFG_MOD_PI || DPC_CFG_MOD_RAMP || \
     DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
-    DPC_CFG_MOD_PHASE_SHIFT_EPS
+    DPC_CFG_MOD_PHASE_SHIFT_EPS || DPC_CFG_MOD_PID || DPC_CFG_MOD_GAINSCHED || \
+    DPC_CFG_MOD_FF || DPC_CFG_MOD_ADRC || DPC_CFG_MOD_REPETITIVE || DPC_CFG_MOD_DEADBEAT || \
+    DPC_CFG_MOD_SMC || DPC_CFG_MOD_SINEGEN || DPC_CFG_MOD_SCURVE
 static int dpc_probe_near(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tol)
 {
     return (actual > expected - tol && actual < expected + tol) ? 0 : 1;
@@ -463,6 +492,103 @@ static int dpc_probe_mod_transform(void)
 }
 #endif
 
+
+#if DPC_CFG_MOD_PID
+static int dpc_probe_mod_pid(void)
+{
+    const dpc_pid_cfg_f32_t cfg = {1.0f, 1.0f, 0.0f, 1.0f, 0.1f, 0.1f, -2.0f, 2.0f};
+    dpc_pid_f32_t pid;
+    return (dpc_pid_init_f32(&pid, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_pid_run_f32(&pid, 1.0f, 0.0f), 1.1f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_GAINSCHED
+static int dpc_probe_mod_gainsched(void)
+{
+    const dpc_gainsched_cfg_f32_t cfg = {0.0f, 2.0f, 1.0f, 3.0f, 0.0f, 2.0f};
+    dpc_gainsched_f32_t sched;
+    dpc_f32_t kp = 0.0f;
+    dpc_f32_t ki = 0.0f;
+    if (dpc_gainsched_init_f32(&sched, &cfg) != DPC_OK)
+    {
+        return 1;
+    }
+    dpc_gainsched_run_f32(&sched, 1.0f, &kp, &ki);
+    return dpc_probe_near(kp, 2.0f, 0.0002f) +
+           dpc_probe_near(ki, 1.0f, 0.0002f);
+}
+#endif
+
+#if DPC_CFG_MOD_FF
+static int dpc_probe_mod_ff(void)
+{
+    const dpc_ff_cfg_f32_t cfg = {1.0f, 0.0f, 0.0f, 0.0f, -2.0f, 2.0f};
+    dpc_ff_f32_t ff;
+    return (dpc_ff_init_f32(&ff, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_ff_run_f32(&ff, 1.0f, 0.0f, 0.0f), 1.0f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_ADRC
+static int dpc_probe_mod_adrc(void)
+{
+    const dpc_adrc_cfg_f32_t cfg = {0.01f, 1.0f, 10.0f, 2.0f, -10.0f, 10.0f};
+    dpc_adrc_f32_t adrc;
+    return (dpc_adrc_init_f32(&adrc, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_adrc_run_f32(&adrc, 1.0f, 0.0f), 2.0f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_REPETITIVE
+static int dpc_probe_mod_repetitive(void)
+{
+    const dpc_repetitive_cfg_f32_t cfg = {0.5f, 0.5f, -1.0f, 1.0f, 2u};
+    dpc_repetitive_f32_t rep;
+    return (dpc_repetitive_init_f32(&rep, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_repetitive_run_f32(&rep, 1.0f), 0.5f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_DEADBEAT
+static int dpc_probe_mod_deadbeat(void)
+{
+    const dpc_deadbeat_cfg_f32_t cfg = {0.5f, 1.0f, -2.0f, 2.0f};
+    dpc_deadbeat_f32_t deadbeat;
+    return (dpc_deadbeat_init_f32(&deadbeat, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_deadbeat_run_f32(&deadbeat, 1.0f, 0.0f), 1.0f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_SMC
+static int dpc_probe_mod_smc(void)
+{
+    const dpc_smc_cfg_f32_t cfg = {0.1f, 0.0f, 1.0f, 0.0f, 1.0f, -2.0f, 2.0f};
+    dpc_smc_f32_t smc;
+    return (dpc_smc_init_f32(&smc, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_smc_run_f32(&smc, 0.5f), 0.5f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_SINEGEN
+static int dpc_probe_mod_sinegen(void)
+{
+    dpc_sinegen_f32_t sine;
+    return (dpc_sinegen_init_f32(&sine, 0.0f, 0.001f, 1.0f, 0.0f) == DPC_OK) ?
+           dpc_probe_near(dpc_sinegen_run_f32(&sine), 0.0f, 0.0002f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_SCURVE
+static int dpc_probe_mod_scurve(void)
+{
+    const dpc_scurve_cfg_f32_t cfg = {0.1f, 1.0f, 1.0f, 10.0f};
+    dpc_scurve_f32_t curve;
+    return (dpc_scurve_init_f32(&curve, &cfg) == DPC_OK) ?
+           dpc_probe_near(dpc_scurve_run_f32(&curve, 1.0f), 0.01f, 0.0002f) : 1;
+}
+#endif
+
 #if DPC_CFG_MOD_PI
 static int dpc_probe_mod_pi(void)
 {
@@ -679,6 +805,33 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_TRANSFORM
     {"MOD_TRANSFORM", dpc_probe_mod_transform},
+#endif
+#if DPC_CFG_MOD_PID
+    {"MOD_PID", dpc_probe_mod_pid},
+#endif
+#if DPC_CFG_MOD_GAINSCHED
+    {"MOD_GAINSCHED", dpc_probe_mod_gainsched},
+#endif
+#if DPC_CFG_MOD_FF
+    {"MOD_FF", dpc_probe_mod_ff},
+#endif
+#if DPC_CFG_MOD_ADRC
+    {"MOD_ADRC", dpc_probe_mod_adrc},
+#endif
+#if DPC_CFG_MOD_REPETITIVE
+    {"MOD_REPETITIVE", dpc_probe_mod_repetitive},
+#endif
+#if DPC_CFG_MOD_DEADBEAT
+    {"MOD_DEADBEAT", dpc_probe_mod_deadbeat},
+#endif
+#if DPC_CFG_MOD_SMC
+    {"MOD_SMC", dpc_probe_mod_smc},
+#endif
+#if DPC_CFG_MOD_SINEGEN
+    {"MOD_SINEGEN", dpc_probe_mod_sinegen},
+#endif
+#if DPC_CFG_MOD_SCURVE
+    {"MOD_SCURVE", dpc_probe_mod_scurve},
 #endif
 #if DPC_CFG_MOD_PI
     {"MOD_PI", dpc_probe_mod_pi},

@@ -36,6 +36,22 @@ dpc_status_t dpc_softstart_init_f64(dpc_softstart_f64_t *start, dpc_f64_t rate, 
  */
 dpc_f64_t dpc_softstart_run_f64(dpc_softstart_f64_t *start, dpc_f64_t goal, uint32_t enable);
 
+/** @brief 显式重置软启动进度，不改变斜率配置。
+ *  @param[in,out] start 已初始化实例。
+ *  @param[in] preset 有限非负参考，幅值≤1e6。
+ *  @note 下一次 enable=0 时仍按旧语义清零。
+ */
+void dpc_softstart_reset_f64(dpc_softstart_f64_t *start, dpc_f64_t preset);
+
+/** @brief 修改软启动变化率且保留当前输出。
+ *  @param[in,out] start 已初始化实例。
+ *  @param[in] rate 有限正速率 (0,1e6]。
+ *  @param[in] ts 有限采样周期 (0,1e6]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_softstart_set_rate_f64(dpc_softstart_f64_t *start,
+                                        dpc_f64_t rate, dpc_f64_t ts);
+
 #ifdef __cplusplus
 }
 #endif

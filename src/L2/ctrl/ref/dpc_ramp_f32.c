@@ -41,3 +41,29 @@ dpc_f32_t dpc_ramp_run_f32(dpc_ramp_f32_t *ramp, dpc_f32_t goal)
     }
     return ramp->value;
 }
+void dpc_ramp_reset_f32(dpc_ramp_f32_t *ramp, dpc_f32_t preset)
+{
+    ramp->value = preset;
+}
+
+dpc_status_t dpc_ramp_set_rate_f32(dpc_ramp_f32_t *ramp, dpc_f32_t rise,
+                                    dpc_f32_t fall, dpc_f32_t ts)
+{
+    if (ramp == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((dpc_isfinite_f32(rise) == 0u) || (dpc_isfinite_f32(fall) == 0u) ||
+        (dpc_isfinite_f32(ts) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((rise < 0.0f) || (fall < 0.0f) || (ts <= 0.0f) ||
+        (rise > 1.0e6f) || (fall > 1.0e6f) || (ts > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    ramp->rise = rise * ts;
+    ramp->fall = fall * ts;
+    return DPC_OK;
+}

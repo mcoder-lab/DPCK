@@ -4,6 +4,7 @@
  */
 #include "L2/ctrl/controller/dpc_2p2z_f32.h"
 #include "L0/core/dpc_finite.h"
+#include "L1/math/dpc_basic_f32.h"
 #include <stddef.h>
 
 static uint16_t dpc_priv_valid_coefficient_f32(dpc_f32_t value)
@@ -41,4 +42,18 @@ dpc_status_t dpc_2p2z_init_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *c
     }
     ctrl->cfg = *cfg;
     return DPC_OK;
+}
+void dpc_2p2z_track_f32(dpc_2p2z_f32_t *ctrl, dpc_f32_t error, dpc_f32_t applied)
+{
+    const dpc_f32_t limited = dpc_clamp_f32(applied, ctrl->cfg.out_min, ctrl->cfg.out_max);
+    ctrl->state[0] = limited - ctrl->cfg.b[0] * error;
+    for (uint16_t index = 1u; index < 2u; ++index)
+    {
+        ctrl->state[index] = 0.0f;
+    }
+}
+
+dpc_status_t dpc_2p2z_set_cfg_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *cfg)
+{
+    return dpc_2p2z_init_f32(ctrl, cfg);
 }

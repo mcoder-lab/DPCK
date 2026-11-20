@@ -33,6 +33,12 @@ def verify():
     b1 = (DOCS / "b1_acceptance.md").read_text(encoding="utf-8")
     b2 = (DOCS / "b2_acceptance.md").read_text(encoding="utf-8")
     b3 = (DOCS / "b3_acceptance.md").read_text(encoding="utf-8")
+    b4_file = DOCS / "b4_acceptance.md"
+    b4_design = ROOT / "docs/algorithms/L2/ctrl/b4.md"
+    if (not b4_file.is_file() or not b4_design.is_file() or
+            "B4" not in b4_file.read_text(encoding="utf-8") or
+            "2DOF" not in b4_design.read_text(encoding="utf-8")):
+        raise ValueError("B4 controller/reference design or acceptance record is missing")
     dsp_design = ROOT / "docs/algorithms/L1/dsp/b3.md"
     if (not dsp_design.is_file() or "B3" not in b3 or
             "SDFT" not in dsp_design.read_text(encoding="utf-8")):

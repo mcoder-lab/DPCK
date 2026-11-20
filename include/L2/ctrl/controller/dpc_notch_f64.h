@@ -47,6 +47,19 @@ DPC_FORCE_INLINE dpc_f64_t dpc_notch_run_f64(dpc_notch_f64_t *notch, dpc_f64_t i
     return dpc_biquad_run_f64(&notch->section, input);
 }
 
+/** @brief 按新中心频率重新设计陷波器并清除历史。
+ *  @param[in,out] notch 已初始化实例，失败归零。
+ *  @param[in] cfg 完整新设计参数，包括中心频率 [Hz]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ *  @note 这不是无扰过渡；切换前停环、交叉淡化或由上层仲裁。
+ */
+dpc_status_t dpc_notch_retune_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_t *cfg);
+
+/** @brief 仅清状态但保持陷波器系数。
+ *  @param[in,out] notch 已初始化独占实例。
+ */
+void dpc_notch_reset_f64(dpc_notch_f64_t *notch);
+
 #ifdef __cplusplus
 }
 #endif

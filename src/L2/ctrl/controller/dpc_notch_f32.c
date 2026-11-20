@@ -37,3 +37,13 @@ dpc_status_t dpc_notch_init_f32(dpc_notch_f32_t *notch, const dpc_notch_cfg_f32_
                                               (h2 - denominator + w2) * inv};
     return dpc_biquad_init_f32(&notch->section, &discretized);
 }
+dpc_status_t dpc_notch_retune_f32(dpc_notch_f32_t *notch, const dpc_notch_cfg_f32_t *cfg)
+{
+    return dpc_notch_init_f32(notch, cfg);
+}
+
+void dpc_notch_reset_f32(dpc_notch_f32_t *notch)
+{
+    notch->section.z1 = 0.0f;
+    notch->section.z2 = 0.0f;
+}

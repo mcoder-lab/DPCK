@@ -57,6 +57,27 @@ if(DPC_CFG_MOD_MAVG)
     dpc_quality(dpck_b3_longrun)
 endif()
 
+# B4 十六个控制器和参考发生器的黄金/边界/f64 完整验收。
+if(DPC_CFG_MOD_PI AND DPC_CFG_MOD_PID AND DPC_CFG_MOD_2P2Z AND DPC_CFG_MOD_3P3Z AND
+   DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_RAMP AND DPC_CFG_MOD_SOFTSTART AND
+   DPC_CFG_MOD_SINEGEN AND DPC_CFG_MOD_SCURVE AND DPC_CFG_MOD_GAINSCHED AND DPC_CFG_MOD_FF AND
+   DPC_CFG_MOD_ADRC AND DPC_CFG_MOD_REPETITIVE AND DPC_CFG_MOD_DEADBEAT AND DPC_CFG_MOD_SMC)
+    add_executable(dpck_b4_tests test/unit/L2/ctrl/test_dpc_b4_ctrl.c)
+    target_include_directories(dpck_b4_tests PRIVATE test/golden/L2/ctrl test/support)
+    target_link_libraries(dpck_b4_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b4_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b4_tests)
+    dpc_instrument(dpck_b4_tests)
+    dpc_test_fp_traps(dpck_b4_tests)
+    add_test(NAME b4_control COMMAND dpck_b4_tests)
+endif()
+# 一亿步长跑单独的 Release 目标，普通 CTest 不执行。
+if(DPC_CFG_MOD_PI AND DPC_CFG_MOD_REPETITIVE)
+    add_executable(dpck_b4_longrun test/unit/L2/ctrl/test_dpc_b4_longrun.c)
+    target_link_libraries(dpck_b4_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b4_longrun)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

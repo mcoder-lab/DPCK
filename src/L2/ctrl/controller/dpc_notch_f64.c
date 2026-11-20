@@ -38,3 +38,13 @@ dpc_status_t dpc_notch_init_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_
                                               (h2 - denominator + w2) * inv};
     return dpc_biquad_init_f64(&notch->section, &discretized);
 }
+dpc_status_t dpc_notch_retune_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_t *cfg)
+{
+    return dpc_notch_init_f64(notch, cfg);
+}
+
+void dpc_notch_reset_f64(dpc_notch_f64_t *notch)
+{
+    notch->section.z1 = 0.0;
+    notch->section.z2 = 0.0;
+}

@@ -37,6 +37,23 @@ dpc_status_t dpc_ramp_init_f32(dpc_ramp_f32_t *ramp, dpc_f32_t rise, dpc_f32_t f
  */
 dpc_f32_t dpc_ramp_run_f32(dpc_ramp_f32_t *ramp, dpc_f32_t goal);
 
+/** @brief 预置当前斜坡输出并保留步幅。
+ *  @param[in,out] ramp 已配置实例。
+ *  @param[in] preset 有限初始参考，幅值≤1e6。
+ */
+void dpc_ramp_reset_f32(dpc_ramp_f32_t *ramp, dpc_f32_t preset);
+
+/** @brief 更新上升/下降率且保留当前参考，不清状态。
+ *  @param[in,out] ramp 有效实例。
+ *  @param[in] rise 新上升率 [参考单位/s]，[0,1e6]。
+ *  @param[in] fall 新下降率 [参考单位/s]，[0,1e6]。
+ *  @param[in] ts 更新周期 [s]，(0,1e6]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ *  @note 主任务/同步边界调用，不改变历史输出。
+ */
+dpc_status_t dpc_ramp_set_rate_f32(dpc_ramp_f32_t *ramp, dpc_f32_t rise,
+                                    dpc_f32_t fall, dpc_f32_t ts);
+
 #ifdef __cplusplus
 }
 #endif

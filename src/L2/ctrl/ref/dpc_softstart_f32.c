@@ -30,3 +30,21 @@ dpc_f32_t dpc_softstart_run_f32(dpc_softstart_f32_t *start, dpc_f32_t goal, uint
     }
     return dpc_ramp_run_f32(&start->ramp, goal);
 }
+void dpc_softstart_reset_f32(dpc_softstart_f32_t *start, dpc_f32_t preset)
+{
+    dpc_ramp_reset_f32(&start->ramp, preset);
+}
+
+dpc_status_t dpc_softstart_set_rate_f32(dpc_softstart_f32_t *start,
+                                        dpc_f32_t rate, dpc_f32_t ts)
+{
+    if (start == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((dpc_isfinite_f32(rate) == 0u) || (rate <= 0.0f))
+    {
+        return DPC_ERR_PARAM;
+    }
+    return dpc_ramp_set_rate_f32(&start->ramp, rate, rate, ts);
+}

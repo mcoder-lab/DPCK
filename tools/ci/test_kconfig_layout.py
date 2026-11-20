@@ -90,6 +90,10 @@ class KconfigNavigationTests(unittest.TestCase):
             "MOD_FRA": ("L2 控制与观测", "频率响应"),
             "MOD_FLUX": ("L2 控制与观测", "角度与电机"),
             "MOD_RAMP": ("L2 控制与观测", "参考生成"),
+            "MOD_PID": ("L2 控制与观测", "数字控制器"),
+            "MOD_ADRC": ("L2 控制与观测", "数字控制器"),
+            "MOD_SINEGEN": ("L2 控制与观测", "参考生成"),
+            "MOD_SCURVE": ("L2 控制与观测", "参考生成"),
             "MOD_SVPWM": ("L2 电力电子基础", "PWM"),
             "MOD_PHASE_SHIFT": ("L2 电力电子基础", "PWM"),
             "MOD_PHASE_SHIFT_EPS": ("L2 电力电子基础", "PWM"),
@@ -169,8 +173,12 @@ class KconfigNavigationTests(unittest.TestCase):
 
     def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
         names = self.cli.l0_l2_modules(self.cli.new_config())
-        self.assertEqual(len(names), 49)
+        self.assertEqual(len(names), 58)
         self.assertIn("MOD_BASIC", names)
+        for name in ("MOD_PID", "MOD_GAINSCHED", "MOD_FF", "MOD_ADRC",
+                     "MOD_REPETITIVE", "MOD_DEADBEAT", "MOD_SMC",
+                     "MOD_SINEGEN", "MOD_SCURVE"):
+            self.assertIn(name, names)
         for name in ("MOD_HPF1", "MOD_MAVG", "MOD_INTEGRATOR", "MOD_MEDIAN",
                      "MOD_DIFF", "MOD_GOERTZEL", "MOD_SYMCOMP", "MOD_FIR",
                      "MOD_SDFT", "MOD_KALMAN1"):

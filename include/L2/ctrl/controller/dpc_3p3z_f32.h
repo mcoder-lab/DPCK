@@ -75,6 +75,21 @@ DPC_FORCE_INLINE dpc_f32_t dpc_3p3z_run_f32(dpc_3p3z_f32_t *ctrl, dpc_f32_t erro
     return out;
 }
 
+/** @brief 预置实际已施加输出，不改变离散系数。
+ *  @param[in,out] ctrl 有效独占实例。
+ *  @param[in] error 当前有限误差、差分乘积可表示。
+ *  @param[in] applied 有限实际施加输出，由本层限幅。
+ *  @note 在停止或同步切换时调用；下一次 immediate 返回预置施加值。
+ */
+void dpc_3p3z_track_f32(dpc_3p3z_f32_t *ctrl, dpc_f32_t error, dpc_f32_t applied);
+
+/** @brief 切换系数并显式清状态，不保证自动无扰。
+ *  @param[out] ctrl 有效实例；失败时清零。
+ *  @param[in] cfg 有限新系数。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_3p3z_set_cfg_f32(dpc_3p3z_f32_t *ctrl, const dpc_3p3z_cfg_f32_t *cfg);
+
 #ifdef __cplusplus
 }
 #endif

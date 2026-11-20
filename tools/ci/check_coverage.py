@@ -39,12 +39,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("--gcov", default="gcov")
+    parser.add_argument("--b4-details", action="store_true")
     args = parser.parse_args()
     build = args.build.resolve()
     coverage = {}
     notes = []
     for name in (
-        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
+        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
         "dpck_m2_grid_tests", "dpck_m2_control_tests", "dpck_m2_pfc_tests",
         "dpck_m2_hall_tests", "dpck_m2_smo_tests", "dpck_m2_f64_tests",
         "dpck_m3_dab_tests", "dpck_m3_full_tests",
@@ -87,6 +88,33 @@ def main():
             for key, covered in sorted(entries.items()):
                 if not covered:
                     print(f"uncovered {key[0]}: {key[1].relative_to(ROOT)}:{key[2]}")
+    if args.b4_details:
+        b4_stems = (
+            "dpc_pi", "dpc_pid", "dpc_2p2z", "dpc_3p3z", "dpc_pr",
+            "dpc_notch", "dpc_ramp", "dpc_softstart", "dpc_sinegen",
+            "dpc_scurve", "dpc_gainsched", "dpc_ff", "dpc_adrc",
+            "dpc_repetitive", "dpc_deadbeat", "dpc_smc",
+        )
+        b4_totals = collections.Counter()
+        b4_hits = collections.Counter()
+        for stem in b4_stems:
+            selected = {key: covered for key, covered in coverage.items()
+                        if key[1].stem == stem + "_f32" and
+                        key[1].relative_to(ROOT).parts[1:3] == ("L2", "ctrl")}
+            if not selected:
+                sys.exit(f"missing B4 module coverage: {stem}")
+            counts = collections.Counter(key[0] for key in selected)
+            hits = collections.Counter(key[0] for key, covered in selected.items() if covered)
+            for kind in ("line", "branch"):
+                if counts[kind] == 0:
+                    sys.exit(f"no {kind} coverage for B4 module: {stem}")
+                b4_totals[kind] += counts[kind]
+                b4_hits[kind] += hits[kind]
+                print(f"B4 {stem} {kind}: {hits[kind]}/{counts[kind]} "
+                      f"({hits[kind]/counts[kind]:.2%})")
+        for kind in ("line", "branch"):
+            rate = b4_hits[kind] / b4_totals[kind]
+            print(f"B4 touched {kind}: {b4_hits[kind]}/{b4_totals[kind]} ({rate:.2%})")
     if failed:
         sys.exit("DPCK coverage gate failed")
 

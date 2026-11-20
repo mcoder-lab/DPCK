@@ -20,23 +20,23 @@ extern "C" {
 /** PI 连续域参数。全部成员由调用方写入。 */
 typedef struct
 {
-    dpc_f32_t kp;           /**< 比例增益 [输出单位/误差单位]，有限且 ≥ 0。 */
-    dpc_f32_t ki;           /**< 积分增益 [输出单位/(误差单位·s)]，有限且 ≥ 0。 */
-    dpc_f32_t ts;           /**< 采样周期 [s]，有限且 > 0，等于实际调用周期。 */
-    dpc_f32_t out_min;      /**< 输出下限 [输出单位]，有限且 < out_max。 */
-    dpc_f32_t out_max;      /**< 输出上限 [输出单位]，有限且 > out_min。 */
+    dpc_f32_t kp;            /**< 比例增益 [输出单位/误差单位]，有限且 ≥ 0。 */
+    dpc_f32_t ki;            /**< 积分增益 [输出单位/(误差单位·s)]，有限且 ≥ 0。 */
+    dpc_f32_t ts;            /**< 采样周期 [s]，有限且 > 0，等于实际调用周期。 */
+    dpc_f32_t out_min;       /**< 输出下限 [输出单位]，有限且 < out_max。 */
+    dpc_f32_t out_max;       /**< 输出上限 [输出单位]，有限且 > out_min。 */
 } dpc_pi_cfg_f32_t;
 
 /** PI 离散系数和运行状态。全部成员由库写入，调用方可读。 */
 typedef struct
 {
-    dpc_f32_t kp;           /**< 比例增益 [输出单位/误差单位]，有限且 ≥ 0。 */
-    dpc_f32_t ki_ts;        /**< 离散积分增益 [输出单位/误差单位]，有限且 ≥ 0。 */
-    dpc_f32_t out_min;      /**< 输出下限 [输出单位]。 */
-    dpc_f32_t out_max;      /**< 输出上限 [输出单位]。 */
-    dpc_f32_t integ;        /**< 积分状态 [输出单位]，范围 [min(0, out_min), max(0, out_max)]。 */
-    dpc_f32_t out;          /**< 最近输出 [输出单位]，范围 [out_min, out_max]。 */
-    uint32_t  is_saturated; /**< 输出发生限幅时为 1，其余为 0。 */
+    dpc_f32_t kp;            /**< 比例增益 [输出单位/误差单位]，有限且 ≥ 0。 */
+    dpc_f32_t ki_ts;         /**< 离散积分增益 [输出单位/误差单位]，有限且 ≥ 0。 */
+    dpc_f32_t out_min;       /**< 输出下限 [输出单位]。 */
+    dpc_f32_t out_max;       /**< 输出上限 [输出单位]。 */
+    dpc_f32_t integ;         /**< 积分状态 [输出单位]，范围 [min(0, out_min), max(0, out_max)]。 */
+    dpc_f32_t out;           /**< 最近输出 [输出单位]，范围 [out_min, out_max]。 */
+    uint32_t  is_saturated;  /**< 输出发生限幅时为 1，其余为 0。 */
 } dpc_pi_f32_t;
 
 #if !DPC_TARGET_CLA
@@ -109,6 +109,71 @@ DPC_FORCE_INLINE dpc_f32_t dpc_pi_run_f32(dpc_pi_f32_t *pi, dpc_f32_t err)
     pi->is_saturated = saturated;
     return output;
 }
+
+#if !DPC_TARGET_CLA
+
+/** 高级 PI 抗饱和选项，不修改原 dpc_pi_run_f32 的默认条件积分。 */
+#define DPC_PI_AW_CONDITIONAL 0u
+#define DPC_PI_AW_CLAMP 1u
+#define DPC_PI_AW_BACKCALC 2u
+
+/** 独立高级 PI：原 dpc_pi_f32_t ABI 不变。 */
+typedef struct
+{
+    dpc_f32_t kp;            /**< 比例增益。 */
+    dpc_f32_t ki_ts;         /**< 积分单拍增益。 */
+    dpc_f32_t tracking;      /**< 反算跟踪系数 [0,1]。 */
+    dpc_f32_t out_min;       /**< 输出下限。 */
+    dpc_f32_t out_max;       /**< 输出上限。 */
+    dpc_f32_t integ;         /**< 积分状态。 */
+    dpc_f32_t out;           /**< 上拍输出。 */
+    uint16_t  mode;          /**< DPC_PI_AW_*。 */
+    uint16_t  frozen;        /**< 积分冻结标志。 */
+    uint16_t  track_pending; /**< 跟踪后下一拍不累计积分。 */
+} dpc_pi_adv_f32_t;
+
+/** @brief 按原 PI 参数初始化独立高级 PI。
+ *  @param[out] adv 实例，失败清零。
+ *  @param[in] cfg 原 PI 连续参数。
+ *  @param[in] mode 条件积分/积分钳位/回算。
+ *  @param[in] tracking 回算系数 [0,1]，仅回算模式使用。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_pi_adv_init_f32(dpc_pi_adv_f32_t *adv, const dpc_pi_cfg_f32_t *cfg,
+                                 uint16_t mode, dpc_f32_t tracking);
+
+/** @brief 高级 PI 快速单拍，行为取决于 mode。
+ *  @param[in,out] adv 独占有效状态。
+ *  @param[in] error 有限误差；调用方保证中间乘加可表示。
+ *  @return 经输出限制的反馈命令。
+ *  @note 固定工作量，不存在除法或窗口重算。
+ */
+dpc_f32_t dpc_pi_adv_run_f32(dpc_pi_adv_f32_t *adv, dpc_f32_t error);
+
+/** @brief 无扰跟踪已施加输出并重置积分状态。
+ *  @param[in,out] adv 已初始化实例。
+ *  @param[in] error 当前有限误差。
+ *  @param[in] applied 实际有限执行输出，限制到输出边界。
+ *  @note 下一次相同误差输入的运行拍跳过一次积分，严格衔接预置输出。
+ */
+void dpc_pi_adv_track_f32(dpc_pi_adv_f32_t *adv, dpc_f32_t error, dpc_f32_t applied);
+
+/** @brief 动态更新输出上下界并夹持现有输出。
+ *  @param[in,out] adv 已初始化实例。
+ *  @param[in] lower 有限下界，≥-1e6。
+ *  @param[in] upper 有限上界，≤1e6。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ *  @note 调用方必须与控制任务同步更新边界。
+ */
+dpc_status_t dpc_pi_adv_limits_f32(dpc_pi_adv_f32_t *adv, dpc_f32_t lower, dpc_f32_t upper);
+
+/** @brief 禁止或恢复积分。
+ *  @param[in,out] adv 独占实例。
+ *  @param[in] frozen 0 允许，非零冻结。
+ */
+void dpc_pi_adv_freeze_f32(dpc_pi_adv_f32_t *adv, uint16_t frozen);
+
+#endif
 
 #ifdef __cplusplus
 }

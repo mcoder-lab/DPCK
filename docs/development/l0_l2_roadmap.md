@@ -74,6 +74,8 @@ B3 DSP P0/P1/P2 的 Host 软件实现、离散公式、函数边界和验证证�
 
 P0：PI（抗饱和策略、积分冻结、限幅、无扰切换）、PID（微分滤波、2DOF）、2P2Z/3P3Z（两段式、实际执行输出反馈）、PR（多谐波、自适应频率）、Notch、Ramp、Softstart、Sinegen。P1：S-curve、Gain Scheduling、Feedforward、线性 ADRC。P2：Repetitive、Deadbeat、SMC。保持现有函数默认语义不变。
 
+B4 控制器与参考算法设计、状态切换契约和当前软件验收证据见 [B4 设计](../algorithms/L2/ctrl/b4.md) 与 [B4 验收](b4_acceptance.md)。原 PI/2P2Z/3P3Z/PR/Notch/Ramp/Softstart 默认计算路径保持不变；新高级模式采用独立状态或新显式函数。
+
 ### B5 — L2 测量与软件保护
 
 P0：ADC Cal 上电偏置流程；RMS 明确分开指数估计、滑窗和同步整周期；Power 有功/无功/视在/功率因数及多相；ZCD；NTC；Threshold 高/低阈值；Fault 优先级、可恢复属性和重试。P1：Energy、I²t、Derate。P2：THD、Plausibility。软件保护不替代硬件比较器、Trip Zone/Break。

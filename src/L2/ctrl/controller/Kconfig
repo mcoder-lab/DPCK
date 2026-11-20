@@ -31,6 +31,47 @@ config MOD_NOTCH
     help
       零点阻尼小于极点阻尼，初始化验证严格 Schur 稳定。
 
+config MOD_PID
+    bool "二自由度滤波微分 PID"
+    select MOD_BASIC
+    help
+      2DOF 参考比例权重、测量微分及条件积分抗饱和。
+
+config MOD_GAINSCHED
+    bool "两节点增益调度（Gain Scheduling）"
+    help
+      按调度量在线线性插值 PI 的 Kp、Ki，不修改控制器历史。
+
+config MOD_FF
+    bool "线性前馈（Feedforward）"
+    select MOD_BASIC
+    help
+      参考、速度和加速度的线性加权及安全限幅。
+
+config MOD_ADRC
+    bool "一阶线性 ADRC（LESO）"
+    select MOD_BASIC
+    help
+      一阶过程二状态扩张观测器，输出跟踪上拍实际施加值。
+
+config MOD_REPETITIVE
+    bool "有限窗口重复控制器（Repetitive）"
+    select MOD_BASIC
+    help
+      64 点内有界周期记忆、泄漏增益和限幅。
+
+config MOD_DEADBEAT
+    bool "一阶离散无差拍控制器（Deadbeat）"
+    select MOD_BASIC
+    help
+      一阶预测反解，初始化预计算倒数，快环无除法。
+
+config MOD_SMC
+    bool "边界层滑模控制器（SMC）"
+    select MOD_BASIC
+    help
+      固定厚度 sat 边界层，离散滑模面与限幅积分保护。
+
 config CLA_MOD_PI
     bool "在 CLA 上构建 PI"
     depends on ENABLE_CLA

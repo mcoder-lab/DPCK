@@ -12,4 +12,16 @@ config MOD_SOFTSTART
     help
       从零按固定斜率升到目标，自动启用 Ramp 参考斜坡。
 
+config MOD_SINEGEN
+    bool "相位连续正弦参考生成（Sinegen）"
+    select MOD_TRIG
+    help
+      初始化预计算角度步长，CPU 更新相位后输出正弦。
+
+config MOD_SCURVE
+    bool "限速度/加速度/加加速度 S 曲线参考"
+    select MOD_BASIC
+    help
+      固定步幅 jerk 限制的参考轨迹及无越目标输出。
+
 endmenu
