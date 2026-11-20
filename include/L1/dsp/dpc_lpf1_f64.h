@@ -7,6 +7,7 @@
 #define DPC_LPF1_F64_H
 
 #include "L0/core/dpc_types.h"
+#include "L0/core/dpc_numeric.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,8 +39,59 @@ dpc_status_t dpc_lpf1_init_f64(dpc_lpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t t
  */
 DPC_FORCE_INLINE dpc_f64_t dpc_lpf1_run_f64(dpc_lpf1_f64_t *filter, dpc_f64_t input)
 {
-    filter->out += filter->alpha * (input - filter->out);
+    filter->out = dpc_flush_tiny_f64(filter->out + filter->alpha * (input - filter->out));
     return filter->out;
+}
+
+/** @brief 在新输入平衡点复位输出（保留滤波系数）。
+ *  @param[in,out] filter 有效实例。
+ *  @param[in] output 有限安全初始输出。
+ *  @note 任何上下文恒定时间，可由主任务在同步边界调用。
+ */
+DPC_FORCE_INLINE void dpc_lpf1_reset_f64(dpc_lpf1_f64_t *filter, dpc_f64_t output)
+{
+    filter->out = output;
+}
+
+/** 双线性 Tustin 一阶低通独立状态，原 BE 状态布局保持不变。 */
+typedef struct
+{
+    dpc_f64_t alpha; /**< Ts/(2*tau+Ts)，范围 (0,1)。 */
+    dpc_f64_t prev;  /**< 上次输入。 */
+    dpc_f64_t out;   /**< 上次输出。 */
+} dpc_lpf1_tustin_f64_t;
+
+/** @brief 预计算 Tustin 低通系数。
+ *  @param[out] filter 初始化失败归零。
+ *  @param[in] ts 有限正采样周期 [s]。
+ *  @param[in] tau 有限正时间常数 [s]。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ *  @note CPU 初始化；保留原 dpc_lpf1_init_f64 后向欧拉默认行为。
+ */
+dpc_status_t dpc_lpf1_tustin_init_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau);
+
+/** @brief 双线性一阶低通 y+=a*(x[n]+x[n-1]-2*y)。
+ *  @param[in,out] filter 已初始化独占状态。
+ *  @param[in] input 有限且运算结果可表示。
+ *  @return 当前滤波输出。
+ *  @note 快环有界。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_lpf1_tustin_run_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t input)
+{
+    filter->out = dpc_flush_tiny_f64(filter->out +
+                                     filter->alpha * (input + filter->prev - 2.0 * filter->out));
+    filter->prev = input;
+    return filter->out;
+}
+
+/** @brief Tustin 状态复位，保留系数。
+ *  @param[in,out] filter 有效实例。
+ *  @param[in] input 有限重启平衡值。
+ */
+DPC_FORCE_INLINE void dpc_lpf1_tustin_reset_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t input)
+{
+    filter->prev = input;
+    filter->out = input;
 }
 
 #ifdef __cplusplus

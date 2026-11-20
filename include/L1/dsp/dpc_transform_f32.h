@@ -86,6 +86,45 @@ DPC_FORCE_INLINE void dpc_park_inv_f32(const dpc_dq_f32_t *dq, const dpc_sincos_
     ab->beta  = angle->sin * dq->d + angle->cos * dq->q;
 }
 
+/** @brief 零序为零的两相 Clarke。
+ *  @param[in] a 有限 A 相量。
+ *  @param[in] b 有限 B 相量，C=-A-B。
+ *  @param[out] ab 等幅正交分量。
+ *  @note 常数时间，允许快速环。
+ */
+DPC_FORCE_INLINE void dpc_clarke_2phase_f32(dpc_f32_t a, dpc_f32_t b, dpc_ab_f32_t *ab)
+{
+    ab->alpha = a;
+    ab->beta = (a + 2.0f * b) * DPC_M_INV_SQRT3_F32;
+}
+
+/** @brief 从 αβ 计算 A/B 两相。
+ *  @param[in] ab 有效 αβ 输入。
+ *  @param[out] a A 相输出。
+ *  @param[out] b B 相输出。
+ */
+DPC_FORCE_INLINE void dpc_clarke_inv_2phase_f32(const dpc_ab_f32_t *ab,
+                                                 dpc_f32_t *a, dpc_f32_t *b)
+{
+    *a = ab->alpha;
+    *b = -0.5f * ab->alpha + DPC_M_HALF_SQRT3_F32 * ab->beta;
+}
+
+/** @brief 对二维实向量执行正角度平面旋转。
+ *  @param[in] input 有限 αβ 向量。
+ *  @param[in] angle 有效正交 sin/cos。
+ *  @param[out] output 原地允许的旋转后 αβ。
+ *  @note 快环，保存输入局部副本避免输入输出别名。
+ */
+DPC_FORCE_INLINE void dpc_rotate_f32(const dpc_ab_f32_t *input,
+                                      const dpc_sincos_f32_t *angle, dpc_ab_f32_t *output)
+{
+    const dpc_f32_t alpha = input->alpha;
+    const dpc_f32_t beta = input->beta;
+    output->alpha = angle->cos * alpha - angle->sin * beta;
+    output->beta = angle->sin * alpha + angle->cos * beta;
+}
+
 #ifdef __cplusplus
 }
 #endif

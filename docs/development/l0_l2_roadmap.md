@@ -68,6 +68,8 @@ B2 完整数学模块的软件交付、黄金向量和验证范围见 [B2 验收
 
 快环不能出现不受控的窗口重算；对有界但周期性较慢的路径必须记录最坏执行时间。滤波器在线换系数须保证状态连续性或明确重置策略。
 
+B3 DSP P0/P1/P2 的 Host 软件实现、离散公式、函数边界和验证证据见 [B3 验收记录](b3_acceptance.md) 与 [B3 DSP 设计](../algorithms/L1/dsp/b3.md)。现有 DF2T/后向欧拉/Clarke-Park API 保留；新 DF1/Tustin 使用独立状态结构，换系数明确重置而非未经证明的无扰迁移。
+
 ### B4 — L2 控制器和参考
 
 P0：PI（抗饱和策略、积分冻结、限幅、无扰切换）、PID（微分滤波、2DOF）、2P2Z/3P3Z（两段式、实际执行输出反馈）、PR（多谐波、自适应频率）、Notch、Ramp、Softstart、Sinegen。P1：S-curve、Gain Scheduling、Feedforward、线性 ADRC。P2：Repetitive、Deadbeat、SMC。保持现有函数默认语义不变。

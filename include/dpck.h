@@ -40,6 +40,36 @@
 #if DPC_CFG_MOD_INTERP1D
 #include "L1/math/dpc_interp1d_f64.h"
 #endif
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f64.h"
+#endif
+#if DPC_CFG_MOD_MAVG
+#include "L1/dsp/dpc_mavg_f64.h"
+#endif
+#if DPC_CFG_MOD_INTEGRATOR
+#include "L1/dsp/dpc_integrator_f64.h"
+#endif
+#if DPC_CFG_MOD_MEDIAN
+#include "L1/dsp/dpc_median_f64.h"
+#endif
+#if DPC_CFG_MOD_DIFF
+#include "L1/dsp/dpc_diff_f64.h"
+#endif
+#if DPC_CFG_MOD_GOERTZEL
+#include "L1/dsp/dpc_goertzel_f64.h"
+#endif
+#if DPC_CFG_MOD_SYMCOMP
+#include "L1/dsp/dpc_symcomp_f64.h"
+#endif
+#if DPC_CFG_MOD_FIR
+#include "L1/dsp/dpc_fir_f64.h"
+#endif
+#if DPC_CFG_MOD_SDFT
+#include "L1/dsp/dpc_sdft_f64.h"
+#endif
+#if DPC_CFG_MOD_KALMAN1
+#include "L1/dsp/dpc_kalman1_f64.h"
+#endif
 #if DPC_CFG_MOD_LPF1
 #include "L1/dsp/dpc_lpf1_f64.h"
 #endif
@@ -160,6 +190,36 @@
 #endif
 #if DPC_CFG_MOD_INTERP1D
 #include "L1/math/dpc_interp1d_f32.h"
+#endif
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f32.h"
+#endif
+#if DPC_CFG_MOD_MAVG
+#include "L1/dsp/dpc_mavg_f32.h"
+#endif
+#if DPC_CFG_MOD_INTEGRATOR
+#include "L1/dsp/dpc_integrator_f32.h"
+#endif
+#if DPC_CFG_MOD_MEDIAN
+#include "L1/dsp/dpc_median_f32.h"
+#endif
+#if DPC_CFG_MOD_DIFF
+#include "L1/dsp/dpc_diff_f32.h"
+#endif
+#if DPC_CFG_MOD_GOERTZEL
+#include "L1/dsp/dpc_goertzel_f32.h"
+#endif
+#if DPC_CFG_MOD_SYMCOMP
+#include "L1/dsp/dpc_symcomp_f32.h"
+#endif
+#if DPC_CFG_MOD_FIR
+#include "L1/dsp/dpc_fir_f32.h"
+#endif
+#if DPC_CFG_MOD_SDFT
+#include "L1/dsp/dpc_sdft_f32.h"
+#endif
+#if DPC_CFG_MOD_KALMAN1
+#include "L1/dsp/dpc_kalman1_f32.h"
 #endif
 #if DPC_CFG_MOD_LPF1
 #include "L1/dsp/dpc_lpf1_f32.h"

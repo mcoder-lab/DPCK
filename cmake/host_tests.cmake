@@ -36,6 +36,27 @@ endif()
 
 
 
+# B3 数字信号处理全套测试，只有 13 个 DSP 模块全选后注册。
+if(DPC_CFG_MOD_LPF1 AND DPC_CFG_MOD_HPF1 AND DPC_CFG_MOD_BIQUAD AND
+   DPC_CFG_MOD_MAVG AND DPC_CFG_MOD_INTEGRATOR AND DPC_CFG_MOD_TRANSFORM AND
+   DPC_CFG_MOD_MEDIAN AND DPC_CFG_MOD_DIFF AND DPC_CFG_MOD_GOERTZEL AND
+   DPC_CFG_MOD_SYMCOMP AND DPC_CFG_MOD_FIR AND DPC_CFG_MOD_SDFT AND
+   DPC_CFG_MOD_KALMAN1)
+    add_executable(dpck_b3_tests test/unit/L1/dsp/test_dpc_b3_dsp.c)
+    target_include_directories(dpck_b3_tests PRIVATE test/golden/L1/dsp test/support)
+    target_link_libraries(dpck_b3_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b3_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b3_tests)
+    dpc_instrument(dpck_b3_tests)
+    dpc_test_fp_traps(dpck_b3_tests)
+    add_test(NAME b3_dsp COMMAND dpck_b3_tests)
+endif()
+if(DPC_CFG_MOD_MAVG)
+    add_executable(dpck_b3_longrun test/unit/L1/dsp/test_dpc_b3_longrun.c)
+    target_link_libraries(dpck_b3_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b3_longrun)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

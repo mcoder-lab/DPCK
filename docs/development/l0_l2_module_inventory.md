@@ -21,7 +21,7 @@
 
 L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧 L1/L2 状态，滤波器/观测器使用和长跑验收保留 B3/B6。L3 的 NaN 安全输出不能由 L0 冒充完成。B1 的 Host 验证不等于实板 WCET/人工评审通过。
 
-## L1：13 个现行 Kconfig 模块（B2 数学 10 个，B3 DSP 3 个）
+## L1：23 个现行 Kconfig 模块（B2 数学 10 个，B3 DSP 13 个）
 
 | Kconfig 符号 | 当前能力 | 差距/计划 | 批次 |
 |---|---|---|---|
@@ -35,18 +35,27 @@ L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧
 | `MOD_INTERP2D` | B2 软件实现 | 2–64 各轴等距二维双线性表 | B2 |
 | `MOD_MATRIX` | B2 软件实现 | 固定阶 2/3/4 行优先方阵基本运算 | B2 |
 | `MOD_STAT` | B2 软件实现 | Welford 均值/总体方差/极值，1e8 步测试 | B2 |
-| `MOD_LPF1` | 后向欧拉低通 | 离散方法扩展、状态切换 | B3 |
-| `MOD_BIQUAD` | DF2T 二阶节 | DF1、级联、设计和换系数 | B3 |
-| `MOD_TRANSFORM` | Clarke/Park、逆变换 | 两相输入、合成和旋转 API | B3 |
+| `MOD_LPF1` | B3 软件实现 | 兼容后向欧拉，新增 Tustin/复位/极小状态清理 | B3 |
+| `MOD_HPF1` | B3 软件实现 | 后向欧拉/Tustin 高通与状态重置 | B3 |
+| `MOD_BIQUAD` | B3 软件实现 | DF2T 兼容，DF1、四节级联、RBJ 低通设计及重置式换系数 | B3 |
+| `MOD_MAVG` | B3 软件实现 | 64 点滑窗、Kahan 补偿与 1e8 步重基准长跑 | B3 |
+| `MOD_INTEGRATOR` | B3 软件实现 | 欧拉/Tustin、有界饱和/角度回绕 | B3 |
+| `MOD_TRANSFORM` | B3 软件实现 | 保留三相 Clarke/Park，补两相与平面旋转 | B3 |
+| `MOD_MEDIAN` | B3 软件实现 | 3/5 点确定时间中值和启动填充语义 | B3 |
+| `MOD_DIFF` | B3 软件实现 | 预计算倒数采样周期、平滑微分 | B3 |
+| `MOD_GOERTZEL` | B3 软件实现 | 最多 256 点单频 DFT 与结果相位契约 | B3 |
+| `MOD_SYMCOMP` | B3 软件实现 | 三相复数正/负/零序 | B3 |
+| `MOD_FIR` | B3 软件实现 | 最多 32 抽头有限冲激响应滤波 | B3 |
+| `MOD_SDFT` | B3 软件实现 | 最多 64 点单频滑动 DFT/重基准 | B3 |
+| `MOD_KALMAN1` | B3 软件实现 | 标量卡尔曼预测/更新、有界 CPU 路径 | B3 |
 
-## L1：尚未独立实现的规划项
+## L1：保留待后续正式批准的规划项
 
 | 批次/级别 | 模块 |
 |---|---|
-| 后置 / P1 | Fixed Q15/Q31（不属于 B2 浮点交付） |
-| B3 / P0 | HPF1、Moving Average、Integrator |
-| B3 / P1 | Median、Diff、Goertzel、Symcomp |
-| B3 / P2 | FIR、SDFT、Kalman1 |
+| 后置 / P1 | Fixed Q15/Q31（不属于 B2/B3 浮点交付） |
+
+B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标板 CLA/TMU、WCET、静态分析及人工评审证据，详见 [B3 验收记录](b3_acceptance.md)。
 
 ## L2：26 个现有通用 Kconfig 模块
 

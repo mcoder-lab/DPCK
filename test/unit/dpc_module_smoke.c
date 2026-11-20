@@ -35,6 +35,36 @@
 #if DPC_CFG_MOD_INTERP1D
 #include "L1/math/dpc_interp1d_f32.h"
 #endif
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f32.h"
+#endif
+#if DPC_CFG_MOD_MAVG
+#include "L1/dsp/dpc_mavg_f32.h"
+#endif
+#if DPC_CFG_MOD_INTEGRATOR
+#include "L1/dsp/dpc_integrator_f32.h"
+#endif
+#if DPC_CFG_MOD_MEDIAN
+#include "L1/dsp/dpc_median_f32.h"
+#endif
+#if DPC_CFG_MOD_DIFF
+#include "L1/dsp/dpc_diff_f32.h"
+#endif
+#if DPC_CFG_MOD_GOERTZEL
+#include "L1/dsp/dpc_goertzel_f32.h"
+#endif
+#if DPC_CFG_MOD_SYMCOMP
+#include "L1/dsp/dpc_symcomp_f32.h"
+#endif
+#if DPC_CFG_MOD_FIR
+#include "L1/dsp/dpc_fir_f32.h"
+#endif
+#if DPC_CFG_MOD_SDFT
+#include "L1/dsp/dpc_sdft_f32.h"
+#endif
+#if DPC_CFG_MOD_KALMAN1
+#include "L1/dsp/dpc_kalman1_f32.h"
+#endif
 #if DPC_CFG_MOD_LPF1
 #include "L1/dsp/dpc_lpf1_f32.h"
 #endif
@@ -127,6 +157,9 @@
 #if DPC_CFG_MOD_CONST || DPC_CFG_MOD_FASTMATH || DPC_CFG_MOD_POLY || DPC_CFG_MOD_INTERP2D || \
     DPC_CFG_MOD_MATRIX || DPC_CFG_MOD_STAT || DPC_CFG_MOD_BASIC || DPC_CFG_MOD_ANGLE || \
     DPC_CFG_MOD_TRIG || DPC_CFG_MOD_INTERP1D || DPC_CFG_MOD_LPF1 || \
+    DPC_CFG_MOD_HPF1 || DPC_CFG_MOD_MAVG || DPC_CFG_MOD_INTEGRATOR || DPC_CFG_MOD_MEDIAN || \
+    DPC_CFG_MOD_DIFF || DPC_CFG_MOD_GOERTZEL || DPC_CFG_MOD_SYMCOMP || DPC_CFG_MOD_FIR || \
+    DPC_CFG_MOD_SDFT || DPC_CFG_MOD_KALMAN1 || \
     DPC_CFG_MOD_BIQUAD || DPC_CFG_MOD_TRANSFORM || DPC_CFG_MOD_PI || DPC_CFG_MOD_RAMP || \
     DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
     DPC_CFG_MOD_PHASE_SHIFT_EPS
@@ -246,6 +279,151 @@ static int dpc_probe_mod_interp1d(void)
         return 1;
     }
     return dpc_probe_near(dpc_interp1d_run_f32(&table, 1.5f), 3.0f, 0.0001f);
+}
+#endif
+
+
+#if DPC_CFG_MOD_HPF1
+static int dpc_probe_mod_hpf1(void)
+{
+    dpc_hpf1_f32_t filter;
+    if (dpc_hpf1_init_f32(&filter, 1.0f, 1.0f, DPC_HPF1_BE) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_hpf1_run_f32(&filter, 1.0f), 0.5f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_MAVG
+static int dpc_probe_mod_mavg(void)
+{
+    dpc_mavg_f32_t filter;
+    dpc_f32_t value = 0.0f;
+    if ((dpc_mavg_init_f32(&filter, 2u) != DPC_OK) ||
+        (dpc_mavg_run_f32(&filter, 1.0f, &value) != DPC_OK) ||
+        (dpc_mavg_run_f32(&filter, 3.0f, &value) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(value, 2.0f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_INTEGRATOR
+static int dpc_probe_mod_integrator(void)
+{
+    dpc_integrator_f32_t filter;
+    if (dpc_integrator_init_f32(&filter, 0.1f, -1.0f, 1.0f,
+                                 DPC_INTEGRATOR_EULER, DPC_INTEGRATOR_SAT) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_integrator_run_f32(&filter, 1.0f), 0.1f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_MEDIAN
+static int dpc_probe_mod_median(void)
+{
+    dpc_median_f32_t filter;
+    dpc_f32_t value = 0.0f;
+    if ((dpc_median_init_f32(&filter, 3u) != DPC_OK) ||
+        (dpc_median_run_f32(&filter, 1.0f, &value) != DPC_OK) ||
+        (dpc_median_run_f32(&filter, 100.0f, &value) != DPC_OK) ||
+        (dpc_median_run_f32(&filter, 2.0f, &value) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(value, 2.0f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_DIFF
+static int dpc_probe_mod_diff(void)
+{
+    dpc_diff_f32_t filter;
+    if (dpc_diff_init_f32(&filter, 0.1f, 0.1f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_diff_run_f32(&filter, 1.0f), 5.0f, 0.0002f);
+}
+#endif
+#if DPC_CFG_MOD_GOERTZEL
+static int dpc_probe_mod_goertzel(void)
+{
+    dpc_goertzel_f32_t dsp;
+    dpc_f32_t re = 0.0f;
+    dpc_f32_t im = 0.0f;
+    if (dpc_goertzel_init_f32(&dsp, 8u, 0u) != DPC_OK)
+    {
+        return 1;
+    }
+    for (uint16_t i = 0u; i < 8u; ++i)
+    {
+        if (dpc_goertzel_push_f32(&dsp, 1.0f) != DPC_OK)
+        {
+            return 1;
+        }
+    }
+    return (dpc_goertzel_result_f32(&dsp, &re, &im) == DPC_OK) ?
+           dpc_probe_near(re, 8.0f, 0.0005f) : 1;
+}
+#endif
+#if DPC_CFG_MOD_SYMCOMP
+static int dpc_probe_mod_symcomp(void)
+{
+    const dpc_symcomp_complex_f32_t a = {1.0f, 0.0f};
+    dpc_symcomp_f32_t result;
+    if (dpc_symcomp_run_f32(&a, &a, &a, &result) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(result.zero.re, 1.0f, 0.0001f) +
+           dpc_probe_near(result.positive.re, 0.0f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_FIR
+static int dpc_probe_mod_fir(void)
+{
+    const dpc_f32_t taps[2] = {0.5f, 0.5f};
+    dpc_fir_f32_t filter;
+    dpc_f32_t result = 0.0f;
+    if ((dpc_fir_init_f32(&filter, taps, 2u) != DPC_OK) ||
+        (dpc_fir_run_f32(&filter, 1.0f, &result) != DPC_OK) ||
+        (dpc_fir_run_f32(&filter, 3.0f, &result) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(result, 2.0f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_SDFT
+static int dpc_probe_mod_sdft(void)
+{
+    dpc_sdft_f32_t dsp;
+    if (dpc_sdft_init_f32(&dsp, 8u, 0u) != DPC_OK)
+    {
+        return 1;
+    }
+    for (uint16_t i = 0u; i < 8u; ++i)
+    {
+        if (dpc_sdft_push_f32(&dsp, 1.0f) != DPC_OK)
+        {
+            return 1;
+        }
+    }
+    return dpc_probe_near(dsp.real, 8.0f, 0.001f);
+}
+#endif
+#if DPC_CFG_MOD_KALMAN1
+static int dpc_probe_mod_kalman1(void)
+{
+    dpc_kalman1_f32_t filter;
+    dpc_f32_t result = 0.0f;
+    if ((dpc_kalman1_init_f32(&filter, 0.0f, 1.0f, 0.0f, 1.0f) != DPC_OK) ||
+        (dpc_kalman1_run_f32(&filter, 2.0f, &result) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(result, 1.0f, 0.0001f);
 }
 #endif
 
@@ -462,6 +640,36 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_INTERP1D
     {"MOD_INTERP1D", dpc_probe_mod_interp1d},
+#endif
+#if DPC_CFG_MOD_HPF1
+    {"MOD_HPF1", dpc_probe_mod_hpf1},
+#endif
+#if DPC_CFG_MOD_MAVG
+    {"MOD_MAVG", dpc_probe_mod_mavg},
+#endif
+#if DPC_CFG_MOD_INTEGRATOR
+    {"MOD_INTEGRATOR", dpc_probe_mod_integrator},
+#endif
+#if DPC_CFG_MOD_MEDIAN
+    {"MOD_MEDIAN", dpc_probe_mod_median},
+#endif
+#if DPC_CFG_MOD_DIFF
+    {"MOD_DIFF", dpc_probe_mod_diff},
+#endif
+#if DPC_CFG_MOD_GOERTZEL
+    {"MOD_GOERTZEL", dpc_probe_mod_goertzel},
+#endif
+#if DPC_CFG_MOD_SYMCOMP
+    {"MOD_SYMCOMP", dpc_probe_mod_symcomp},
+#endif
+#if DPC_CFG_MOD_FIR
+    {"MOD_FIR", dpc_probe_mod_fir},
+#endif
+#if DPC_CFG_MOD_SDFT
+    {"MOD_SDFT", dpc_probe_mod_sdft},
+#endif
+#if DPC_CFG_MOD_KALMAN1
+    {"MOD_KALMAN1", dpc_probe_mod_kalman1},
 #endif
 #if DPC_CFG_MOD_LPF1
     {"MOD_LPF1", dpc_probe_mod_lpf1},

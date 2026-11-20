@@ -35,3 +35,25 @@ dpc_status_t dpc_lpf1_init_f64(dpc_lpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t t
     }
     return (filter->alpha > 0.0) ? DPC_OK : DPC_ERR_RANGE;
 }
+dpc_status_t dpc_lpf1_tustin_init_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau)
+{
+    if (filter == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_lpf1_tustin_f64_t empty = {0};
+    *filter = empty;
+    if ((dpc_isfinite_f64(ts) == 0u) || (dpc_isfinite_f64(tau) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((ts < DBL_MIN) || (tau < DBL_MIN))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t scaled_tau = (tau >= ts) ? ts / tau : tau / ts;
+    filter->alpha = (tau >= ts) ?
+                    scaled_tau / (2.0 + scaled_tau) :
+                    1.0 / (1.0 + 2.0 * scaled_tau);
+    return (filter->alpha > 0.0) ? DPC_OK : DPC_ERR_RANGE;
+}

@@ -3,17 +3,71 @@ menu "DSP 滤波与坐标变换"
 config MOD_LPF1
     bool "一阶低通滤波器（LPF1）"
     help
-      后向欧拉离散。初始化在 CPU，运行函数可编译至 CLA。
+      保留原后向欧拉 API 和状态布局，新增 Tustin 双线性实例、
+      初始化预计算与状态复位。运行环只执行有界运算。
+
+config MOD_HPF1
+    bool "一阶高通滤波器（HPF1）"
+    help
+      后向欧拉/Tustin 差分形式与状态复位。
 
 config MOD_BIQUAD
     bool "二阶数字滤波器（Biquad）"
-    help
-      稳定系数检查与 DF2T 单拍算法。
-
-config MOD_TRANSFORM
-    bool "Clarke/Park 变换"
     select MOD_TRIG
     help
-      三相、静止及旋转坐标系之间的变换。选择后自动启用正弦与余弦。
+      原 DF2T 兼容，新增 DF1、四节级联、低通系数设计和换系数复位契约。
+
+config MOD_MAVG
+    bool "递推滑动平均（MAVG）"
+    help
+      64 点内固定环形缓冲、常数时间更新、显式重基准处理漂移。
+
+config MOD_INTEGRATOR
+    bool "离散积分器（Integrator）"
+    help
+      前向欧拉/Tustin、输出饱和和有界角度回绕。
+
+config MOD_TRANSFORM
+    bool "Clarke/Park 坐标变换"
+    select MOD_TRIG
+    help
+      保留原三相正逆变换，增加两相 Clarke、逆两相和通用平面旋转。
+
+config MOD_MEDIAN
+    bool "3/5 点中值滤波（Median）"
+    help
+      固定长度、有界排序比较和确定的起始填充语义。
+
+config MOD_DIFF
+    bool "低通微分器（Diff）"
+    help
+      预计算采样时间倒数、带一阶滤波的差分。
+
+config MOD_GOERTZEL
+    bool "单频 DFT（Goertzel）"
+    select MOD_TRIG
+    help
+      不超过 256 点的固定窗单频复数 DFT 及功率估计。
+
+config MOD_SYMCOMP
+    bool "三相对称分量（Symcomp）"
+    help
+      复数三相零序、正序和负序变换。
+
+config MOD_FIR
+    bool "有限冲激响应滤波器（FIR）"
+    help
+      32 抽头内固定工作量 CPU FIR 和状态复位。
+
+config MOD_SDFT
+    bool "滑动离散傅里叶变换（SDFT）"
+    select MOD_TRIG
+    help
+      64 点内复数单频滑窗 DFT 和显式漂移重基准。
+
+config MOD_KALMAN1
+    bool "一维卡尔曼估计器（Kalman1）"
+    help
+      标量预测和更新，CPU 低频边界内执行。
 
 endmenu

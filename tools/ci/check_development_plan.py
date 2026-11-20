@@ -32,6 +32,11 @@ def verify():
     acceptance = (DOCS / "b0_acceptance.md").read_text(encoding="utf-8")
     b1 = (DOCS / "b1_acceptance.md").read_text(encoding="utf-8")
     b2 = (DOCS / "b2_acceptance.md").read_text(encoding="utf-8")
+    b3 = (DOCS / "b3_acceptance.md").read_text(encoding="utf-8")
+    dsp_design = ROOT / "docs/algorithms/L1/dsp/b3.md"
+    if (not dsp_design.is_file() or "B3" not in b3 or
+            "SDFT" not in dsp_design.read_text(encoding="utf-8")):
+        raise ValueError("B3 DSP design or acceptance record is missing")
     math_design = ROOT / "docs/algorithms/L1/math/b2.md"
     if not math_design.is_file() or "B2" not in b2 or "Welford" not in math_design.read_text(encoding="utf-8"):
         raise ValueError("B2 math design or acceptance record is missing")
