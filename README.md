@@ -20,7 +20,9 @@
 [B7 通用调制验收记录](docs/development/b7_acceptance.md) ·
 [B7 通用调制算法设计](docs/algorithms/L2/pe/b7.md) ·
 [B8 全量验收记录](docs/development/b8_acceptance.md) ·
-[MISRA 偏离台账](docs/verification/misra_deviations.md)。
+[MISRA 偏离台账](docs/verification/misra_deviations.md) ·
+[L3 公共运行框架](docs/algorithms/L3/app/common.md) ·
+[离线设计与 Python 仿真绑定](docs/verification/design_and_bindings.md)。
 
 DPCK 是跨平台数字电源及电机控制 C 算法库。M0 验证 PI 链路，M1 包括有感 PMSM FOC 和同步 Buck；M2 已实现电网同步/测量、PR/Notch/ATO、桥式 Boost PFC、霍尔与 SMO/I/f 无感 PMSM FOC，并开放 L1/L2 f64。M3 软件范围已加入 DAB SPS/EPS、LLC PFM/Burst、图腾柱 PFC、三相并网电流环、磁链观测与 Rs/Ld/Lq/ψf 自辨识/PI 整定，并通过主机及 Zynq QEMU 回归；高压实物、并网标准、最坏周期与功率板硬件验收仍未完成。
 
