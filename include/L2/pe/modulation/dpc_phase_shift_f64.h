@@ -31,6 +31,15 @@ DPC_FORCE_INLINE void dpc_phase_shift_run_f64(dpc_f64_t shift, dpc_phase_shift_o
     out->duty      = 0.5;
     out->shift     = shift;
 }
+
+/** @brief 带有限性与区间校验的 DAB SPS 移相命令。
+ *  @param[in] shift 有符号移相 [-0.25, 0.25] 周期。
+ *  @param[out] out 周期命令；失败时清零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ *  @note 不包含硬件死区、门极互补或磁偏保护。
+ */
+dpc_status_t dpc_phase_shift_run_checked_f64(dpc_f64_t shift, dpc_phase_shift_out_f64_t *out);
+
 #ifdef __cplusplus
 }
 #endif

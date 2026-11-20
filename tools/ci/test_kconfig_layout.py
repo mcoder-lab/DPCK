@@ -100,6 +100,12 @@ class KconfigNavigationTests(unittest.TestCase):
             "MOD_PFM": ("L2 电力电子基础", "PWM"),
             "MOD_INTERLEAVE": ("L2 电力电子基础", "PWM"),
             "MOD_BURST": ("L2 电力电子基础", "PWM"),
+            "MOD_SPWM": ("L2 电力电子基础", "PWM"),
+            "MOD_MINPULSE": ("L2 电力电子基础", "PWM"),
+            "MOD_DPWM": ("L2 电力电子基础", "PWM"),
+            "MOD_THI": ("L2 电力电子基础", "PWM"),
+            "MOD_OVERMOD": ("L2 电力电子基础", "PWM"),
+            "MOD_DITHER": ("L2 电力电子基础", "PWM"),
             "MOD_POWER": ("L2 电力电子基础", "采样校准"),
             "MOD_NTC": ("L2 电力电子基础", "采样校准"),
             "MOD_ENERGY": ("L2 电力电子基础", "采样校准"),
@@ -179,8 +185,11 @@ class KconfigNavigationTests(unittest.TestCase):
 
     def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
         names = self.cli.l0_l2_modules(self.cli.new_config())
-        self.assertEqual(len(names), 73)
+        self.assertEqual(len(names), 79)
         self.assertIn("MOD_BASIC", names)
+        for symbol in ("MOD_SPWM", "MOD_MINPULSE", "MOD_DPWM",
+                       "MOD_THI", "MOD_OVERMOD", "MOD_DITHER"):
+            self.assertIn(symbol, names)
         for symbol in ("MOD_NTC", "MOD_ENERGY", "MOD_I2T", "MOD_DERATE",
                        "MOD_THD", "MOD_PLAUSIBILITY"):
             self.assertIn(symbol, names)

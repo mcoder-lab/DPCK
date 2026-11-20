@@ -124,6 +124,28 @@ if(DPC_CFG_MOD_SOGI AND DPC_CFG_MOD_SOGI_FLL AND
     dpc_quality(dpck_b6_longrun)
 endif()
 
+# B7 通用调制 7 个既有加固 + 6 个新增独立模块，f32/f64 黄金向量与过调制验证。
+if(DPC_CFG_MOD_SVPWM AND DPC_CFG_MOD_DEADTIME_COMP AND DPC_CFG_MOD_PHASE_SHIFT AND
+   DPC_CFG_MOD_PHASE_SHIFT_EPS AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_INTERLEAVE AND
+   DPC_CFG_MOD_BURST AND DPC_CFG_MOD_SPWM AND DPC_CFG_MOD_MINPULSE AND
+   DPC_CFG_MOD_DPWM AND DPC_CFG_MOD_THI AND DPC_CFG_MOD_OVERMOD AND DPC_CFG_MOD_DITHER)
+    add_executable(dpck_b7_tests test/unit/L2/pe/modulation/test_dpc_b7_mod.c
+        test/unit/L2/pe/modulation/dpc_b7_guards.c)
+    target_include_directories(dpck_b7_tests PRIVATE test/golden/L2/pe test/support)
+    target_link_libraries(dpck_b7_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b7_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b7_tests)
+    dpc_instrument(dpck_b7_tests)
+    dpc_test_fp_traps(dpck_b7_tests)
+    add_test(NAME b7_modulation COMMAND dpck_b7_tests)
+endif()
+
+if(DPC_CFG_MOD_PFM AND DPC_CFG_MOD_BURST AND DPC_CFG_MOD_DITHER)
+    add_executable(dpck_b7_longrun test/unit/L2/pe/modulation/test_dpc_b7_longrun.c)
+    target_link_libraries(dpck_b7_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b7_longrun)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

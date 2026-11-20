@@ -193,6 +193,24 @@
 #if DPC_CFG_MOD_DEADTIME_COMP
 #include "L2/pe/modulation/dpc_deadtime_comp_f64.h"
 #endif
+#if DPC_CFG_MOD_SPWM
+#include "L2/pe/modulation/dpc_spwm_f64.h"
+#endif
+#if DPC_CFG_MOD_MINPULSE
+#include "L2/pe/modulation/dpc_minpulse_f64.h"
+#endif
+#if DPC_CFG_MOD_DPWM
+#include "L2/pe/modulation/dpc_dpwm_f64.h"
+#endif
+#if DPC_CFG_MOD_THI
+#include "L2/pe/modulation/dpc_thi_f64.h"
+#endif
+#if DPC_CFG_MOD_OVERMOD
+#include "L2/pe/modulation/dpc_overmod_f64.h"
+#endif
+#if DPC_CFG_MOD_DITHER
+#include "L2/pe/modulation/dpc_dither_f64.h"
+#endif
 #if DPC_CFG_MOD_ADC_CAL
 #include "L2/pe/measure/dpc_adc_cal_f64.h"
 #endif
@@ -412,6 +430,24 @@
 #endif
 #if DPC_CFG_MOD_DEADTIME_COMP
 #include "L2/pe/modulation/dpc_deadtime_comp_f32.h"
+#endif
+#if DPC_CFG_MOD_SPWM
+#include "L2/pe/modulation/dpc_spwm_f32.h"
+#endif
+#if DPC_CFG_MOD_MINPULSE
+#include "L2/pe/modulation/dpc_minpulse_f32.h"
+#endif
+#if DPC_CFG_MOD_DPWM
+#include "L2/pe/modulation/dpc_dpwm_f32.h"
+#endif
+#if DPC_CFG_MOD_THI
+#include "L2/pe/modulation/dpc_thi_f32.h"
+#endif
+#if DPC_CFG_MOD_OVERMOD
+#include "L2/pe/modulation/dpc_overmod_f32.h"
+#endif
+#if DPC_CFG_MOD_DITHER
+#include "L2/pe/modulation/dpc_dither_f32.h"
 #endif
 #if DPC_CFG_MOD_NTC
 #include "L2/pe/measure/dpc_ntc_f32.h"

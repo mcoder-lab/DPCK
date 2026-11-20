@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_burst_f32.h
- *  @brief 轻载 Burst 门控，含迟滞与最小导通/休眠持续时间。
+ *  @brief 轻载 Burst 门控，含迟滞、最小驻留、显式复位与安全步进。
  */
 #ifndef DPC_BURST_F32_H
 #define DPC_BURST_F32_H
@@ -73,6 +73,21 @@ DPC_FORCE_INLINE uint32_t dpc_burst_run_f32(dpc_burst_f32_t *burst, dpc_f32_t lo
     }
     return burst->gate;
 }
+
+/** @brief 复位门控与驻留计数到安全关闭态，保留已配置门限。
+ *  @param[in,out] burst 独占实例。
+ */
+void dpc_burst_reset_f32(dpc_burst_f32_t *burst);
+
+/** @brief 带输入与实例状态校验的安全 Burst 步进；异常立即撤回许可。
+ *  @param[in,out] burst 已初始化独占实例。
+ *  @param[in] load 归一化负载指示 [-]，有限且范围 [0, 1]。
+ *  @param[in] enable 0 立即停机，1 允许按迟滞决策。
+ *  @param[out] gate_out 门控许可 0 或 1；失败强制清零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_burst_step_f32(dpc_burst_f32_t *burst, dpc_f32_t load, uint32_t enable, uint32_t *gate_out);
+
 #ifdef __cplusplus
 }
 #endif

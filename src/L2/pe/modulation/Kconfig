@@ -10,6 +10,7 @@ config MOD_SVPWM
 config MOD_DEADTIME_COMP
     bool "三相电流极性死区补偿（Deadtime）"
     select MOD_BASIC
+    select MOD_TRANSFORM
     help
       对电流过零使用线性连续过渡，输出可用于逆变器死区校正。
 
@@ -40,5 +41,56 @@ config MOD_BURST
     help
       带迟滞、最短运行/休眠拍数的软件许可，关闭时不允许输出 PWM。
       真实门极停启、谐振腔软启动和硬件保护由 BSP 实现。
+
+config MOD_SPWM
+    bool "单相/三相正弦脉宽调制（SPWM）"
+    select MOD_BASIC
+    select MOD_TRANSFORM
+    help
+      支持单相双极性/半周单极性与三相归一化正弦占空比生成。
+      不包含硬件载波同步、死区和门极保护。
+
+config MOD_MINPULSE
+    bool "最小脉宽限制与窄脉冲消除（Minpulse）"
+    select MOD_BASIC
+    select MOD_TRANSFORM
+    help
+      按钳位或吸附策略处理单相/三相窄脉冲，避免功率管不可靠开关。
+      最终驱动安全边界仍由 BSP 和硬件死区保证。
+
+config MOD_DPWM
+    bool "三相两电平不连续脉宽调制（DPWM）"
+    select MOD_BASIC
+    select MOD_TRANSFORM
+    help
+      支持 DPWMMIN/DPWMMAX/DPWM0/DPWM1/DPWM2/DPWM3 六种钳位模式，
+      在保持线电压前提下降低约三分之一开关次数。
+
+config MOD_THI
+    bool "三相三次谐波注入调制（THI）"
+    select MOD_BASIC
+    select MOD_TRANSFORM
+    select MOD_TRIG
+    help
+      提供无三角代数形式和显式角度形式的三次谐波注入，将线性调制
+      上限由 0.5 提升至 1/sqrt(3) 而不改变线电压基波。
+
+config MOD_OVERMOD
+    bool "三相两电平双模空间矢量过调制（Overmod）"
+    select MOD_BASIC
+    select MOD_ANGLE
+    select MOD_TRIG
+    select MOD_FASTMATH
+    select MOD_TRANSFORM
+    help
+      采用 Holtz 双模法实现线性区、模式 I、模式 II 到六步的连续过渡，
+      输出六边形有界 alpha-beta 向量供 SVPWM 下游使用。
+
+config MOD_DITHER
+    bool "开关频率展频抖动调制（Dither）"
+    select MOD_BASIC
+    help
+      提供确定性三角波与有界伪随机（xorshift32）频率展频，用于降低
+      EMI 峰值。定时器无毛刺重载由 BSP 独立保证。
 
 endmenu

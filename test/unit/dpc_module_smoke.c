@@ -200,6 +200,24 @@
 #if DPC_CFG_MOD_BURST
 #include "L2/pe/modulation/dpc_burst_f32.h"
 #endif
+#if DPC_CFG_MOD_SPWM
+#include "L2/pe/modulation/dpc_spwm_f32.h"
+#endif
+#if DPC_CFG_MOD_MINPULSE
+#include "L2/pe/modulation/dpc_minpulse_f32.h"
+#endif
+#if DPC_CFG_MOD_DPWM
+#include "L2/pe/modulation/dpc_dpwm_f32.h"
+#endif
+#if DPC_CFG_MOD_THI
+#include "L2/pe/modulation/dpc_thi_f32.h"
+#endif
+#if DPC_CFG_MOD_OVERMOD
+#include "L2/pe/modulation/dpc_overmod_f32.h"
+#endif
+#if DPC_CFG_MOD_DITHER
+#include "L2/pe/modulation/dpc_dither_f32.h"
+#endif
 #if DPC_CFG_MOD_NTC
 #include "L2/pe/measure/dpc_ntc_f32.h"
 #endif
@@ -237,7 +255,9 @@
     DPC_CFG_MOD_PHASE_SHIFT_EPS || DPC_CFG_MOD_PID || DPC_CFG_MOD_GAINSCHED || \
     DPC_CFG_MOD_FF || DPC_CFG_MOD_ADRC || DPC_CFG_MOD_REPETITIVE || DPC_CFG_MOD_DEADBEAT || \
     DPC_CFG_MOD_SMC || DPC_CFG_MOD_SINEGEN || DPC_CFG_MOD_SCURVE || \
-    DPC_CFG_MOD_NTC || DPC_CFG_MOD_ENERGY || DPC_CFG_MOD_DERATE
+    DPC_CFG_MOD_NTC || DPC_CFG_MOD_ENERGY || DPC_CFG_MOD_DERATE || \
+    DPC_CFG_MOD_SPWM || DPC_CFG_MOD_MINPULSE || DPC_CFG_MOD_DPWM || \
+    DPC_CFG_MOD_THI || DPC_CFG_MOD_OVERMOD || DPC_CFG_MOD_DITHER
 static int dpc_probe_near(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tol)
 {
     return (actual > expected - tol && actual < expected + tol) ? 0 : 1;
@@ -909,6 +929,87 @@ static int dpc_probe_mod_thresh(void)
 }
 #endif
 
+#if DPC_CFG_MOD_SPWM
+static int dpc_probe_mod_spwm(void)
+{
+    dpc_spwm_1ph_out_f32_t out;
+    if (dpc_spwm_1ph_run_f32(0.5f, 0.02f, DPC_SPWM_BIPOLAR, &out) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(out.leg_a - out.leg_b, 0.5f, 1.0e-5f);
+}
+#endif
+
+#if DPC_CFG_MOD_MINPULSE
+static int dpc_probe_mod_minpulse(void)
+{
+    const dpc_minpulse_cfg_f32_t cfg = {0.08f, DPC_MINPULSE_SNAP, 0u};
+    dpc_minpulse_f32_t           mp;
+    dpc_f32_t                    out = 0.0f;
+    if ((dpc_minpulse_init_f32(&mp, &cfg) != DPC_OK) || (dpc_minpulse_run_f32(&mp, 0.02f, &out) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(out, 0.0f, 1.0e-5f);
+}
+#endif
+
+#if DPC_CFG_MOD_DPWM
+static int dpc_probe_mod_dpwm(void)
+{
+    const dpc_ab_f32_t vec = {0.4f, 0.1f};
+    dpc_dpwm_out_f32_t out;
+    if (dpc_dpwm_run_f32(&vec, 0.02f, DPC_DPWM_1, &out) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(out.duty.a, 0.98f, 1.0e-5f);
+}
+#endif
+
+#if DPC_CFG_MOD_THI
+static int dpc_probe_mod_thi(void)
+{
+    const dpc_ab_f32_t vec = {0.5f, 0.0f};
+    dpc_abc_f32_t      duty;
+    if (dpc_thi_ab_run_f32(&vec, DPC_THI_K3_OPT_F32, 0.02f, &duty) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(duty.a - duty.b, 0.75f, 1.0e-5f);
+}
+#endif
+
+#if DPC_CFG_MOD_OVERMOD
+static int dpc_probe_mod_overmod(void)
+{
+    const dpc_overmod_cfg_f32_t cfg = {1.0f, 1u, 0u};
+    const dpc_ab_f32_t          vec = {0.4f, 0.0f};
+    dpc_overmod_f32_t           om;
+    dpc_overmod_out_f32_t       out;
+    if ((dpc_overmod_init_f32(&om, &cfg) != DPC_OK) || (dpc_overmod_run_f32(&om, &vec, &out) != DPC_OK))
+    {
+        return 1;
+    }
+    return (out.region == DPC_OVERMOD_LINEAR) ? dpc_probe_near(out.out.alpha, 0.4f, 1.0e-5f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_DITHER
+static int dpc_probe_mod_dither(void)
+{
+    const dpc_dither_cfg_f32_t cfg = {100000.0f, 0.05f, 90000.0f, 110000.0f, 4u, 1u, DPC_DITHER_TRIANGLE, 0u};
+    dpc_dither_f32_t           dither;
+    dpc_f32_t                  freq = 0.0f;
+    if ((dpc_dither_init_f32(&dither, &cfg) != DPC_OK) || (dpc_dither_run_f32(&dither, 1u, &freq) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(freq, 95000.0f, 1.0e-2f);
+}
+#endif
+
 #if DPC_CFG_MOD_2P2Z || \
     DPC_CFG_MOD_3P3Z || \
     DPC_CFG_MOD_PR || \
@@ -1158,6 +1259,24 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_BURST
     {"MOD_BURST", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SPWM
+    {"MOD_SPWM", dpc_probe_mod_spwm},
+#endif
+#if DPC_CFG_MOD_MINPULSE
+    {"MOD_MINPULSE", dpc_probe_mod_minpulse},
+#endif
+#if DPC_CFG_MOD_DPWM
+    {"MOD_DPWM", dpc_probe_mod_dpwm},
+#endif
+#if DPC_CFG_MOD_THI
+    {"MOD_THI", dpc_probe_mod_thi},
+#endif
+#if DPC_CFG_MOD_OVERMOD
+    {"MOD_OVERMOD", dpc_probe_mod_overmod},
+#endif
+#if DPC_CFG_MOD_DITHER
+    {"MOD_DITHER", dpc_probe_mod_dither},
 #endif
 };
 

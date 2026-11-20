@@ -56,6 +56,17 @@ DPC_FORCE_INLINE void dpc_phase_shift_eps_run_f32(dpc_f32_t outer, dpc_f32_t inn
     out->inner       = inner;
     out->duty        = 0.5f;
 }
+
+/** @brief 带有限性与范围校验的 DAB EPS 四桥臂移相命令。
+ *  @param[in] outer 外移相 [-0.25, 0.25] 周期。
+ *  @param[in] inner 二次桥内移相 [0, 0.2] 周期。
+ *  @param[out] out 桥臂周期起点；失败时清零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ *  @note 不包含硬件死区、同步装载或 ZVS 验证。
+ */
+dpc_status_t dpc_phase_shift_eps_run_checked_f32(dpc_f32_t outer, dpc_f32_t inner,
+                                                 dpc_phase_shift_eps_out_f32_t *out);
+
 #ifdef __cplusplus
 }
 #endif

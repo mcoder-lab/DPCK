@@ -17,7 +17,7 @@ PORT_SOURCES = {
     "ARCH_ARMV7A": "port/armv7a/dpc_barrier.c",
     "ARCH_C28X": "port/c28x/dpc_barrier.c",
 }
-HEADER_ONLY = {"MOD_CONST", "MOD_ANGLE", "MOD_TRANSFORM", "MOD_SVPWM", "MOD_PHASE_SHIFT", "MOD_PHASE_SHIFT_EPS"}
+HEADER_ONLY = {"MOD_CONST", "MOD_ANGLE", "MOD_TRANSFORM"}
 
 
 def new_config():

@@ -51,6 +51,12 @@ def verify():
             "B6" not in b6_file.read_text(encoding="utf-8") or
             "DDSRF" not in b6_design.read_text(encoding="utf-8")):
         raise ValueError("B6 synchronization/observer design or acceptance record is missing")
+    b7_file = DOCS / "b7_acceptance.md"
+    b7_design = ROOT / "docs/algorithms/L2/pe/b7.md"
+    if (not b7_file.is_file() or not b7_design.is_file() or
+            "B7" not in b7_file.read_text(encoding="utf-8") or
+            "Holtz" not in b7_design.read_text(encoding="utf-8")):
+        raise ValueError("B7 modulation design or acceptance record is missing")
     dsp_design = ROOT / "docs/algorithms/L1/dsp/b3.md"
     if (not dsp_design.is_file() or "B3" not in b3 or
             "SDFT" not in dsp_design.read_text(encoding="utf-8")):

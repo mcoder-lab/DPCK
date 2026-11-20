@@ -90,6 +90,7 @@ P0：SRF-PLL、独立 SOGI/SOGI-PLL、ATO、SMO、Flux 的有效区间、限幅�
 ### B7 — L2 通用调制
 
 P0：SVPWM、SPWM、Deadtime Comp、PFM/Burst/Interleave、SPS/EPS 的软件原语和数值边界。P1：Minpulse、DPWM、THI、Overmod。P2：Dither。三电平 SVPWM 涉及新功率级假设，本轮暂缓。BSP 独立执行寄存器更新、互锁、死区和硬件保护。
+B7 完整交付包含 7 个既有调制模块加固及 6 个新增独立模块（共 13 个，全局 L1 23 + L2 56 = 79 个通用模块）。算法模型、线电压守恒、Holtz 双模过调制及硬件边界见 [B7 通用调制设计](../algorithms/L2/pe/b7.md)，主机软件验收与待目标板证据见 [B7 验收](b7_acceptance.md)。
 
 ### B8 — 全量回归与阶段验收
 
