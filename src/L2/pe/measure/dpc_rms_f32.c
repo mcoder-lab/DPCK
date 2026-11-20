@@ -18,3 +18,125 @@ dpc_f32_t dpc_rms_value_f32(const dpc_rms_f32_t *rms)
 {
     return dpc_port_sqrt_f32(rms->square.out);
 }
+#include "L0/core/dpc_finite.h"
+
+dpc_status_t dpc_rms_window_init_f32(dpc_rms_window_f32_t *rms, uint16_t window)
+{
+    if (rms == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_rms_window_f32_t empty = {0};
+    *rms = empty;
+    if ((window == 0u) || (window > DPC_RMS_MAX_WINDOW))
+    {
+        return DPC_ERR_RANGE;
+    }
+    rms->window = window;
+    rms->inv_window = 1.0f / (dpc_f32_t)window;
+    return DPC_OK;
+}
+
+dpc_status_t dpc_rms_window_push_f32(dpc_rms_window_f32_t *rms, dpc_f32_t sample)
+{
+    if ((rms == NULL) || (rms->window == 0u) || (rms->window > DPC_RMS_MAX_WINDOW))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f32(sample) == 0u) || (sample < -1.0e6f) || (sample > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f32_t square = sample * sample;
+    rms->square_sum = rms->square_sum - rms->ring[rms->index] + square;
+    rms->ring[rms->index] = square;
+    ++rms->index;
+    if (rms->index == rms->window)
+    {
+        rms->index = 0u;
+    }
+    if (rms->count < rms->window)
+    {
+        ++rms->count;
+    }
+    return DPC_OK;
+}
+
+dpc_status_t dpc_rms_window_read_f32(const dpc_rms_window_f32_t *rms, dpc_f32_t *value)
+{
+    if (value == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *value = 0.0f;
+    if ((rms == NULL) || (rms->window == 0u) || (rms->count != rms->window))
+    {
+        return DPC_ERR_STATE;
+    }
+    const dpc_f32_t mean = rms->square_sum * rms->inv_window;
+    *value = dpc_port_sqrt_f32((mean > 0.0f) ? mean : 0.0f);
+    return DPC_OK;
+}
+
+void dpc_rms_window_reset_f32(dpc_rms_window_f32_t *rms)
+{
+    for (uint16_t i = 0u; i < DPC_RMS_MAX_WINDOW; ++i)
+    {
+        rms->ring[i] = 0.0f;
+    }
+    rms->count = 0u;
+    rms->index = 0u;
+    rms->square_sum = 0.0f;
+}
+
+dpc_status_t dpc_rms_cycle_init_f32(dpc_rms_cycle_f32_t *rms)
+{
+    if (rms == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_rms_cycle_f32_t empty = {0};
+    *rms = empty;
+    return DPC_OK;
+}
+
+dpc_status_t dpc_rms_cycle_push_f32(dpc_rms_cycle_f32_t *rms, dpc_f32_t sample, uint16_t is_end)
+{
+    if ((rms == NULL) || (rms->count >= DPC_RMS_MAX_CYCLE))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f32(sample) == 0u) || (sample < -1.0e6f) || (sample > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    if ((is_end != 0u) && (rms->count < 3u))
+    {
+        return DPC_ERR_RANGE;
+    }
+    rms->square_sum += sample * sample;
+    ++rms->count;
+    if (is_end != 0u)
+    {
+        rms->mean = rms->square_sum / (dpc_f32_t)rms->count;
+        rms->ready = 1u;
+        rms->square_sum = 0.0f;
+        rms->count = 0u;
+    }
+    return DPC_OK;
+}
+
+dpc_status_t dpc_rms_cycle_read_f32(const dpc_rms_cycle_f32_t *rms, dpc_f32_t *value)
+{
+    if (value == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *value = 0.0f;
+    if ((rms == NULL) || (rms->ready == 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    *value = dpc_port_sqrt_f32((rms->mean > 0.0f) ? rms->mean : 0.0f);
+    return DPC_OK;
+}

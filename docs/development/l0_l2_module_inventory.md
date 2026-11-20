@@ -57,7 +57,7 @@ L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧
 
 B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标板 CLA/TMU、WCET、静态分析及人工评审证据，详见 [B3 验收记录](b3_acceptance.md)。
 
-## L2：35 个现有通用 Kconfig 模块（B4 控制/参考新增 9 个）
+## L2：41 个通用 Kconfig 模块（B4 新增 9 个，B5 新增 6 个）
 
 | 模块配置 | 当前实现/限制（不是 D8 验收声明） | 本轮工作批次 |
 |---|---|---|
@@ -83,10 +83,17 @@ B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标�
 | `MOD_SOFTSTART` | B4 兼容扩展：原 enable=0 清零语义保留，新增复位/动态速率 | B4 |
 | `MOD_SINEGEN` | B4 软件实现：连续相位正弦参考、负频率与有界回绕 | B4 |
 | `MOD_SCURVE` | B4 软件实现：限 jerk/加速度/速度轨迹，目标截取与显式终点限制 | B4 |
-| `MOD_ADC_CAL` | 线性增益/偏置校准 | B5 |
-| `MOD_RMS` | 指数平方均值，非严格周期 RMS | B5 |
-| `MOD_POWER` | 单相指数平均功率/PF | B5 |
-| `MOD_ZCD` | 滞回过零检测 | B5 |
+| `MOD_ADC_CAL` | B5 兼容扩展：原增益/零偏运行不变；新增最多 4096 拍零偏采集与发布资格 | B5 |
+| `MOD_RMS` | B5 兼容扩展：指数平方均值原 API 保留；滑窗与整周期 RMS 独立结构 | B5 |
+| `MOD_POWER` | B5 兼容扩展：旧单相 P/PF 保留；三相有功/无功/视在/PF 独立 API | B5 |
+| `MOD_ZCD` | B5 验证：继续保留未知初相位和滞回首穿越语义 | B5 |
+| `MOD_NTC` | B5 软件实现：五点单调 NTC 比值/温度查表；开路/短路拒绝 | B5 |
+| `MOD_ENERGY` | B5 软件实现：双向电能 Kahan 累积 [J]、Wh 读取及容量锁存 | B5 |
+| `MOD_THD` | B5 软件实现：同步整周期窗 Goertzel 基波/谐波 THD | B5 |
+| `MOD_I2T` | B5 软件实现：超额平方电流热预算及锁存保护 | B5 |
+| `MOD_DERATE` | B5 软件实现：温度线性降额与非有限安全零许可 | B5 |
+| `MOD_PLAUSIBILITY` | B5 软件实现：两路传感器一致性及双向恢复资格 | B5 |
+
 | `MOD_SVPWM` | min-max 两电平调制 | B7 |
 | `MOD_DEADTIME_COMP` | 电流极性过零补偿 | B7 |
 | `MOD_PHASE_SHIFT` | SPS 软件周期偏移 | B7 |
@@ -94,8 +101,8 @@ B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标�
 | `MOD_PFM` | 频率命令限幅/限速 | B7 |
 | `MOD_INTERLEAVE` | 2–16 相均匀相位 | B7 |
 | `MOD_BURST` | 带滞回突发许可 | B7 |
-| `MOD_THRESH` | 高阈值去抖与恢复 | B5 |
-| `MOD_FAULT` | 故障位锁存/清除 | B5 |
+| `MOD_THRESH` | B5 兼容扩展：原高限不变；新增独立高低双向阈值及非有限锁存 | B5 |
+| `MOD_FAULT` | B5 兼容扩展：原锁存位 API 不变；优先级、可恢复掩码、重试额度 | B5 |
 
 注：`CLA_MOD_PI` 是已存在的目标架构单独构建功能，不是新的 L1/L2 通用 `MOD_*` 模块；`MOD_ENC_INC`、`MOD_HALL` 等在 L3 定义的符号**不得**列入本批次单模块矩阵。
 
@@ -103,9 +110,6 @@ B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标�
 
 | 批次/级别 | 模块 |
 |---|---|
-| B5 / P0 | NTC；现有 ADC/RMS/Power/Threshold/Fault 完善 |
-| B5 / P1 | Energy、I²t、Derate |
-| B5 / P2 | THD、Plausibility |
 | B6 / P0 | 独立 SOGI 组件 |
 | B6 / P1 | DSOGI-PLL、Freqmeas、DOB |
 | B6 / P2 | DDSRF-PLL、SOGI-FLL、EKF、Luenberger、Relay Tune |
@@ -123,7 +127,7 @@ B3 预定 P0、P1、P2 DSP 模块均已提供 Host 软件实现；尚需目标�
 | G04 | 编码规范规定非正规数处理，当前缺少统一开关与策略 | B1/B3 提供可验证实现 |
 | G05 | 编码规范所述 NaN 安全限幅原先缺少通用基础 API | B2 已加入 `dpc_sat_nan_safe_f32/f64`；L3 安全输出归后续 B8 验收 |
 | G06 | L1/math 旧 P0/P1 规划曾缺失或部分实现 | B2 数学 10 模块全部软件实现；L1/dsp 留 B3 处理 |
-| G07 | L2 部分控制/测量能力较规划仍为子集 | B4 已完成 16 个控制/参考组件的 Host 软件实现与兼容扩展；B5–B7 继续处理其他领域 |
+| G07 | L2 部分控制/测量能力较规划仍为子集 | B4 完成 16 个控制/参考；B5 完成 12 个测量/保护软件组件；B6–B7 继续处理剩余领域 |
 | G08 | 旧主机单元/集成测试依赖累计 M 系列旗标，`HOST_BUILD_TESTS` 原先依赖 `MOD_PI` | B0 解除不必要依赖；按 Kconfig 源位置注册独立模块烟测；保留历史回归 |
 | G09 | `ENABLE_F64=y` 的导出源文件原先匹配不到对应头文件 | B0 修复并增加外部消费端编译/链接测试 |
 | G10 | 文档/参考实现/单测/基准的模块级镜像覆盖不完整 | B0 建立模板；B1–B7 每个触达模块按 D8 补齐 |

@@ -12,7 +12,9 @@
 [B3 DSP 验收记录](docs/development/b3_acceptance.md) ·
 [B3 DSP 算法设计](docs/algorithms/L1/dsp/b3.md) ·
 [B4 控制/参考验收记录](docs/development/b4_acceptance.md) ·
-[B4 控制/参考算法设计](docs/algorithms/L2/ctrl/b4.md)。
+[B4 控制/参考算法设计](docs/algorithms/L2/ctrl/b4.md) ·
+[B5 测量/保护验收记录](docs/development/b5_acceptance.md) ·
+[B5 测量/保护算法设计](docs/algorithms/L2/pe/b5.md)。
 
 DPCK 是跨平台数字电源及电机控制 C 算法库。M0 验证 PI 链路，M1 包括有感 PMSM FOC 和同步 Buck；M2 已实现电网同步/测量、PR/Notch/ATO、桥式 Boost PFC、霍尔与 SMO/I/f 无感 PMSM FOC，并开放 L1/L2 f64。M3 软件范围已加入 DAB SPS/EPS、LLC PFM/Burst、图腾柱 PFC、三相并网电流环、磁链观测与 Rs/Ld/Lq/ψf 自辨识/PI 整定，并通过主机及 Zynq QEMU 回归；高压实物、并网标准、最坏周期与功率板硬件验收仍未完成。
 

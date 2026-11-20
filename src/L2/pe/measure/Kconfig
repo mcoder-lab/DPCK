@@ -23,4 +23,20 @@ config MOD_ZCD
     help
       对称双阈值，首次确定极性不产生过零事件。
 
+config MOD_NTC
+    bool "单调查表的 NTC 传感器温度标定"
+    help
+      五标定点温度随电压比单调变化；断线/短路诊断，不调用对数函数。
+
+config MOD_ENERGY
+    bool "有功电能双向累积（Energy）"
+    help
+      Kahan 累积瓦秒，含溢出安全限幅与慢速瓦时读取。
+
+config MOD_THD
+    bool "同步整周期 Goertzel 谐波 THD"
+    select MOD_GOERTZEL
+    help
+      32..256 点整周期窗口，一至八次谐波，需频率同步采样。
+
 endmenu

@@ -15,8 +15,8 @@ extern "C" {
 /** 线性标定系数。 */
 typedef struct
 {
-    dpc_f64_t gain; /**< 比例 [物理单位/计数]，有限且非零。 */
-    dpc_f64_t zero; /**< 零点位置 [计数]，有限。 */
+    dpc_f64_t gain;         /**< 比例 [物理单位/计数]，有限且非零。 */
+    dpc_f64_t zero;         /**< 零点位置 [计数]，有限。 */
 } dpc_adc_cal_f64_t;
 
 /** @brief 装载线性 ADC 标定系数。
@@ -38,6 +38,41 @@ DPC_FORCE_INLINE dpc_f64_t dpc_adc_cal_run_f64(const dpc_adc_cal_f64_t *cal, dpc
 {
     return (sample - cal->zero) * cal->gain;
 }
+
+
+/** @brief ADC 上电零点采样状态，生产标定不写入现有 dpc_adc_cal 结构。 */
+typedef struct
+{
+    dpc_f64_t sum;          /**< 计数样本总和 [count]。 */
+    dpc_f64_t compensation; /**< 求和误差补偿。 */
+    uint16_t  required;     /**< 完成所需采样数 [4,4096]。 */
+    uint16_t  count;        /**< 已采样数。 */
+} dpc_adc_boot_f64_t;
+
+/** @brief 开始禁 PWM 状态下的上电零点采样。
+ *  @param[out] boot 失败清零。
+ *  @param[in] required 样本数量 [4,4096]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_adc_boot_init_f64(dpc_adc_boot_f64_t *boot, uint16_t required);
+
+/** @brief 收集一拍 ADC 静止零偏样本。
+ *  @param[in,out] boot 有效采样状态。
+ *  @param[in] raw 计数 [-1e6,1e6]，非有限拒绝且不推进状态。
+ *  @return DPC_OK / DPC_ERR_RANGE / DPC_ERR_STATE。
+ *  @note 不除法的快路径，调用方须保证功率级静止、无真实电流。
+ */
+dpc_status_t dpc_adc_boot_push_f64(dpc_adc_boot_f64_t *boot, dpc_f64_t raw);
+
+/** @brief 上电采样齐备后发布新 ADC 零点及比例。
+ *  @param[in] boot 满样本数的状态。
+ *  @param[out] cal 现有标定结构，失败归零。
+ *  @param[in] gain 有限非零单位/计数。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE / DPC_ERR_RANGE。
+ *  @note 仅 CPU 配置阶段，有一次除法，不得与快环读标定并发。
+ */
+dpc_status_t dpc_adc_boot_commit_f64(const dpc_adc_boot_f64_t *boot,
+                                      dpc_adc_cal_f64_t *cal, dpc_f64_t gain);
 
 #ifdef __cplusplus
 }

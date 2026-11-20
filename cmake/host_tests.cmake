@@ -78,6 +78,26 @@ if(DPC_CFG_MOD_PI AND DPC_CFG_MOD_REPETITIVE)
     dpc_quality(dpck_b4_longrun)
 endif()
 
+# B5 6 个测量/保护旧模块兼容扩展及 6 个新增模块，黄金/f64 验收。
+if(DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD_ZCD AND
+   DPC_CFG_MOD_THRESH AND DPC_CFG_MOD_FAULT AND DPC_CFG_MOD_NTC AND
+   DPC_CFG_MOD_ENERGY AND DPC_CFG_MOD_I2T AND DPC_CFG_MOD_DERATE AND
+   DPC_CFG_MOD_THD AND DPC_CFG_MOD_PLAUSIBILITY)
+    add_executable(dpck_b5_tests test/unit/L2/pe/test_dpc_b5_pe.c)
+    target_include_directories(dpck_b5_tests PRIVATE test/golden/L2/pe test/support)
+    target_link_libraries(dpck_b5_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b5_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b5_tests)
+    dpc_instrument(dpck_b5_tests)
+    dpc_test_fp_traps(dpck_b5_tests)
+    add_test(NAME b5_measure_protect COMMAND dpck_b5_tests)
+endif()
+if(DPC_CFG_MOD_ENERGY AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_I2T AND DPC_CFG_MOD_PLAUSIBILITY)
+    add_executable(dpck_b5_longrun test/unit/L2/pe/test_dpc_b5_longrun.c)
+    target_link_libraries(dpck_b5_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b5_longrun)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

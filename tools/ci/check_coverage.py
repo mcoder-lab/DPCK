@@ -40,12 +40,13 @@ def main():
     parser.add_argument("build", type=Path)
     parser.add_argument("--gcov", default="gcov")
     parser.add_argument("--b4-details", action="store_true")
+    parser.add_argument("--b5-details", action="store_true")
     args = parser.parse_args()
     build = args.build.resolve()
     coverage = {}
     notes = []
     for name in (
-        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
+        "dpck", "dpck_l0_tests", "dpck_b2_tests", "dpck_b3_tests", "dpck_b4_tests", "dpck_b5_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
         "dpck_m2_grid_tests", "dpck_m2_control_tests", "dpck_m2_pfc_tests",
         "dpck_m2_hall_tests", "dpck_m2_smo_tests", "dpck_m2_f64_tests",
         "dpck_m3_dab_tests", "dpck_m3_full_tests",
@@ -115,6 +116,30 @@ def main():
         for kind in ("line", "branch"):
             rate = b4_hits[kind] / b4_totals[kind]
             print(f"B4 touched {kind}: {b4_hits[kind]}/{b4_totals[kind]} ({rate:.2%})")
+    if args.b5_details:
+        b5_modules = ("adc_cal", "rms", "power", "zcd", "ntc", "energy", "thd",
+                      "thresh", "fault", "i2t", "derate", "plausibility")
+        b5_counts = collections.Counter()
+        b5_hits = collections.Counter()
+        for module in b5_modules:
+            expected_stem = "dpc_fault" if module == "fault" else f"dpc_{module}_f32"
+            selected = {key: covered for key, covered in coverage.items()
+                        if key[1].stem == expected_stem and
+                        key[1].relative_to(ROOT).parts[1:3] == ("L2", "pe")}
+            if not selected:
+                sys.exit(f"no B5 coverage: {module}")
+            counts = collections.Counter(key[0] for key in selected)
+            hits = collections.Counter(key[0] for key, covered in selected.items() if covered)
+            for kind in ("line", "branch"):
+                if not counts[kind]:
+                    sys.exit(f"B5 {module} lacks {kind} coverage")
+                b5_counts[kind] += counts[kind]
+                b5_hits[kind] += hits[kind]
+                print(f"B5 dpc_{module} {kind}: {hits[kind]}/{counts[kind]} "
+                      f"({hits[kind]/counts[kind]:.2%})")
+        for kind in ("line", "branch"):
+            rate = b5_hits[kind] / b5_counts[kind]
+            print(f"B5 touched {kind}: {b5_hits[kind]}/{b5_counts[kind]} ({rate:.2%})")
     if failed:
         sys.exit("DPCK coverage gate failed")
 

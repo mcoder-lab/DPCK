@@ -39,6 +39,12 @@ def verify():
             "B4" not in b4_file.read_text(encoding="utf-8") or
             "2DOF" not in b4_design.read_text(encoding="utf-8")):
         raise ValueError("B4 controller/reference design or acceptance record is missing")
+    b5_file = DOCS / "b5_acceptance.md"
+    b5_design = ROOT / "docs/algorithms/L2/pe/b5.md"
+    if (not b5_file.is_file() or not b5_design.is_file() or
+            "B5" not in b5_file.read_text(encoding="utf-8") or
+            "THD" not in b5_design.read_text(encoding="utf-8")):
+        raise ValueError("B5 measurement/protection design or acceptance record is missing")
     dsp_design = ROOT / "docs/algorithms/L1/dsp/b3.md"
     if (not dsp_design.is_file() or "B3" not in b3 or
             "SDFT" not in dsp_design.read_text(encoding="utf-8")):

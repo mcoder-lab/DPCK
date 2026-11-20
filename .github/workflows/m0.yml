@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-name: DPCK M0–M3 / B0–B4 software validation
+name: DPCK M0–M3 / B0–B5 software validation
 
 on: [push, pull_request]
 permissions:
@@ -36,6 +36,7 @@ jobs:
       - run: python tools/dpck_tools/ref/L1/math/b2.py --check
       - run: python tools/dpck_tools/ref/L1/dsp/b3.py --check
       - run: python tools/dpck_tools/ref/L2/ctrl/b4.py --check
+      - run: python tools/dpck_tools/ref/L2/pe/b5.py --check
       - run: python tools/ci/check_code_style.py --check
       - run: python -m unittest discover -s tools/ci -p 'test_*.py'
       - run: python tools/codegen/gen_precision.py --check
@@ -72,9 +73,14 @@ jobs:
             python tools/ci/check_b4_matrix.py --generator Ninja
             python tools/ci/check_b4_longrun.py --generator Ninja
             python tools/ci/check_b4_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b5_matrix.py --generator Ninja
+            python tools/ci/check_b5_longrun.py --generator Ninja
+            python tools/ci/check_b5_export.py --compiler gcc
+            python tools/ci/check_b5_integrated.py --generator Ninja --coverage --gcov gcov-13
           fi
           if [ "$GATE" = sanitize ]; then
             python tools/ci/check_b4_matrix.py --generator Ninja --sanitize
+            python tools/ci/check_b5_matrix.py --generator Ninja --sanitize
           fi
           if [ "$GATE" = coverage ]; then
             cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
@@ -157,6 +163,7 @@ jobs:
           cmake --build build/m3-full --config Release
           ctest --test-dir build/m3-full -C Release --output-on-failure --no-tests=error
           python tools/ci/check_b4_matrix.py --generator 'Visual Studio 17 2022'
+          python tools/ci/check_b5_matrix.py --generator 'Visual Studio 17 2022'
 
   # M3 纵向软件配置：CPU0 QEMU，CPU1 静态库，Zynq VFPv3 双精度默认打开。
   zynq:

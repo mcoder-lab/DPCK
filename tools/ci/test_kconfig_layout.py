@@ -101,6 +101,12 @@ class KconfigNavigationTests(unittest.TestCase):
             "MOD_INTERLEAVE": ("L2 电力电子基础", "PWM"),
             "MOD_BURST": ("L2 电力电子基础", "PWM"),
             "MOD_POWER": ("L2 电力电子基础", "采样校准"),
+            "MOD_NTC": ("L2 电力电子基础", "采样校准"),
+            "MOD_ENERGY": ("L2 电力电子基础", "采样校准"),
+            "MOD_THD": ("L2 电力电子基础", "采样校准"),
+            "MOD_I2T": ("L2 电力电子基础", "软件阈值"),
+            "MOD_DERATE": ("L2 电力电子基础", "软件阈值"),
+            "MOD_PLAUSIBILITY": ("L2 电力电子基础", "软件阈值"),
             "MOD_FAULT": ("L2 电力电子基础", "软件阈值"),
             "APP_MC_FOC": ("L3 控制应用", "PMSM", "FOC"),
             "APP_MC_SMO": ("L3 控制应用", "PMSM", "FOC"),
@@ -173,8 +179,11 @@ class KconfigNavigationTests(unittest.TestCase):
 
     def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
         names = self.cli.l0_l2_modules(self.cli.new_config())
-        self.assertEqual(len(names), 58)
+        self.assertEqual(len(names), 64)
         self.assertIn("MOD_BASIC", names)
+        for symbol in ("MOD_NTC", "MOD_ENERGY", "MOD_I2T", "MOD_DERATE",
+                       "MOD_THD", "MOD_PLAUSIBILITY"):
+            self.assertIn(symbol, names)
         for name in ("MOD_PID", "MOD_GAINSCHED", "MOD_FF", "MOD_ADRC",
                      "MOD_REPETITIVE", "MOD_DEADBEAT", "MOD_SMC",
                      "MOD_SINEGEN", "MOD_SCURVE"):

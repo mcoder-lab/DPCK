@@ -178,6 +178,24 @@
 #if DPC_CFG_MOD_ZCD
 #include "L2/pe/measure/dpc_zcd_f64.h"
 #endif
+#if DPC_CFG_MOD_NTC
+#include "L2/pe/measure/dpc_ntc_f64.h"
+#endif
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f64.h"
+#endif
+#if DPC_CFG_MOD_THD
+#include "L2/pe/measure/dpc_thd_f64.h"
+#endif
+#if DPC_CFG_MOD_I2T
+#include "L2/pe/protect/dpc_i2t_f64.h"
+#endif
+#if DPC_CFG_MOD_DERATE
+#include "L2/pe/protect/dpc_derate_f64.h"
+#endif
+#if DPC_CFG_MOD_PLAUSIBILITY
+#include "L2/pe/protect/dpc_plausibility_f64.h"
+#endif
 #if DPC_CFG_MOD_THRESH
 #include "L2/pe/protect/dpc_thresh_f64.h"
 #endif
@@ -340,6 +358,24 @@
 #endif
 #if DPC_CFG_MOD_DEADTIME_COMP
 #include "L2/pe/modulation/dpc_deadtime_comp_f32.h"
+#endif
+#if DPC_CFG_MOD_NTC
+#include "L2/pe/measure/dpc_ntc_f32.h"
+#endif
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f32.h"
+#endif
+#if DPC_CFG_MOD_THD
+#include "L2/pe/measure/dpc_thd_f32.h"
+#endif
+#if DPC_CFG_MOD_I2T
+#include "L2/pe/protect/dpc_i2t_f32.h"
+#endif
+#if DPC_CFG_MOD_DERATE
+#include "L2/pe/protect/dpc_derate_f32.h"
+#endif
+#if DPC_CFG_MOD_PLAUSIBILITY
+#include "L2/pe/protect/dpc_plausibility_f32.h"
 #endif
 #if DPC_CFG_MOD_ADC_CAL
 #include "L2/pe/measure/dpc_adc_cal_f32.h"

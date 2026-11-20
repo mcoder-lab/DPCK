@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_energy_f32.h
+ *  @brief 有功功率按拍累积有符号电能，Kahan 补偿。
+ */
+#ifndef DPC_ENERGY_F32_H
+#define DPC_ENERGY_F32_H
+#include "L0/core/dpc_types.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct
+{
+    dpc_f32_t ts;           /**< 采样周期 [s]。 */
+    dpc_f32_t joule;        /**< 累计电能 [J]，正/负功率可相互抵消。 */
+    dpc_f32_t compensation; /**< Kahan 数值补偿 [J]。 */
+    uint16_t  saturated;    /**< 计量限幅事件锁存。 */
+} dpc_energy_f32_t;
+
+/** @brief 初始化电能积分，失败清零。
+ *  @param[out] energy 计量实例。
+ *  @param[in] ts 有限时间步 [1e-6,0.1] s。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_energy_init_f32(dpc_energy_f32_t *energy, dpc_f32_t ts);
+
+/** @brief 单拍累加 P*ts，|P|≤1e6 W，电能限制 ±1e9 J。
+ *  @param[in,out] energy 运行状态。
+ *  @param[in] power 有限有功功率 [W]。
+ *  @return DPC_OK / DPC_ERR_RANGE / DPC_ERR_STATE；限幅后置 saturated。
+ *  @note 无循环、无除法，CPU 快路径；达到计量上限不绕回。
+ */
+dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power);
+
+/** @brief 慢速读取有符号瓦时。
+ *  @param[in] energy 有效计量实例。
+ *  @return 有符号能量 [Wh]。
+ */
+dpc_f32_t dpc_energy_wh_f32(const dpc_energy_f32_t *energy);
+
+/** @brief 清除电能与补偿，不改变 Ts。
+ *  @param[in,out] energy 有效实例。
+ */
+void dpc_energy_reset_f32(dpc_energy_f32_t *energy);
+#ifdef __cplusplus
+}
+#endif
+#endif

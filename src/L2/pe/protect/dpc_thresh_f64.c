@@ -58,3 +58,107 @@ uint32_t dpc_thresh_run_f64(dpc_thresh_f64_t *thresh, dpc_f64_t sample)
     }
     return thresh->active;
 }
+dpc_status_t dpc_thresh_window_init_f64(dpc_thresh_window_f64_t *guard,
+                                         dpc_f64_t low_trip, dpc_f64_t low_release,
+                                         dpc_f64_t high_release, dpc_f64_t high_trip,
+                                         uint32_t trip_need, uint32_t release_need)
+{
+    if (guard == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_thresh_window_f64_t empty = {0};
+    *guard = empty;
+    if ((dpc_isfinite_f64(low_trip) == 0u) || (dpc_isfinite_f64(low_release) == 0u) ||
+        (dpc_isfinite_f64(high_release) == 0u) || (dpc_isfinite_f64(high_trip) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((low_trip >= low_release) || (low_release > high_release) ||
+        (high_release >= high_trip) || (trip_need == 0u) || (trip_need > 1000000u) ||
+        (release_need == 0u) || (release_need > 1000000u))
+    {
+        return DPC_ERR_RANGE;
+    }
+    guard->low_trip = low_trip;
+    guard->low_release = low_release;
+    guard->high_release = high_release;
+    guard->high_trip = high_trip;
+    guard->trip_need = trip_need;
+    guard->release_need = release_need;
+    return DPC_OK;
+}
+
+uint16_t dpc_thresh_window_run_f64(dpc_thresh_window_f64_t *guard, dpc_f64_t sample)
+{
+    if (dpc_isfinite_f64(sample) == 0u)
+    {
+        guard->state = DPC_THRESH_NUMERIC;
+        guard->count = 0u;
+        return guard->state;
+    }
+    if (guard->state == DPC_THRESH_NUMERIC)
+    {
+        return guard->state;
+    }
+    if (guard->state == DPC_THRESH_OK)
+    {
+        uint16_t next = DPC_THRESH_OK;
+        if (sample <= guard->low_trip)
+        {
+            next = DPC_THRESH_LOW;
+        }
+        else if (sample >= guard->high_trip)
+        {
+            next = DPC_THRESH_HIGH;
+        }
+        if (next != guard->pending)
+        {
+            guard->count = 0u;
+            guard->pending = next;
+        }
+        if (next != DPC_THRESH_OK)
+        {
+            if (guard->count < guard->trip_need)
+            {
+                ++guard->count;
+            }
+            if (guard->count == guard->trip_need)
+            {
+                guard->state = next;
+                guard->count = 0u;
+                guard->pending = DPC_THRESH_OK;
+            }
+        }
+    }
+    else
+    {
+        const uint16_t released = (guard->state == DPC_THRESH_LOW) ?
+                                   ((sample >= guard->low_release) ? 1u : 0u) :
+                                   ((sample <= guard->high_release) ? 1u : 0u);
+        if (released == 0u)
+        {
+            guard->count = 0u;
+        }
+        else
+        {
+            if (guard->count < guard->release_need)
+            {
+                ++guard->count;
+            }
+            if (guard->count == guard->release_need)
+            {
+                guard->state = DPC_THRESH_OK;
+                guard->count = 0u;
+            }
+        }
+    }
+    return guard->state;
+}
+
+void dpc_thresh_window_reset_f64(dpc_thresh_window_f64_t *guard)
+{
+    guard->count = 0u;
+    guard->state = DPC_THRESH_OK;
+    guard->pending = DPC_THRESH_OK;
+}

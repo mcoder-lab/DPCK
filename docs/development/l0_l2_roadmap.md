@@ -80,6 +80,8 @@ B4 控制器与参考算法设计、状态切换契约和当前软件验收证�
 
 P0：ADC Cal 上电偏置流程；RMS 明确分开指数估计、滑窗和同步整周期；Power 有功/无功/视在/功率因数及多相；ZCD；NTC；Threshold 高/低阈值；Fault 优先级、可恢复属性和重试。P1：Energy、I²t、Derate。P2：THD、Plausibility。软件保护不替代硬件比较器、Trip Zone/Break。
 
+完整 B5 设计、原 API 兼容性、数值安全及验收留痕分别见 [B5 设计](../algorithms/L2/pe/b5.md) 与 [B5 验收](b5_acceptance.md)。本批次仅增加 L2 通用测量/软件保护，不新建平台和功率拓扑。
+
 ### B6 — L2 同步、观测和辨识
 
 P0：SRF-PLL、独立 SOGI/SOGI-PLL、ATO、SMO、Flux 的有效区间、限幅、失锁、复位、漂移。P1：FRA 完整注入/分析、DSOGI-PLL、Freqmeas、DOB。P2：DDSRF-PLL、SOGI-FLL、EKF、Luenberger。保留当前头文件层级，目录迁移须另经正式决策。

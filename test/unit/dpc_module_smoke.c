@@ -173,6 +173,24 @@
 #if DPC_CFG_MOD_BURST
 #include "L2/pe/modulation/dpc_burst_f32.h"
 #endif
+#if DPC_CFG_MOD_NTC
+#include "L2/pe/measure/dpc_ntc_f32.h"
+#endif
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f32.h"
+#endif
+#if DPC_CFG_MOD_THD
+#include "L2/pe/measure/dpc_thd_f32.h"
+#endif
+#if DPC_CFG_MOD_I2T
+#include "L2/pe/protect/dpc_i2t_f32.h"
+#endif
+#if DPC_CFG_MOD_DERATE
+#include "L2/pe/protect/dpc_derate_f32.h"
+#endif
+#if DPC_CFG_MOD_PLAUSIBILITY
+#include "L2/pe/protect/dpc_plausibility_f32.h"
+#endif
 #if DPC_CFG_MOD_THRESH
 #include "L2/pe/protect/dpc_thresh_f32.h"
 #endif
@@ -191,7 +209,8 @@
     DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
     DPC_CFG_MOD_PHASE_SHIFT_EPS || DPC_CFG_MOD_PID || DPC_CFG_MOD_GAINSCHED || \
     DPC_CFG_MOD_FF || DPC_CFG_MOD_ADRC || DPC_CFG_MOD_REPETITIVE || DPC_CFG_MOD_DEADBEAT || \
-    DPC_CFG_MOD_SMC || DPC_CFG_MOD_SINEGEN || DPC_CFG_MOD_SCURVE
+    DPC_CFG_MOD_SMC || DPC_CFG_MOD_SINEGEN || DPC_CFG_MOD_SCURVE || \
+    DPC_CFG_MOD_NTC || DPC_CFG_MOD_ENERGY || DPC_CFG_MOD_DERATE
 static int dpc_probe_near(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tol)
 {
     return (actual > expected - tol && actual < expected + tol) ? 0 : 1;
@@ -676,6 +695,78 @@ static int dpc_probe_mod_phase_shift_eps(void)
 }
 #endif
 
+
+#if DPC_CFG_MOD_NTC
+static int dpc_probe_mod_ntc(void)
+{
+    const dpc_ntc_cfg_f32_t cfg = {{0.1f, 0.3f, 0.5f, 0.7f, 0.9f},
+                                   {120.0f, 80.0f, 40.0f, 0.0f, -40.0f}};
+    dpc_ntc_f32_t ntc;
+    dpc_f32_t temp_c = 0.0f;
+    if ((dpc_ntc_init_f32(&ntc, &cfg) != DPC_OK) ||
+        (dpc_ntc_run_f32(&ntc, 0.4f, &temp_c) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(temp_c, 60.0f, 0.001f);
+}
+#endif
+#if DPC_CFG_MOD_ENERGY
+static int dpc_probe_mod_energy(void)
+{
+    dpc_energy_f32_t energy;
+    return ((dpc_energy_init_f32(&energy, 0.1f) == DPC_OK) &&
+            (dpc_energy_run_f32(&energy, 3600.0f) == DPC_OK)) ?
+            dpc_probe_near(dpc_energy_wh_f32(&energy), 0.1f, 0.001f) : 1;
+}
+#endif
+#if DPC_CFG_MOD_THD
+static int dpc_probe_mod_thd(void)
+{
+    dpc_thd_f32_t thd;
+    dpc_f32_t result = -1.0f;
+    if (dpc_thd_init_f32(&thd, 32u, 2u) != DPC_OK)
+    {
+        return 1;
+    }
+    for (uint16_t i = 0u; i < 32u; ++i)
+    {
+        if (dpc_thd_push_f32(&thd, 0.0f) != DPC_OK)
+        {
+            return 1;
+        }
+    }
+    return (dpc_thd_read_f32(&thd, &result) == DPC_ERR_NUMERIC) ? 0 : 1;
+}
+#endif
+#if DPC_CFG_MOD_I2T
+static int dpc_probe_mod_i2t(void)
+{
+    dpc_i2t_f32_t i2t;
+    return (dpc_i2t_init_f32(&i2t, 1.0f, 0.1f, 0.1f, 1.0f) == DPC_OK) ?
+           ((dpc_i2t_run_f32(&i2t, 2.0f) == 1u) ? 0 : 1) : 1;
+}
+#endif
+#if DPC_CFG_MOD_DERATE
+static int dpc_probe_mod_derate(void)
+{
+    dpc_derate_f32_t derate;
+    return (dpc_derate_init_f32(&derate, 50.0f, 100.0f, 0.2f) == DPC_OK) ?
+           dpc_probe_near(dpc_derate_run_f32(&derate, 75.0f), 0.6f, 0.001f) : 1;
+}
+#endif
+#if DPC_CFG_MOD_PLAUSIBILITY
+static int dpc_probe_mod_plausibility(void)
+{
+    dpc_plausibility_f32_t check;
+    if (dpc_plausibility_init_f32(&check, 1.0f, 0.5f, 2u, 2u) != DPC_OK)
+    {
+        return 1;
+    }
+    (void)dpc_plausibility_run_f32(&check, 0.0f, 2.0f);
+    return dpc_plausibility_run_f32(&check, 0.0f, 2.0f) == 1u ? 0 : 1;
+}
+#endif
 #if DPC_CFG_MOD_FAULT
 static int dpc_probe_mod_fault(void)
 {
@@ -853,6 +944,24 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_PHASE_SHIFT_EPS
     {"MOD_PHASE_SHIFT_EPS", dpc_probe_mod_phase_shift_eps},
+#endif
+#if DPC_CFG_MOD_NTC
+    {"MOD_NTC", dpc_probe_mod_ntc},
+#endif
+#if DPC_CFG_MOD_ENERGY
+    {"MOD_ENERGY", dpc_probe_mod_energy},
+#endif
+#if DPC_CFG_MOD_THD
+    {"MOD_THD", dpc_probe_mod_thd},
+#endif
+#if DPC_CFG_MOD_I2T
+    {"MOD_I2T", dpc_probe_mod_i2t},
+#endif
+#if DPC_CFG_MOD_DERATE
+    {"MOD_DERATE", dpc_probe_mod_derate},
+#endif
+#if DPC_CFG_MOD_PLAUSIBILITY
+    {"MOD_PLAUSIBILITY", dpc_probe_mod_plausibility},
 #endif
 #if DPC_CFG_MOD_FAULT
     {"MOD_FAULT", dpc_probe_mod_fault},

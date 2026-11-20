@@ -10,4 +10,19 @@ config MOD_FAULT
     help
       应用可设置及清除故障位。软件故障不代替硬件紧急关断。
 
+config MOD_I2T
+    bool "I2t 过流热积累与锁存"
+    help
+      带可配置冷却的超额平方电流积分，异常样本安全跳闸。
+
+config MOD_DERATE
+    bool "温度安全降额（Derate）"
+    help
+      有界线性许可系数，非有限温度强制返回零。
+
+config MOD_PLAUSIBILITY
+    bool "冗余测量合理性与恢复资格"
+    help
+      双传感器有限差值检查、故障/恢复独立去抖，非有限值立刻报警。
+
 endmenu

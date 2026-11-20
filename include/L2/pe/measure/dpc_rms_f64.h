@@ -16,7 +16,7 @@ extern "C" {
 /** RMS 状态，内部以平方输入单位存储均值。 */
 typedef struct
 {
-    dpc_lpf1_f64_t square; /**< 平方信号的低通状态。 */
+    dpc_lpf1_f64_t square;              /**< 平方信号的低通状态。 */
 } dpc_rms_f64_t;
 
 #if !DPC_TARGET_CLA
@@ -46,6 +46,79 @@ DPC_FORCE_INLINE void dpc_rms_update_f64(dpc_rms_f64_t *rms, dpc_f64_t input)
 {
     (void)dpc_lpf1_run_f64(&rms->square, input * input);
 }
+
+
+#define DPC_RMS_MAX_WINDOW 64u
+#define DPC_RMS_MAX_CYCLE 4096u
+
+/** 滑动窗 RMS：固定 1–64 样本，严格不把填充期当作整窗口。 */
+typedef struct
+{
+    dpc_f64_t ring[DPC_RMS_MAX_WINDOW]; /**< 每拍的样本平方。 */
+    dpc_f64_t square_sum;               /**< 当前环总平方值。 */
+    dpc_f64_t inv_window;               /**< 窗口长度倒数。 */
+    uint16_t  window;                   /**< 窗口 [1,64]。 */
+    uint16_t  count;                    /**< 已填样本数。 */
+    uint16_t  index;                    /**< 环位置。 */
+} dpc_rms_window_f64_t;
+
+/** 同步周期 RMS：由上层提供真实整周期最后一拍标志。 */
+typedef struct
+{
+    dpc_f64_t square_sum;               /**< 当前周期平方积分离散和。 */
+    dpc_f64_t mean;                     /**< 最近完整周期平方均值。 */
+    uint16_t  count;                    /**< 当前周期采样数 [0,4096]。 */
+    uint16_t  ready;                    /**< 完整周期可读。 */
+} dpc_rms_cycle_f64_t;
+
+/** @brief 初始化滑动 RMS 环。
+ *  @param[out] rms 失败清零。
+ *  @param[in] window 固定窗口样本数 [1,64]。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_rms_window_init_f64(dpc_rms_window_f64_t *rms, uint16_t window);
+
+/** @brief 更新固定窗一拍平方值。
+ *  @param[in,out] rms 有效独占实例。
+ *  @param[in] sample 有限输入，绝对值≤1e6。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE。
+ *  @note 固定时间，无除法及平方根。
+ */
+dpc_status_t dpc_rms_window_push_f64(dpc_rms_window_f64_t *rms, dpc_f64_t sample);
+
+/** @brief 取填充完整的滑窗 RMS。
+ *  @param[in] rms 有效实例。
+ *  @param[out] value 实际 RMS，未填满返回零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
+ */
+dpc_status_t dpc_rms_window_read_f64(const dpc_rms_window_f64_t *rms, dpc_f64_t *value);
+
+/** @brief 清除滑窗全部状态但保留窗长。
+ *  @param[in,out] rms 有效实例。
+ */
+void dpc_rms_window_reset_f64(dpc_rms_window_f64_t *rms);
+
+/** @brief 清除同步周期状态。
+ *  @param[out] rms 完整归零。
+ *  @return DPC_OK / DPC_ERR_PARAM。
+ */
+dpc_status_t dpc_rms_cycle_init_f64(dpc_rms_cycle_f64_t *rms);
+
+/** @brief 按拍采集，is_end 非零表示这一拍为整周期最后一拍。
+ *  @param[in,out] rms 有效独占实例。
+ *  @param[in] sample 有限输入幅值≤1e6。
+ *  @param[in] is_end 上层经过同步资格判定的周期结束标志。
+ *  @return DPC_OK / DPC_ERR_STATE / DPC_ERR_RANGE。
+ *  @note 每周期要求 [4,4096] 样本；失锁必须重新初始化。
+ */
+dpc_status_t dpc_rms_cycle_push_f64(dpc_rms_cycle_f64_t *rms, dpc_f64_t sample, uint16_t is_end);
+
+/** @brief 读取最近完整同步周期 RMS。
+ *  @param[in] rms 有效实例。
+ *  @param[out] value 完整周期的 RMS，未就绪归零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
+ */
+dpc_status_t dpc_rms_cycle_read_f64(const dpc_rms_cycle_f64_t *rms, dpc_f64_t *value);
 
 #ifdef __cplusplus
 }
