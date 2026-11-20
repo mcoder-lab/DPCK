@@ -1,0 +1,457 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_module_smoke.c
+ *  @brief 按 Kconfig 选中模块执行独立编译与最小数值烟测；不能替代 D8 黄金向量。
+ */
+#include "L0/core/dpc_config.h"
+#include <string.h>
+
+#if DPC_CFG_MOD_BASIC
+#include "L1/math/dpc_basic_f32.h"
+#endif
+#if DPC_CFG_MOD_ANGLE
+#include "L1/math/dpc_angle_f32.h"
+#endif
+#if DPC_CFG_MOD_TRIG
+#include "L1/math/dpc_trig_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERP1D
+#include "L1/math/dpc_interp1d_f32.h"
+#endif
+#if DPC_CFG_MOD_LPF1
+#include "L1/dsp/dpc_lpf1_f32.h"
+#endif
+#if DPC_CFG_MOD_BIQUAD
+#include "L1/dsp/dpc_biquad_f32.h"
+#endif
+#if DPC_CFG_MOD_TRANSFORM
+#include "L1/dsp/dpc_transform_f32.h"
+#endif
+#if DPC_CFG_MOD_PI
+#include "L2/ctrl/controller/dpc_pi_f32.h"
+#endif
+#if DPC_CFG_MOD_2P2Z
+#include "L2/ctrl/controller/dpc_2p2z_f32.h"
+#endif
+#if DPC_CFG_MOD_3P3Z
+#include "L2/ctrl/controller/dpc_3p3z_f32.h"
+#endif
+#if DPC_CFG_MOD_PR
+#include "L2/ctrl/controller/dpc_pr_f32.h"
+#endif
+#if DPC_CFG_MOD_NOTCH
+#include "L2/ctrl/controller/dpc_notch_f32.h"
+#endif
+#if DPC_CFG_MOD_SRF_PLL
+#include "L2/ctrl/observer/dpc_srf_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_SOGI_PLL
+#include "L2/ctrl/observer/dpc_sogi_pll_f32.h"
+#endif
+#if DPC_CFG_MOD_ATO
+#include "L2/ctrl/observer/dpc_ato_f32.h"
+#endif
+#if DPC_CFG_MOD_SMO
+#include "L2/ctrl/observer/dpc_smo_f32.h"
+#endif
+#if DPC_CFG_MOD_FLUX
+#include "L2/ctrl/observer/dpc_flux_f32.h"
+#endif
+#if DPC_CFG_MOD_FRA
+#include "L2/ctrl/observer/dpc_fra_f32.h"
+#endif
+#if DPC_CFG_MOD_RAMP
+#include "L2/ctrl/ref/dpc_ramp_f32.h"
+#endif
+#if DPC_CFG_MOD_SOFTSTART
+#include "L2/ctrl/ref/dpc_softstart_f32.h"
+#endif
+#if DPC_CFG_MOD_ADC_CAL
+#include "L2/pe/measure/dpc_adc_cal_f32.h"
+#endif
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f32.h"
+#endif
+#if DPC_CFG_MOD_POWER
+#include "L2/pe/measure/dpc_power_f32.h"
+#endif
+#if DPC_CFG_MOD_ZCD
+#include "L2/pe/measure/dpc_zcd_f32.h"
+#endif
+#if DPC_CFG_MOD_SVPWM
+#include "L2/pe/modulation/dpc_svpwm_f32.h"
+#endif
+#if DPC_CFG_MOD_DEADTIME_COMP
+#include "L2/pe/modulation/dpc_deadtime_comp_f32.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT
+#include "L2/pe/modulation/dpc_phase_shift_f32.h"
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT_EPS
+#include "L2/pe/modulation/dpc_phase_shift_eps_f32.h"
+#endif
+#if DPC_CFG_MOD_PFM
+#include "L2/pe/modulation/dpc_pfm_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERLEAVE
+#include "L2/pe/modulation/dpc_interleave_f32.h"
+#endif
+#if DPC_CFG_MOD_BURST
+#include "L2/pe/modulation/dpc_burst_f32.h"
+#endif
+#if DPC_CFG_MOD_THRESH
+#include "L2/pe/protect/dpc_thresh_f32.h"
+#endif
+#if DPC_CFG_MOD_FAULT
+#include "L2/pe/protect/dpc_fault.h"
+#endif
+
+/* 这些仅为独立配置烟测。复杂模块完整行为由原有 M 系列测试与后续 B 批次覆盖。 */
+#if DPC_CFG_MOD_BASIC || DPC_CFG_MOD_ANGLE || DPC_CFG_MOD_TRIG || DPC_CFG_MOD_INTERP1D || DPC_CFG_MOD_LPF1 || \
+    DPC_CFG_MOD_BIQUAD || DPC_CFG_MOD_TRANSFORM || DPC_CFG_MOD_PI || DPC_CFG_MOD_RAMP || \
+    DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
+    DPC_CFG_MOD_PHASE_SHIFT_EPS
+static int dpc_probe_near(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tol)
+{
+    return (actual > expected - tol && actual < expected + tol) ? 0 : 1;
+}
+
+#endif
+
+#if DPC_CFG_MOD_BASIC
+static int dpc_probe_mod_basic(void)
+{
+    return dpc_probe_near(dpc_clamp_f32(2.0f, -1.0f, 1.0f), 1.0f, 0.00001f);
+}
+#endif
+
+#if DPC_CFG_MOD_ANGLE
+static int dpc_probe_mod_angle(void)
+{
+    return dpc_probe_near(dpc_angle_diff_f32(0.1f, 6.2f), 0.1831853f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_TRIG
+static int dpc_probe_mod_trig(void)
+{
+    dpc_sincos_f32_t result;
+    dpc_trig_sincos_f32(0.0f, &result);
+    return dpc_probe_near(result.sin, 0.0f, 0.0002f) +
+           dpc_probe_near(result.cos, 1.0f, 0.0002f);
+}
+#endif
+
+#if DPC_CFG_MOD_INTERP1D
+static int dpc_probe_mod_interp1d(void)
+{
+    const dpc_f32_t points[3] = {0.0f, 2.0f, 4.0f};
+    dpc_interp1d_f32_t table;
+    if (dpc_interp1d_init_f32(&table, points, 3u, 0.0f, 1.0f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_interp1d_run_f32(&table, 1.5f), 3.0f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_LPF1
+static int dpc_probe_mod_lpf1(void)
+{
+    dpc_lpf1_f32_t filter;
+    if (dpc_lpf1_init_f32(&filter, 0.1f, 0.1f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_lpf1_run_f32(&filter, 1.0f), 0.5f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_BIQUAD
+static int dpc_probe_mod_biquad(void)
+{
+    const dpc_biquad_cfg_f32_t cfg = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    dpc_biquad_f32_t filter;
+    if (dpc_biquad_init_f32(&filter, &cfg) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_biquad_run_f32(&filter, 3.0f), 3.0f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_TRANSFORM
+static int dpc_probe_mod_transform(void)
+{
+    const dpc_abc_f32_t abc = {1.0f, -0.5f, -0.5f};
+    dpc_ab_f32_t ab;
+    dpc_clarke_f32(&abc, &ab);
+    return dpc_probe_near(ab.alpha, 1.0f, 0.0001f) +
+           dpc_probe_near(ab.beta, 0.0f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_PI
+static int dpc_probe_mod_pi(void)
+{
+    const dpc_pi_cfg_f32_t cfg = {1.0f, 1.0f, 0.1f, -1.0f, 1.0f};
+    dpc_pi_f32_t pi;
+    if (dpc_pi_init_f32(&pi, &cfg) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_pi_run_f32(&pi, 0.1f), 0.11f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_RAMP
+static int dpc_probe_mod_ramp(void)
+{
+    dpc_ramp_f32_t ramp;
+    if (dpc_ramp_init_f32(&ramp, 1.0f, 1.0f, 0.1f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_ramp_run_f32(&ramp, 1.0f), 0.1f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_ADC_CAL
+static int dpc_probe_mod_adc_cal(void)
+{
+    dpc_adc_cal_f32_t cal;
+    if (dpc_adc_cal_init_f32(&cal, 2.0f, 10.0f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_adc_cal_run_f32(&cal, 12.0f), 4.0f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_RMS
+static int dpc_probe_mod_rms(void)
+{
+    dpc_rms_f32_t rms;
+    if (dpc_rms_init_f32(&rms, 0.1f, 0.1f) != DPC_OK)
+    {
+        return 1;
+    }
+    dpc_rms_update_f32(&rms, 4.0f);
+    return dpc_probe_near(dpc_rms_value_f32(&rms), 2.828427f, 0.001f);
+}
+#endif
+
+#if DPC_CFG_MOD_POWER
+static int dpc_probe_mod_power(void)
+{
+    dpc_power_f32_t power;
+    dpc_power_out_f32_t out;
+    if (dpc_power_init_f32(&power, 0.1f, 0.1f) != DPC_OK)
+    {
+        return 1;
+    }
+    dpc_power_update_f32(&power, 10.0f, 2.0f);
+    dpc_power_read_f32(&power, &out);
+    return dpc_probe_near(out.active, 10.0f, 0.001f);
+}
+#endif
+
+#if DPC_CFG_MOD_INTERLEAVE
+static int dpc_probe_mod_interleave(void)
+{
+    dpc_interleave_f32_t interleave;
+    if (dpc_interleave_init_f32(&interleave, 4u) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_interleave_phase_f32(&interleave, 2u, 0.0f), 0.5f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_PHASE_SHIFT_EPS
+static int dpc_probe_mod_phase_shift_eps(void)
+{
+    dpc_phase_shift_eps_out_f32_t out;
+    dpc_phase_shift_eps_run_f32(0.0f, 0.0f, &out);
+    return dpc_probe_near(out.secondary_a, 0.0f, 0.0001f) +
+           dpc_probe_near(out.secondary_b, 0.5f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_FAULT
+static int dpc_probe_mod_fault(void)
+{
+    dpc_fault_t fault = {0u};
+    dpc_fault_set(&fault, DPC_FAULT_INPUT);
+    if ((fault.active & DPC_FAULT_INPUT) == 0u)
+    {
+        return 1;
+    }
+    dpc_fault_clear(&fault, DPC_FAULT_INPUT);
+    return (fault.active == 0u) ? 0 : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_THRESH
+static int dpc_probe_mod_thresh(void)
+{
+    dpc_thresh_f32_t thresh;
+    if (dpc_thresh_init_f32(&thresh, 2.0f, 1.0f, 2u) != DPC_OK)
+    {
+        return 1;
+    }
+    if (dpc_thresh_run_f32(&thresh, 3.0f) != 0u)
+    {
+        return 1;
+    }
+    return (dpc_thresh_run_f32(&thresh, 3.0f) == 1u) ? 0 : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_2P2Z || \
+    DPC_CFG_MOD_3P3Z || \
+    DPC_CFG_MOD_PR || \
+    DPC_CFG_MOD_NOTCH || \
+    DPC_CFG_MOD_SRF_PLL || \
+    DPC_CFG_MOD_SOGI_PLL || \
+    DPC_CFG_MOD_ATO || \
+    DPC_CFG_MOD_SMO || \
+    DPC_CFG_MOD_FLUX || \
+    DPC_CFG_MOD_FRA || \
+    DPC_CFG_MOD_SOFTSTART || \
+    DPC_CFG_MOD_ZCD || \
+    DPC_CFG_MOD_SVPWM || \
+    DPC_CFG_MOD_DEADTIME_COMP || \
+    DPC_CFG_MOD_PHASE_SHIFT || \
+    DPC_CFG_MOD_PFM || \
+    DPC_CFG_MOD_BURST
+static int dpc_probe_build_only(void)
+{
+    return 0;
+}
+#endif
+
+typedef struct
+{
+    const char *name;
+    int (*run)(void);
+} dpc_module_test_t;
+
+static const dpc_module_test_t dpc_module_tests[] =
+{
+#if DPC_CFG_MOD_BASIC
+    {"MOD_BASIC", dpc_probe_mod_basic},
+#endif
+#if DPC_CFG_MOD_ANGLE
+    {"MOD_ANGLE", dpc_probe_mod_angle},
+#endif
+#if DPC_CFG_MOD_TRIG
+    {"MOD_TRIG", dpc_probe_mod_trig},
+#endif
+#if DPC_CFG_MOD_INTERP1D
+    {"MOD_INTERP1D", dpc_probe_mod_interp1d},
+#endif
+#if DPC_CFG_MOD_LPF1
+    {"MOD_LPF1", dpc_probe_mod_lpf1},
+#endif
+#if DPC_CFG_MOD_BIQUAD
+    {"MOD_BIQUAD", dpc_probe_mod_biquad},
+#endif
+#if DPC_CFG_MOD_TRANSFORM
+    {"MOD_TRANSFORM", dpc_probe_mod_transform},
+#endif
+#if DPC_CFG_MOD_PI
+    {"MOD_PI", dpc_probe_mod_pi},
+#endif
+#if DPC_CFG_MOD_RAMP
+    {"MOD_RAMP", dpc_probe_mod_ramp},
+#endif
+#if DPC_CFG_MOD_ADC_CAL
+    {"MOD_ADC_CAL", dpc_probe_mod_adc_cal},
+#endif
+#if DPC_CFG_MOD_RMS
+    {"MOD_RMS", dpc_probe_mod_rms},
+#endif
+#if DPC_CFG_MOD_POWER
+    {"MOD_POWER", dpc_probe_mod_power},
+#endif
+#if DPC_CFG_MOD_INTERLEAVE
+    {"MOD_INTERLEAVE", dpc_probe_mod_interleave},
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT_EPS
+    {"MOD_PHASE_SHIFT_EPS", dpc_probe_mod_phase_shift_eps},
+#endif
+#if DPC_CFG_MOD_FAULT
+    {"MOD_FAULT", dpc_probe_mod_fault},
+#endif
+#if DPC_CFG_MOD_THRESH
+    {"MOD_THRESH", dpc_probe_mod_thresh},
+#endif
+#if DPC_CFG_MOD_2P2Z
+    {"MOD_2P2Z", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_3P3Z
+    {"MOD_3P3Z", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_PR
+    {"MOD_PR", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_NOTCH
+    {"MOD_NOTCH", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SRF_PLL
+    {"MOD_SRF_PLL", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SOGI_PLL
+    {"MOD_SOGI_PLL", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_ATO
+    {"MOD_ATO", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SMO
+    {"MOD_SMO", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_FLUX
+    {"MOD_FLUX", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_FRA
+    {"MOD_FRA", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SOFTSTART
+    {"MOD_SOFTSTART", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_ZCD
+    {"MOD_ZCD", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_SVPWM
+    {"MOD_SVPWM", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_DEADTIME_COMP
+    {"MOD_DEADTIME_COMP", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_PHASE_SHIFT
+    {"MOD_PHASE_SHIFT", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_PFM
+    {"MOD_PFM", dpc_probe_build_only},
+#endif
+#if DPC_CFG_MOD_BURST
+    {"MOD_BURST", dpc_probe_build_only},
+#endif
+};
+
+int main(int argc, char **argv)
+{
+    size_t i;
+    if (argc != 2)
+    {
+        return 2;
+    }
+    for (i = 0u; i < sizeof(dpc_module_tests) / sizeof(dpc_module_tests[0]); ++i)
+    {
+        if (strcmp(argv[1], dpc_module_tests[i].name) == 0)
+        {
+            return dpc_module_tests[i].run();
+        }
+    }
+    return 2;
+}

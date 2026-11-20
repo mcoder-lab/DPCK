@@ -42,8 +42,14 @@ def main():
                        check=True)
         generated = stage / "build/generated"
         package = stage / "package"
+        # f64 source manifests must never be exported without their f64 public headers.
+        enabled_f64 = "DPC_CFG_ENABLE_F64=y" in (stage / "build/.config").read_text(
+            encoding="utf-8").splitlines()
+        ignored = ["*.md"]
+        if not enabled_f64:
+            ignored.append("*_f64.h")
         shutil.copytree(ROOT / "include", package / "include",
-                        ignore=shutil.ignore_patterns("*.md", "*_f64.h"))
+                        ignore=shutil.ignore_patterns(*ignored))
         config_header = "L0/core/dpc_autoconf.h"
         copy(generated / config_header, package / "include" / config_header)
         copy(stage / "build/.config", package / ".config")

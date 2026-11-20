@@ -167,6 +167,26 @@ class KconfigNavigationTests(unittest.TestCase):
                        "APP_MC_FOC", "APP_BOOST_PFC"):
             self.assertEqual(kconf.syms[symbol].str_value, "y", symbol)
 
+    def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
+        names = self.cli.l0_l2_modules(self.cli.new_config())
+        self.assertEqual(len(names), 33)
+        self.assertIn("MOD_BASIC", names)
+        self.assertIn("MOD_FRA", names)
+        self.assertIn("MOD_FAULT", names)
+        self.assertNotIn("MOD_ENC_INC", names)
+        self.assertNotIn("MOD_HALL", names)
+
+    def test_host_can_select_single_non_pi_module_and_tests(self):
+        kconf = self.cli.new_config()
+        kconf.syms["PLATFORM_HOST"].set_value("y")
+        kconf.syms["MOD_FRA"].set_value("y")
+        kconf.syms["HOST_BUILD_TESTS"].set_value("y")
+        self.cli.verify(kconf)
+        for name in ("MOD_FRA", "HOST_BUILD_TESTS", "MOD_TRIG"):
+            self.assertEqual(kconf.syms[name].str_value, "y", name)
+        for name in ("MOD_PI", "M1", "M2", "M3", "APP_DAB_SPS"):
+            self.assertEqual(kconf.syms[name].str_value, "n", name)
+
     def test_export_order_independent_of_ui_menu_position(self):
         minimal = ("DPC_CFG_M2=y\n"
                    "DPC_CFG_HOST_BUILD_TESTS=y\n"

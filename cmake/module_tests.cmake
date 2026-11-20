@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kconfig-generated DPC_CFG_MOD_* variables are the sole module selection source.
+# These fast probes are smoke checks; per-module golden/edge coverage is added in B1-B7.
+include("${DPC_BUILD}/generated/dpc_l0_l2_modules.cmake")
+set(dpc_selected_modules "")
+foreach(dpc_symbol IN LISTS DPC_L0_L2_MODULES)
+    if(DPC_CFG_${dpc_symbol})
+        list(APPEND dpc_selected_modules "${dpc_symbol}")
+    endif()
+endforeach()
+if(dpc_selected_modules)
+    add_executable(dpck_module_smoke test/unit/dpc_module_smoke.c)
+    target_link_libraries(dpck_module_smoke PRIVATE dpck::dpck)
+    dpc_quality(dpck_module_smoke)
+    dpc_instrument(dpck_module_smoke)
+    dpc_test_assert(dpck_module_smoke)
+    dpc_test_fp_traps(dpck_module_smoke)
+    foreach(dpc_symbol IN LISTS dpc_selected_modules)
+        add_test(NAME "module_${dpc_symbol}_smoke" COMMAND dpck_module_smoke "${dpc_symbol}")
+    endforeach()
+endif()

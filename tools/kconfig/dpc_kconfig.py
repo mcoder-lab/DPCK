@@ -104,6 +104,17 @@ def module_source(stem, suffix):
     return (Path("src") / relative).as_posix()
 
 
+def l0_l2_modules(kconf):
+    """Discover L1/L2 module symbols from their Kconfig definitions, not name alone."""
+    return sorted(
+        symbol.name
+        for symbol in kconf.unique_defined_syms
+        if symbol.name.startswith("MOD_")
+        and any(node.filename.replace("\\", "/").startswith(("src/L1/", "src/L2/"))
+                for node in symbol.nodes)
+    )
+
+
 def generate(kconf, output):
     verify(kconf)
     values = config_values(kconf)
@@ -127,6 +138,11 @@ def generate(kconf, output):
     write_text(generated / "dpc_sources.cmake", "\n".join(cmake) + "\n")
     write_text(generated / "dpc_sources.txt", "".join(f"{entry}\n" for entry in cpu))
     write_text(generated / "dpc_sources_cla.txt", "".join(f"{entry}\n" for entry in cla))
+    modules = l0_l2_modules(kconf)
+    write_text(generated / "dpc_l0_l2_modules.cmake",
+               "set(DPC_L0_L2_MODULES\n" +
+               "".join(f"    {name}\n" for name in modules) + ")\n")
+
 
 
 def stable_defconfig_order(contents):

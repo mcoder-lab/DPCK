@@ -2,11 +2,12 @@ menu "主机测试、仿真与性能基准"
     depends on PLATFORM_HOST
 
 config HOST_BUILD_TESTS
-    bool "构建单元测试与黄金向量回归（Unity）"
-    depends on PLATFORM_HOST && MOD_PI
+    bool "构建选中模块烟测与可用单元/黄金向量回归"
+    depends on PLATFORM_HOST
     help
-      构建 Unity 测试、黄金向量和数值稳定性回归。
-      M1/M2 阶段测试还需要开启对应的累计阶段方案；仅供主机验证。
+      为当前选择的每个 L1/L2 模块构建独立探针，并运行可用的 Unity
+      黄金向量和数值稳定性回归。无需开启 PI 或历史 M1/M2/M3 方案。
+      某些旧集成测试仍受兼容阶段开关控制；仅供主机验证。
 
 config HOST_BUILD_SIL
     bool "构建 PI 演示闭环仿真及 CSV 输出"

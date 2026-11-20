@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Guard the persistent B0-B8 plan and its L0/L1/L2 module inventory."""
+
+import importlib.util
+from pathlib import Path
+import re
+from collections import Counter
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs/development"
+
+
+def load_config_module():
+    source = ROOT / "tools/kconfig/dpc_kconfig.py"
+    spec = importlib.util.spec_from_file_location("dpc_kconfig_plan", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def verify():
+    modules = load_config_module()
+    names = modules.l0_l2_modules(modules.new_config())
+    inventory = (DOCS / "l0_l2_module_inventory.md").read_text(encoding="utf-8")
+    found = re.findall(r"^\|\s*`(MOD_[A-Z0-9_]+)`\s*\|", inventory, flags=re.MULTILINE)
+    counts = Counter(found)
+    repeats = sorted(name for name, count in counts.items() if count != 1)
+    if repeats or set(found) != set(names):
+        raise ValueError(f"inventory mismatch: missing={sorted(set(names) - set(found))}; "
+                         f"extra={sorted(set(found) - set(names))}; duplicates={repeats}")
+    roadmap = (DOCS / "l0_l2_roadmap.md").read_text(encoding="utf-8")
+    acceptance = (DOCS / "b0_acceptance.md").read_text(encoding="utf-8")
+    for index in range(9):
+        if f"### B{index} " not in roadmap:
+            raise ValueError(f"B{index} roadmap section absent")
+    for index in range(1, 7):
+        label = f"B0-{index:02d}"
+        if label not in roadmap or label not in acceptance:
+            raise ValueError(f"{label} missing from plan or acceptance")
+    for file in ("development_checklist.md", "module_delivery_template.md"):
+        if not (DOCS / file).is_file():
+            raise ValueError(f"missing reusable plan file: {file}")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    if "docs/development/l0_l2_roadmap.md" not in readme:
+        raise ValueError("README missing developer planning entry")
+    print(f"DPCK development plan consistent: {len(names)} L1/L2 modules, B0-B8")
+
+
+if __name__ == "__main__":
+    verify()
