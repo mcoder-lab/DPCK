@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-name: DPCK M0–M3 / B0–B7 software validation
+name: DPCK M0–M3 / B0–B8 software validation
 
 on: [push, pull_request]
 permissions:
@@ -87,6 +87,9 @@ jobs:
             python tools/ci/check_b7_longrun.py --generator Ninja
             python tools/ci/check_b7_export.py --compiler gcc
             python tools/ci/check_b7_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b8_release.py --target install --generator Ninja
+            python tools/ci/check_b8_release.py --target host-full --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b8_release.py --target analyzer --generator Ninja
           fi
           if [ "$GATE" = sanitize ]; then
             python tools/ci/check_b4_matrix.py --generator Ninja --sanitize
@@ -178,6 +181,7 @@ jobs:
           python tools/ci/check_b5_matrix.py --generator 'Visual Studio 17 2022'
           python tools/ci/check_b6_matrix.py --generator 'Visual Studio 17 2022'
           python tools/ci/check_b7_matrix.py --generator 'Visual Studio 17 2022'
+          python tools/ci/check_b8_release.py --target msvc --msvc-generator 'Visual Studio 17 2022'
 
   # M3 纵向软件配置：CPU0 QEMU，CPU1 静态库，Zynq VFPv3 双精度默认打开。
   zynq:
@@ -226,6 +230,8 @@ jobs:
             cmake --build "build/m3-full-zynq-$cpu"
           done
           ctest --test-dir build/m3-full-zynq-0 -V --no-tests=error
+          python tools/ci/check_b8_release.py --target zynq --generator Ninja \
+            --arm-gcc "$(command -v arm-none-eabi-gcc)" --qemu "$(command -v qemu-system-arm)"
 
   f28377s:
     runs-on: ubuntu-24.04
@@ -284,3 +290,5 @@ jobs:
           test -s build/m3-full-f2837xs/lib/dpck.lib
           test -s build/m3-full-f2837xs/lib/dpck_cla.lib
           test -s build/m3-full-f2837xs/dpck_f28377s.out
+          python tools/ci/check_b8_release.py --target f2837xs --generator "Unix Makefiles" \
+            --cgt "$TI_CGT_ROOT" --ware "$RUNNER_TEMP/c2000ware"

@@ -57,6 +57,12 @@ def verify():
             "B7" not in b7_file.read_text(encoding="utf-8") or
             "Holtz" not in b7_design.read_text(encoding="utf-8")):
         raise ValueError("B7 modulation design or acceptance record is missing")
+    b8_file = DOCS / "b8_acceptance.md"
+    misra_file = ROOT / "docs/verification/misra_deviations.md"
+    if (not b8_file.is_file() or not misra_file.is_file() or
+            "B8" not in b8_file.read_text(encoding="utf-8") or
+            "DEV-01" not in misra_file.read_text(encoding="utf-8")):
+        raise ValueError("B8 acceptance record or MISRA deviation register is missing")
     dsp_design = ROOT / "docs/algorithms/L1/dsp/b3.md"
     if (not dsp_design.is_file() or "B3" not in b3 or
             "SDFT" not in dsp_design.read_text(encoding="utf-8")):

@@ -99,6 +99,7 @@ B7 完整交付包含 7 个既有调制模块加固及 6 个新增独立模块�
 - 全工具链零警告；cppcheck/MISRA、clang-tidy、GCC -fanalyzer 零未登记告警；ASan/UBSan、浮点异常陷阱；文档、代码评审。
 - Host/Zynq/F28377S CPU/CLA 构建与适用测试、现有 M0–M3 软件回归；实际目标板 WCET 基准为独立验收项。
 - `ENABLE_F64=y/n` 安装/导出包可独立使用；随机配置、独立裁剪、公开 C/C++ 头检查。
+B8 无板可闭环的跨平台交叉编译（Zynq CPU0/CPU1 + QEMU、F28377S C28x/CLA1 + RAM PIL）、Host GCC/MSVC 全量 98 项回归、安装消费端验证、B4–B7 联合覆盖率门禁及 MISRA 偏离台账见 [B8 验收](b8_acceptance.md) 与 [MISRA 偏离台账](../verification/misra_deviations.md)。远端静态分析与实板 WCET 明确标注待闭环。
 
 ## 每次开发的强制流程
 

@@ -42,14 +42,18 @@ void tearDown(void)
 
 static void test_abi_and_status(void)
 {
-    TEST_ASSERT_TRUE((CHAR_BIT == 8) || (CHAR_BIT == 16));
+    const uint32_t     char_bits = (uint32_t)CHAR_BIT;
+    const dpc_status_t errors[4] = {DPC_ERR_PARAM, DPC_ERR_RANGE, DPC_ERR_STATE, DPC_ERR_NUMERIC};
+    TEST_ASSERT_TRUE((char_bits == 8u) || (char_bits == 16u));
     TEST_ASSERT_EQUAL_UINT32(32u, sizeof(dpc_f32_t) * CHAR_BIT);
     TEST_ASSERT_EQUAL_UINT32(16u, sizeof(dpc_q15_t) * CHAR_BIT);
     TEST_ASSERT_EQUAL_UINT32(32u, sizeof(dpc_q31_t) * CHAR_BIT);
     TEST_ASSERT_EQUAL_UINT32(16u, sizeof(dpc_status_t) * CHAR_BIT);
     TEST_ASSERT_EQUAL_INT(0, DPC_OK);
-    TEST_ASSERT_TRUE(DPC_ERR_PARAM < 0 && DPC_ERR_RANGE < 0 &&
-                     DPC_ERR_STATE < 0 && DPC_ERR_NUMERIC < 0);
+    for (size_t i = 0u; i < 4u; ++i)
+    {
+        TEST_ASSERT_TRUE(errors[i] < 0);
+    }
     TEST_ASSERT_EQUAL_UINT32(64u, sizeof(dpc_f64_t) * CHAR_BIT);
 }
 
