@@ -12,7 +12,7 @@
 - [x] 通过独立黄金向量明确检验 sin 多项式/libm 的有限输入域、sqrt/rsqrt 大小动态范围；不更改实时 API 契约。
 - [x] 完善版本查询与配置哈希区分，说明 CPU 屏障非同步原语。
 - [x] 建立 Python L0 参考生成、黄金向量、Unity L0 单元测试及完整 24 配置矩阵。
-- [x] 在 [L0 算法设计文档](../../algorithms/L0/core/foundations.md) 写明公式、输入域、异常、后端与安全边界。
+- [x] 在 [L0 算法设计文档](../algorithms/L0/core/foundations.md) 写明公式、输入域、异常、后端与安全边界。
 
 ## 可复现验证命令
 

@@ -1,7 +1,7 @@
 # L0/L1/L2 每次开发核对单
 
 > 此文件是复用模板。每次变更应在 PR/任务记录中复制一份并填写实际结果；不要将上一次的“通过”冒用为本次证据。
-> 总路线：[B0–B8](l0_l2_roadmap.md) · [台账](l0_l2_module_inventory.md) · 标准：`DPCK_Decisions.md` D1–D13、`DPCK_Coding_Standard.md`、`DPCK_Kconfig.md`。
+> 总路线：[B0–B8](l0_l2_roadmap.md) · [台账](l0_l2_module_inventory.md) · 标准：`docs/spec/DPCK_Decisions.md` D1–D13、`docs/spec/DPCK_Coding_Standard.md`、`docs/spec/DPCK_Kconfig.md`。
 
 ## 变更信息
 

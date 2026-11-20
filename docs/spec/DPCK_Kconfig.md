@@ -23,7 +23,7 @@
 M3.1 新模块均独立可选：`APP_DAB_SPS` 自动启用 PI、SPS、Softstart、Fault，但不会选择 M1/M2 累计阶段；`MOD_FRA`、`MOD_PFM`、`MOD_BURST` 和 `MOD_INTERLEAVE` 可按需要单独勾选。完整集成/独立裁剪示例见 `configs/host_m3_dab_defconfig`、`configs/host_m3_dab_only_defconfig`。
 M3.2 已追加独立应用 `APP_DAB_EPS`（仅自动选择 SPS 与 EPS 调制）、`APP_LLC`、`APP_TOTEM_PFC`（仅自动选择所需 Boost PFC 核）、`APP_GRID_TIE`、`APP_MOTOR_ID`，并独立提供 `MOD_FLUX`。完整 M0–M3 兼容回归的 `M3=y` 配置见 `configs/host_m3_defconfig`，对应两核 Zynq 与 F28377S 配置均有 `*_m3_defconfig`。菜单保持分类显示，不增加顶层快速方案或数字序号。
 
-保存界面将修改当前构建目录的 `.config`。用 `cmake --build <构建目录> --target exportdefconfig` 可安全输出到该目录的 `exported_defconfig`，不修改仓库内的 `configs/*_defconfig`；`savedefconfig` 会直接回写所选择的种子。最小配置按稳定分组排序，与菜单显示位置无关。有关操作、测试和平台限制见 [README 配置章节](README.md#配置与源码导出)。
+保存界面将修改当前构建目录的 `.config`。用 `cmake --build <构建目录> --target exportdefconfig` 可安全输出到该目录的 `exported_defconfig`，不修改仓库内的 `configs/*_defconfig`；`savedefconfig` 会直接回写所选择的种子。最小配置按稳定分组排序，与菜单显示位置无关。有关操作、测试和平台限制见 [README 配置章节](../../README.md#配置与源码导出)。
 
 ---
 

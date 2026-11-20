@@ -1,0 +1,46 @@
+# 更新日志（CHANGELOG）
+
+本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格，版本号遵循语义化版本（Semantic Versioning，编码于 `include/L0/core/dpc_version.h` 与 `CMakeLists.txt`）。
+
+---
+
+## [1.0.0] - 2026-11-20
+
+DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可独立裁剪模块，支持 f32 主源与自动生成 f64 镜像）、L3 公共运行框架（5 个模块）与 15 个电源/电机参考应用、离线补偿器设计工具链、Python `ctypes` 联合仿真绑定、离线 CHM 技术手册，以及 Host（MinGW GCC / MSVC）/ Zynq-7000（QEMU + **XC7Z020 真实开发板 PS-only 168/168 全通过**）/ TI F28377S（C28x + CLA1）跨平台验证闭环。
+
+### 新增（Added）
+
+- **L0 核心与移植层**
+  - 统一 ABI、状态码、非有限值检测（`dpc_isfinite_*`）、次正规数冲零策略（`dpc_flush_tiny_*`）、编译器与内存屏障抽象、调试断言分级、语义化版本与配置 SHA-256 哈希（`dpc_version_get()`、`dpc_config_hash()`）。
+  - 跨平台数学后端：`libm`、通用多项式、Zynq ARM VFPv3、TI F28377S TMU0/FPU32。
+- **L1 基础数学与 DSP 算法（23 个独立可裁剪模块，含 f32/f64）**
+  - `L1/math`（10 个）：限幅与死区、三角与反三角、开方/倒数开方、线性/双线性查表插值、定点数辅助、复数运算、2×2/3×3 矩阵、在线统计（Welford）、滞回比较与窗口检测。
+  - `L1/dsp`（13 个）：Clarke/Park 坐标变换、一阶低通、通用 Biquad（DF2T）、多级 SOS 级联、FIR、滑动平均、中值滤波、SOGI、陷波器、二阶带通、一阶高通、SDFT 单点频谱、微积分与滞后补偿。
+- **L2 通用控制、观测、调制、测量与保护（56 个独立可裁剪模块，含 f32/f64）**
+  - 控制器与参考（12 个）：抗饱和 PI/PID、2DOF PID、2P2Z、3P3Z、PR、谐波重复控制、SMC、MPC 标量、斜坡限速、软启动、轨迹/前馈整形。
+  - 测量与保护（13 个）：ADC 标定、真有效值 RMS、单相/三相功率、过零检测、THD、阈值告警、故障锁存与分级保护状态机、温度/NTC 换算等。
+  - 同步与观测器（18 个）：单相 SOGI-PLL、三相 SRF-PLL、DDSRF-PLL、ATO 角度跟踪观测器、SMO 滑模观测器、磁链观测器、扩展卡尔曼 EKF、单频锁相扫频 FRA 等。
+  - 通用调制（13 个）：SVPWM、SPWM、最小脉宽限制、死区补偿、DPWM（60°/30°/MIN/MAX）、三次谐波注入 THI、Holtz 过调制、SPS/EPS 移相、PFM、交错并联、Burst 迟滞门控、随机/伪随机频率抖动 Dither。
+- **L3 公共运行框架与电源/电机控制应用**
+  - `L3/app/common`（5 个独立模块）：控制运行状态机（`MOD_FSM`）、多速率分频调度（`MOD_RATEDIV`）、双缓冲无锁参数影子提交（`MOD_PARAM_SHADOW`）、多步上电/下电时序器（`MOD_SEQ`）、环形触发示波录波器（`MOD_SCOPE`）。
+  - `L3/app/power` 与 `L3/app/motor`（15 个参考软件应用）：Buck（电压/电流双模式）、桥式 Boost PFC、无桥图腾柱 PFC、DAB SPS/EPS、LLC（变频软启动 + Burst）、三相并网电流环、有感（编码器/Hall）与无感（SMO/I/f）PMSM FOC、电机参数自辨识与 PI 自整定。
+- **配置、导出、离线设计与文档工具链**
+  - 基于 Kconfig 的唯一配置源（`menuconfig` / `guiconfig` / `exportdefconfig` / `savedefconfig`）与 `tools/export/dpc_export.py`（CCS/Vitis 源码一键导出）。
+  - 纯 Python 离线补偿器综合工具 `python -m dpck_tools.design`（PI、K-factor 预畸变 Tustin Type II / 2P2Z、Type III / 3P3Z、PR、Notch 及 C99 结构体代码生成）。
+  - Python `ctypes` 动态库实时闭环联合仿真绑定（`bindings/python/dpck_ctypes.py` + `dpc_py_shim.c`）。
+  - Windows 离线 CHM 技术参考手册构建器（`tools/docs/build_chm.py`）与一键发布打包脚本（`tools/release/make_release.py`）。
+
+### 验证摘要（Verification）
+
+- **Zynq-7020 真实开发板（PS-only，基线提交 `4525081`）**：在 `XC7Z020CLG400-2`（666.667 MHz Cortex-A9，Vitis 2021.1 GCC 10.2 hard-float VFPv3）上实跑 **168/168 主功能用例 PASS**，PI 批量平均 `39.0937 ns/次`、FOC 电流环 `540.7082 ns/次`，故障注入与 1,000 次恢复 PASS，10/10 闭环与 DDR/Cache 及 5–40 kHz 定时 PASS，20 kHz 100 万次真实 PS 中断长跑（0 超期/积压）PASS，CPU0+CPU1 双核 DDR 竞争 PASS，13/13 证据通过独立只读审计（详见 [Zynq-7020 实板测试报告](docs/verification/zynq7020_ps_board.md)）。
+- **Host 与交叉编译回归**：MinGW GCC 8.1.0 **99/99 CTest PASS**（开启浮点陷阱，L0–L2 覆盖率行 99.72% / 分支 96.47%，L3 行 94.97%）；MSVC 2019 `/std:c11 /W4 /WX /fp:strict` **99/99 PASS**；`cmake --install` + 外部 `find_package(dpck)` f32/f64 双模式 PASS；Zynq-7000 CPU0/CPU1 + QEMU PASS；TI F28377S C28x + CLA1 + C2000Ware RAM PIL 编译链接 PASS；20/20 Python CI 测试 PASS。
+
+### 变更（Changed）
+
+- 将版本号由 `0.1.0` 升级至 `1.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`）。
+- 将四份顶层工程规范文档（`DPCK_Architecture_Plan.md`、`DPCK_Decisions.md`、`DPCK_Coding_Standard.md`、`DPCK_Kconfig.md`）统一收归至 `docs/spec/` 并同步更新全仓引用。
+- 重构 `README.md` 为面向使用者的正式版本首页，新增文档总导航 [docs/INDEX.md](docs/INDEX.md) 与发布打包工具。
+
+### 已知边界与安全声明（Limitations & Safety）
+
+- 当前全部硬件测试均属 **PS-only 软件上板验收** 或交叉编译/QEMU 验证；**尚未覆盖真实 ADC/PL/PWM 外设、高压功率级、硬件 Trip Zone 保护、ZVS/磁芯饱和、并网合规认证、形式化 WCET 与外部 MISRA 工具人工签收**。在接入真实功率硬件前必须完成独立硬件安全验证。

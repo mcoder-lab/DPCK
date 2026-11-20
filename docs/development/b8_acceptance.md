@@ -1,7 +1,7 @@
 # B8 全量回归与无板可闭环阶段验收
 
 > 版本 B8 1.0，2026-11-20；源自 B7 提交 `6ea9aca`。
-> 依据 [B0–B8](l0_l2_roadmap.md)、[模块台账](l0_l2_module_inventory.md)、`DPCK_Decisions.md` D1–D13、`DPCK_Coding_Standard.md` 与 `DPCK_Kconfig.md`。
+> 依据 [B0–B8](l0_l2_roadmap.md)、[模块台账](l0_l2_module_inventory.md)、`docs/spec/DPCK_Decisions.md` D1–D13、`docs/spec/DPCK_Coding_Standard.md` 与 `docs/spec/DPCK_Kconfig.md`。
 > **本页严格区分“无板软件与跨平台实测已通过项”与“远端静态分析/物理板卡待验收项”，不拿 SIL/QEMU 冒充实板 WCET 或功率级硬件验收。**
 
 ## 一、B8 跨平台实测暴露与修复项
@@ -46,7 +46,7 @@ git diff --check
 | 长期稳定性（10⁸ 拍长跑） | **PASS**：B2/B3/B4/B5/B6/B7 全部适用有状态模块均已独立完成 10⁸ 拍有界与无漂移验证 |
 | MISRA C:2012 偏离台账与 CI 规则 | **台账已建档**（[misra_deviations.md](../verification/misra_deviations.md)）；GCC 13 `-fanalyzer`、Clang 18 ASan/UBSan、MSVC 2022、Zynq/F28377S 全量步骤已接入 `.github/workflows/m0.yml` |
 | Clang 18 (ASan/UBSan)、GCC 13 `-fanalyzer`、cppcheck/MISRA、clang-tidy 与独立人工签收 | **待远端 Linux CI / 静态分析环境执行与评审签字**（本机未安装 clang/cppcheck/clang-tidy/GCC13） |
-| Zynq-7000 / F28377S 实板 PMU WCET、Cache/OCM 抖动、功率板高压/死区/ZVS/并网实验 | **待物理板卡到位后验收**（`dpck_zynq_pil.elf` 与 `dpck_f28377s.out` 镜像编译链接已就绪） |
+| Zynq-7000 / F28377S 实板 PMU WCET、Cache/OCM 抖动、功率板高压/死区/ZVS/并网实验 | **Zynq-7020 PS-only 软件上板验收已于后续基线 `4525081` 完成（168/168 PASS，见 [zynq7020_ps_board.md](../verification/zynq7020_ps_board.md)）**；F28377S 实板、形式化 WCET 及功率板高压/死区/ZVS/并网实验仍待物理板卡与功率硬件验证 |
 
 ## 五、B0–B8 阶段总结
 

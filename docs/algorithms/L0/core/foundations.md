@@ -1,6 +1,6 @@
 # L0 基础类型、数值策略、数学后端与运行契约（B1）
 
-> 基于 `DPCK_Decisions.md` D1–D13、`DPCK_Coding_Standard.md` 第 5、6、9、10、11 章及 `DPCK_Kconfig.md`。
+> 基于 `docs/spec/DPCK_Decisions.md` D1–D13、`docs/spec/DPCK_Coding_Standard.md` 第 5、6、9、10、11 章及 `docs/spec/DPCK_Kconfig.md`。
 > 本文描述 L0 提供的**通用基础能力**，不是 L3 功率驱动或功能安全设计。和决策记录冲突时以最新 D 条款为准。
 
 ## 1. 目标、对象与计算环境
@@ -72,8 +72,8 @@ sin(x) ≈ x + x³ · (-1/3! + x²·(1/5! + x²·(-1/7! + x²·(1/9! - x²/11!))
 
 ## 7. 参考资料
 
-1. `DPCK_Decisions.md` D2、D3、D5、D8、D9、D10、D12、D13。
-2. `DPCK_Coding_Standard.md` 第 5、6、8–13 章。
+1. `docs/spec/DPCK_Decisions.md` D2、D3、D5、D8、D9、D10、D12、D13。
+2. `docs/spec/DPCK_Coding_Standard.md` 第 5、6、8–13 章。
 3. IEEE 754 binary32/binary64 浮点数格式、正规数/非正规数概念。
 4. C99 标准：`<float.h>`、`<math.h>`、`<stdint.h>`。
 5. `tools/dpck_tools/ref/L0/core/backend.py` 的 Python 标准 `math` 函数参考。

@@ -506,7 +506,19 @@ def build_hhk(index_entries):
     return "\n".join(lines)
 
 
-def build_hhp(chm_name, html_files):
+def read_version():
+    """Read DPC_VERSION_MAJOR/MINOR/PATCH from include/L0/core/dpc_version.h."""
+    hdr = (ROOT / "include/L0/core/dpc_version.h").read_text(encoding="utf-8")
+    major = re.search(r"#define\s+DPC_VERSION_MAJOR\s+(\d+)", hdr)
+    minor = re.search(r"#define\s+DPC_VERSION_MINOR\s+(\d+)", hdr)
+    patch = re.search(r"#define\s+DPC_VERSION_PATCH\s+(\d+)", hdr)
+    if not (major and minor and patch):
+        return "0.0.0"
+    return f"{major.group(1)}.{minor.group(1)}.{patch.group(1)}"
+
+
+def build_hhp(chm_name, html_files, version):
+    title = f"DPCK v{version} 跨平台数字电源与电机控制算法库技术手册"
     lines = [
         "[OPTIONS]",
         "Compatibility=1.1 or later",
@@ -518,10 +530,10 @@ def build_hhp(chm_name, html_files):
         "Full-text search=Yes",
         "Index file=dpck.hhk",
         "Language=0x804 Chinese (PRC)",
-        "Title=DPCK 跨平台数字电源与电机控制算法库技术手册",
+        f"Title={title}",
         "",
         "[WINDOWS]",
-        'main="DPCK 跨平台数字电源与电机控制算法库技术手册","dpck.hhc","dpck.hhk","index.html","index.html",,,,,0x23520,260,0x10384e,[40,40,1240,820],,,,,,,0',
+        f'main="{title}","dpck.hhc","dpck.hhk","index.html","index.html",,,,,0x23520,260,0x10384e,[40,40,1240,820],,,,,,,0',
         "",
         "[FILES]",
         "style.css",
@@ -531,9 +543,33 @@ def build_hhp(chm_name, html_files):
     return "\n".join(lines)
 
 
+def verify_internal_links(stage, html_files):
+    """Fail if any local href in generated HTML points to a non-existent file."""
+    href_re = re.compile(r'href="([^"]+)"')
+    broken = []
+    for rel in html_files:
+        cur = stage / rel
+        text = cur.read_bytes().decode("gb18030", errors="replace")
+        for href in href_re.findall(text):
+            if href.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = href.split("#", 1)[0]
+            if not target:
+                continue
+            resolved = (cur.parent / target).resolve()
+            if not resolved.is_file():
+                broken.append(f"{rel} -> {href}")
+    return broken
+
+
 def main():
+    version = read_version()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", default="build/docs/dpck_manual.chm", help="Output CHM path")
+    parser.add_argument(
+        "--out",
+        default=f"build/docs/dpck_v{version}_manual.chm",
+        help="Output CHM path (default: build/docs/dpck_v<version>_manual.chm)",
+    )
     parser.add_argument("--hhc", default=str(DEFAULT_HHC), help="Path to HTML Help Workshop hhc.exe")
     args = parser.parse_args()
 
@@ -555,10 +591,7 @@ def main():
     # Collect all markdown files
     top_mds = [
         "README.md",
-        "DPCK_Architecture_Plan.md",
-        "DPCK_Decisions.md",
-        "DPCK_Coding_Standard.md",
-        "DPCK_Kconfig.md",
+        "CHANGELOG.md",
     ]
     doc_mds = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md"))
     all_mds = [m for m in top_mds if (ROOT / m).is_file()] + doc_mds
@@ -567,11 +600,13 @@ def main():
     for rel in all_mds:
         if rel == "README.md":
             doc_map[rel] = "md/readme.html"
+        elif rel == "CHANGELOG.md":
+            doc_map[rel] = "md/changelog.html"
         else:
             doc_map[rel] = "md/" + rel.replace(".md", ".html")
 
     html_files = ["index.html"]
-    index_entries = [("DPCK 首页总览", "index.html")]
+    index_entries = [(f"DPCK v{version} 首页总览", "index.html")]
     md_titles = {}
 
     for rel in all_mds:
@@ -582,7 +617,13 @@ def main():
         depth = len(Path(out_rel).parts) - 1
         rel_css = "../" * depth + "style.css"
         body = md_to_html(raw, rel, doc_map)
-        write_gb_html(stage / out_rel, title, body, rel_css=rel_css, breadcrumb=f"DPCK 手册 &raquo; {html.escape(rel)}")
+        write_gb_html(
+            stage / out_rel,
+            title,
+            body,
+            rel_css=rel_css,
+            breadcrumb=f"DPCK v{version} 手册 &raquo; {html.escape(rel)}",
+        )
         html_files.append(out_rel)
         index_entries.append((title, out_rel))
 
@@ -620,7 +661,7 @@ def main():
                 f"{info['name']} - API 参考",
                 body,
                 rel_css=rel_css,
-                breadcrumb=f"DPCK API 参考 &raquo; {html.escape(group_title)} &raquo; {html.escape(info['name'])}",
+                breadcrumb=f"DPCK v{version} API 参考 &raquo; {html.escape(group_title)} &raquo; {html.escape(info['name'])}",
             )
             html_files.append(out_rel)
             children.append({"title": f"{info['name']} - {info['brief'][:28]}", "local": out_rel})
@@ -635,29 +676,29 @@ def main():
 
     # Build landing index.html
     hero = f"""
-    <h1>DPCK（Digital Power Conversion Kit）技术参考手册</h1>
+    <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 技术参考手册</h1>
     <p>跨平台数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）C99 实时算法库完整离线手册。</p>
     <table class="hero-grid"><tr>
       <td><span class="hero-num">79</span>L1/L2 独立算法模块</td>
       <td><span class="hero-num">5 + 15</span>L3 公共框架与应用</td>
-      <td><span class="hero-num">{len(all_mds)}</span>架构/算法/验收文档</td>
+      <td><span class="hero-num">{len(all_mds)}</span>用户/算法/验收文档</td>
       <td><span class="hero-num">{api_count}</span>C API 参考页</td>
     </tr></table>
     <h2>快速导航</h2>
     <ul>
-      <li><a href="md/readme.html">项目总览与构建入门（README）</a></li>
-      <li><a href="md/DPCK_Architecture_Plan.html">总体架构规划</a> · <a href="md/DPCK_Decisions.html">设计决策 D1-D13</a> · <a href="md/DPCK_Coding_Standard.html">编码规范</a> · <a href="md/DPCK_Kconfig.html">Kconfig 配置体系</a></li>
-      <li><a href="md/docs/development/l0_l2_roadmap.html">B0-B8 开发路线图</a> · <a href="md/docs/development/l0_l2_module_inventory.html">L0-L2 模块台账</a> · <a href="md/docs/development/b8_acceptance.html">B8 全量跨平台验收报告</a></li>
+      <li><a href="md/readme.html">项目总览与快速开始（README）</a> · <a href="md/docs/INDEX.html">文档总导航（INDEX）</a> · <a href="md/changelog.html">更新日志（CHANGELOG）</a></li>
+      <li><a href="md/docs/verification/zynq7020_ps_board.html"><strong>Zynq-7020 真实开发板综合测试报告（PS-only 168/168 PASS）</strong></a></li>
+      <li><a href="md/docs/porting/zynq7000.html">Zynq-7000 移植与 PIL</a> · <a href="md/docs/porting/f2837xs.html">TI F28377S C28x/CLA 移植与 PIL</a> · <a href="md/docs/spec/DPCK_Kconfig.html">Kconfig 配置体系</a></li>
       <li><a href="md/docs/algorithms/L3/app/common.html">L3 公共运行框架（FSM / RateDiv / ParamShadow / Seq / Scope）</a></li>
       <li><a href="md/docs/verification/design_and_bindings.html">离线补偿器设计工具与 Python ctypes 联合仿真</a></li>
-      <li><a href="md/docs/porting/zynq7000.html">Zynq-7000 移植与 PIL</a> · <a href="md/docs/porting/f2837xs.html">TI F28377S C28x/CLA 移植与 PIL</a></li>
-      <li><a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离登记台账</a></li>
+      <li><a href="md/docs/spec/DPCK_Architecture_Plan.html">总体架构规划</a> · <a href="md/docs/spec/DPCK_Decisions.html">设计决策 D1-D13</a> · <a href="md/docs/spec/DPCK_Coding_Standard.html">编码规范</a> · <a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离台账</a></li>
+      <li><a href="md/docs/development/l0_l2_roadmap.html">B0-B8 开发路线</a> · <a href="md/docs/development/l0_l2_module_inventory.html">L0-L2 模块台账</a> · <a href="md/docs/development/b8_acceptance.html">B8 全量跨平台验收报告</a></li>
     </ul>
     <blockquote>
-      提示：左侧目录树可按章节与层级浏览全部文档与 C 头文件接口；切换到「索引」或「搜索」页可直接检索任意 <code>dpc_*</code> 函数名、结构体或算法关键词。
+      提示：左侧目录树优先呈现用户指南、实板报告与 C API 手册；切换到「索引」或「搜索」页可直接检索任意 <code>dpc_*</code> 函数名、结构体或算法关键词。
     </blockquote>
     """
-    write_gb_html(stage / "index.html", "DPCK 技术参考手册", hero, rel_css="style.css")
+    write_gb_html(stage / "index.html", f"DPCK v{version} 技术参考手册", hero, rel_css="style.css")
 
     def md_nodes(prefix_list):
         items = []
@@ -666,6 +707,21 @@ def main():
                 items.append({"title": md_titles[rel], "local": doc_map[rel]})
         return items
 
+    user_guides = [
+        "docs/verification/zynq7020_ps_board.md",
+        "docs/porting/zynq7000.md",
+        "docs/porting/f2837xs.md",
+        "docs/spec/DPCK_Kconfig.md",
+        "docs/algorithms/L3/app/common.md",
+        "docs/verification/design_and_bindings.md",
+    ]
+    spec_docs = [
+        "docs/spec/DPCK_Architecture_Plan.md",
+        "docs/spec/DPCK_Decisions.md",
+        "docs/spec/DPCK_Coding_Standard.md",
+        "docs/spec/DPCK_Kconfig.md",
+        "docs/verification/misra_deviations.md",
+    ]
     dev_order = [
         "docs/development/l0_l2_roadmap.md",
         "docs/development/l0_l2_module_inventory.md",
@@ -674,31 +730,38 @@ def main():
         *(f"docs/development/b{k}_acceptance.md" for k in range(9)),
     ]
     alg_mds = [m for m in doc_mds if m.startswith("docs/algorithms/")]
-    port_mds = [m for m in doc_mds if m.startswith("docs/porting/")]
-    ver_mds = [m for m in doc_mds if m.startswith("docs/verification/")]
+    milestone_ver_mds = [
+        m for m in doc_mds
+        if m.startswith("docs/verification/")
+        and m not in {
+            "docs/verification/zynq7020_ps_board.md",
+            "docs/verification/design_and_bindings.md",
+            "docs/verification/misra_deviations.md",
+        }
+    ]
 
     toc = [
-        {"title": "手册首页", "local": "index.html"},
+        {"title": f"手册首页（v{version}）", "local": "index.html"},
         {"title": "项目总览（README）", "local": doc_map["README.md"]},
+        {"title": "文档总导航（INDEX）", "local": doc_map["docs/INDEX.md"]},
+        {"title": "更新日志（CHANGELOG）", "local": doc_map["CHANGELOG.md"]},
+        {"title": "一、用户指南与实板验证", "children": md_nodes(user_guides)},
+        {"title": "二、C API 参考手册（L0-L3）", "children": api_toc},
+        {"title": "三、算法与参考应用设计", "children": md_nodes(alg_mds)},
+        {"title": "四、工程规范与 MISRA 台账", "children": md_nodes(spec_docs)},
         {
-            "title": "一、架构与工程规范",
-            "children": md_nodes([
-                "DPCK_Architecture_Plan.md",
-                "DPCK_Decisions.md",
-                "DPCK_Coding_Standard.md",
-                "DPCK_Kconfig.md",
-            ]),
+            "title": "五、开发路线与历史阶段验收归档",
+            "children": md_nodes(dev_order + milestone_ver_mds),
         },
-        {"title": "二、开发路线与 B0-B8 验收记录", "children": md_nodes(dev_order)},
-        {"title": "三、算法与框架设计文档", "children": md_nodes(alg_mds)},
-        {"title": "四、平台移植指南", "children": md_nodes(port_mds)},
-        {"title": "五、验证报告、MISRA 与工具链", "children": md_nodes(ver_mds)},
-        {"title": "六、C API 参考手册（L0-L3）", "children": api_toc},
     ]
+
+    broken = verify_internal_links(stage, html_files)
+    if broken:
+        sys.exit("Broken internal links detected in CHM HTML:\n  " + "\n  ".join(broken))
 
     (stage / "dpck.hhc").write_bytes(build_hhc(toc).encode("gb18030", errors="replace"))
     (stage / "dpck.hhk").write_bytes(build_hhk(index_entries).encode("gb18030", errors="replace"))
-    (stage / "dpck.hhp").write_bytes(build_hhp(out_chm.name, html_files).encode("gb18030", errors="replace"))
+    (stage / "dpck.hhp").write_bytes(build_hhp(out_chm.name, html_files, version).encode("gb18030", errors="replace"))
 
     proc = subprocess.run([str(hhc_exe), "dpck.hhp"], cwd=stage, capture_output=True)
     built = stage / out_chm.name
@@ -709,7 +772,7 @@ def main():
     out_chm.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(built, out_chm)
     print(f"Built CHM manual: {out_chm} ({out_chm.stat().st_size:,} bytes; "
-          f"{len(all_mds)} docs + {api_count} C API pages + {len(index_entries)} index entries)")
+          f"v{version}; {len(all_mds)} docs + {api_count} C API pages + {len(index_entries)} index entries; 0 broken links)")
 
 
 if __name__ == "__main__":

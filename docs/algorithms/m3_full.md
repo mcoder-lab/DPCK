@@ -1,6 +1,6 @@
 # M3 隔离式电源、并网及电机辨识软件实现
 
-> **范围：M3.1 + M3.2 软件模块**。本说明以 `DPCK_Architecture_Plan.md` 第 15 节和 `DPCK_Decisions.md` 的现行约定为准；`docs/algorithms/m3.md` 保留此前 M3.1 切片的独立记录。**SIL/QEMU 通过并不代表高压、并网、电机或功率板的硬件安全验收通过。** 本项目只计算控制命令，不生成可直接连接到门极驱动器的安全时序。
+> **范围：M3.1 + M3.2 软件模块**。本说明以 `docs/spec/DPCK_Architecture_Plan.md` 第 15 节和 `docs/spec/DPCK_Decisions.md` 的现行约定为准；`docs/algorithms/m3.md` 保留此前 M3.1 切片的独立记录。**SIL/QEMU 通过并不代表高压、并网、电机或功率板的硬件安全验收通过。** 本项目只计算控制命令，不生成可直接连接到门极驱动器的安全时序。
 
 ## M3 已提供的软件模块
 

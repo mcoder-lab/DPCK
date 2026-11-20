@@ -7,12 +7,13 @@
 
 #include <stdint.h>
 
-#define DPC_VERSION_MAJOR 0
-#define DPC_VERSION_MINOR 1
+#define DPC_VERSION_MAJOR 1
+#define DPC_VERSION_MINOR 0
 #define DPC_VERSION_PATCH 0
 
 /* 版本码布局：[31:24] 保留为 0；[23:16] 主版本，[15:8] 次版本，[7:0] 修订。
- *  零主版本期间不承诺跨次版本的二进制兼容；配置哈希单独标识裁剪选项。
+ *  遵循语义化版本（SemVer）：主版本 1.x 内保持公开 C API 向后兼容；
+ *  配置哈希单独标识 Kconfig 裁剪选项。
  */
 
 #ifdef __cplusplus

@@ -1,7 +1,7 @@
 # DPCK L0/L1/L2 基础能力完善计划（B0–B8）
 
 > 计划版本：1.0（2026-11-20） · 基线：`main@77cd099` · 范围：L0/L1/L2 及支撑工具与测试。
-> 重要：本文件是执行计划，**不是新设计决策**。遇到冲突时依次执行 `DPCK_Decisions.md`（后修订优先）、`DPCK_Coding_Standard.md`、`DPCK_Kconfig.md`、`DPCK_Architecture_Plan.md`。修改已决定事项必须新增 D 条款，不能悄悄覆盖。
+> 重要：本文件是执行计划，**不是新设计决策**。遇到冲突时依次执行 `docs/spec/DPCK_Decisions.md`（后修订优先）、`docs/spec/DPCK_Coding_Standard.md`、`docs/spec/DPCK_Kconfig.md`、`docs/spec/DPCK_Architecture_Plan.md`。修改已决定事项必须新增 D 条款，不能悄悄覆盖。
 > 后续每次 L0–L2 开发均需先打开本计划、[模块台账](l0_l2_module_inventory.md)和[提交前核对单](development_checklist.md)，明确批次、任务和验证记录。
 
 ## 目标、范围及不可变约束

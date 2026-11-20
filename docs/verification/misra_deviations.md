@@ -1,6 +1,6 @@
 # DPCK MISRA C:2012 偏离登记台账（B8 审计基线）
 
-> 依据：`DPCK_Coding_Standard.md` 第 13 节、`DPCK_Decisions.md` D5/D8。
+> 依据：`docs/spec/DPCK_Coding_Standard.md` 第 13 节、`docs/spec/DPCK_Decisions.md` D5/D8。
 > 适用范围：`include/`、`src/`、`port/` 全部 L0–L3 库源码。
 > **状态说明**：本表已完成库内已有 `DEV-xx` 标注审计与台账建档；由于本机未安装 `cppcheck`（含 MISRA 插件）与 `clang-tidy`，外部静态分析自动扫描与独立人工签收仍标记为「待执行 / 待签收」，不得冒称已取得 MISRA 正式合规报告。
 

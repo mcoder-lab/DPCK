@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 cmake_minimum_required(VERSION 3.20)
-project(dpck VERSION 0.1.0 LANGUAGES NONE)
+project(dpck VERSION 1.0.0 LANGUAGES NONE)
 
 set(DPC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(DPC_BUILD "${CMAKE_CURRENT_BINARY_DIR}")
