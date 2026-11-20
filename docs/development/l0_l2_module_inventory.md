@@ -21,14 +21,20 @@
 
 L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧 L1/L2 状态，滤波器/观测器使用和长跑验收保留 B3/B6。L3 的 NaN 安全输出不能由 L0 冒充完成。B1 的 Host 验证不等于实板 WCET/人工评审通过。
 
-## L1：7 个现有 Kconfig 模块
+## L1：13 个现行 Kconfig 模块（B2 数学 10 个，B3 DSP 3 个）
 
 | Kconfig 符号 | 当前能力 | 差距/计划 | 批次 |
 |---|---|---|---|
-| `MOD_BASIC` | Clamp，头文件内联 | Abs、Sign、Min/Max、Deadband、安全限幅 | B2 |
-| `MOD_ANGLE` | 部分角度回绕与角差 | 正角区间、有限域和转换 | B2 |
-| `MOD_TRIG` | Sincos 和现有后端 | Sin/Cos/Atan2 的误差与输入域 | B2 |
-| `MOD_INTERP1D` | 等间距一维线性插值 | 非等距表与端点契约 | B2 |
+| `MOD_CONST` | B2 软件实现 | f32/f64 数学常量，原 `DPC_M_*` 别名兼容 | B2 |
+| `MOD_BASIC` | B2 软件实现 | Clamp、Abs、Sign、Min/Max、Deadband、CPU 非有限安全限幅 | B2 |
+| `MOD_ANGLE` | B2 软件实现 | 保留旧回绕/角差，增加正区间及角度单位转换 | B2 |
+| `MOD_TRIG` | B2 软件实现 | Sin/Cos/Sincos、CPU Atan2 数学后端及异常边界 | B2 |
+| `MOD_FASTMATH` | B2 软件实现 | Reciprocal/Sqrt/Rsqrt、缩放 Hypot | B2 |
+| `MOD_INTERP1D` | B2 软件实现 | 保留等距表，增加非等距预计算/有界二分 | B2 |
+| `MOD_POLY` | B2 软件实现 | 16 系数内 Horner、数值边界检查 | B2 |
+| `MOD_INTERP2D` | B2 软件实现 | 2–64 各轴等距二维双线性表 | B2 |
+| `MOD_MATRIX` | B2 软件实现 | 固定阶 2/3/4 行优先方阵基本运算 | B2 |
+| `MOD_STAT` | B2 软件实现 | Welford 均值/总体方差/极值，1e8 步测试 | B2 |
 | `MOD_LPF1` | 后向欧拉低通 | 离散方法扩展、状态切换 | B3 |
 | `MOD_BIQUAD` | DF2T 二阶节 | DF1、级联、设计和换系数 | B3 |
 | `MOD_TRANSFORM` | Clarke/Park、逆变换 | 两相输入、合成和旋转 API | B3 |
@@ -37,13 +43,10 @@ L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧
 
 | 批次/级别 | 模块 |
 |---|---|
-| B2 / P0 | Const、Fastmath |
-| B2 / P1 | Poly、Interp2D、Matrix（固定尺寸） |
-| 后置 / P1 | Fixed Q15/Q31 |
+| 后置 / P1 | Fixed Q15/Q31（不属于 B2 浮点交付） |
 | B3 / P0 | HPF1、Moving Average、Integrator |
 | B3 / P1 | Median、Diff、Goertzel、Symcomp |
 | B3 / P2 | FIR、SDFT、Kalman1 |
-| B2 / P2 | Stat |
 
 ## L2：26 个现有通用 Kconfig 模块
 
@@ -103,8 +106,8 @@ L0 的非正规数清理原语已在 B1 引入；**并未自动接入**所有旧
 | G02 | D4/D9 曾列 STM32/F2837xD | **D12 优先**，只维护 Zynq-7000/F28377S |
 | G03 | 规范示例称 `ASSERT_LEVEL`，Kconfig 当前为 `DEBUG_ASSERT_LEVEL` | B1 先做配置/文档对照，不因示例擅自重命名现行宏 |
 | G04 | 编码规范规定非正规数处理，当前缺少统一开关与策略 | B1/B3 提供可验证实现 |
-| G05 | 编码规范所述 NaN 安全限幅尚无通用基础 API | B2 实现并验证；B8 检查 L3 现有使用边界 |
-| G06 | L1 多项 P0 规划只有局部实现或尚未实现 | B2/B3 按依赖补齐 |
+| G05 | 编码规范所述 NaN 安全限幅原先缺少通用基础 API | B2 已加入 `dpc_sat_nan_safe_f32/f64`；L3 安全输出归后续 B8 验收 |
+| G06 | L1/math 旧 P0/P1 规划曾缺失或部分实现 | B2 数学 10 模块全部软件实现；L1/dsp 留 B3 处理 |
 | G07 | L2 部分控制/测量能力较规划仍为子集 | B4–B7 兼容扩展 |
 | G08 | 旧主机单元/集成测试依赖累计 M 系列旗标，`HOST_BUILD_TESTS` 原先依赖 `MOD_PI` | B0 解除不必要依赖；按 Kconfig 源位置注册独立模块烟测；保留历史回归 |
 | G09 | `ENABLE_F64=y` 的导出源文件原先匹配不到对应头文件 | B0 修复并增加外部消费端编译/链接测试 |

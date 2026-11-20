@@ -14,6 +14,27 @@ dpc_quality(dpck_l0_tests)
 dpc_instrument(dpck_l0_tests)
 dpc_test_fp_traps(dpck_l0_tests)
 add_test(NAME l0_core COMMAND dpck_l0_tests)
+# B2 数学套件：整组模块独立选择后执行黄金向量与边界测试。
+if(DPC_CFG_MOD_CONST AND DPC_CFG_MOD_BASIC AND DPC_CFG_MOD_ANGLE AND DPC_CFG_MOD_TRIG AND
+   DPC_CFG_MOD_FASTMATH AND DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_POLY AND
+   DPC_CFG_MOD_INTERP2D AND DPC_CFG_MOD_MATRIX AND DPC_CFG_MOD_STAT)
+    add_executable(dpck_b2_tests test/unit/L1/math/test_dpc_b2_math.c)
+    target_include_directories(dpck_b2_tests PRIVATE test/golden/L1/math test/support)
+    target_link_libraries(dpck_b2_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_b2_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_b2_tests)
+    dpc_instrument(dpck_b2_tests)
+    dpc_test_fp_traps(dpck_b2_tests)
+    add_test(NAME b2_math COMMAND dpck_b2_tests)
+endif()
+# 长跑独立构建，避免普通单元/配置测试每次都重复执行 1e8 步。
+if(DPC_CFG_MOD_STAT)
+    add_executable(dpck_b2_stat_longrun test/unit/L1/math/test_dpc_stat_longrun.c)
+    target_link_libraries(dpck_b2_stat_longrun PRIVATE dpck::dpck)
+    dpc_quality(dpck_b2_stat_longrun)
+endif()
+
+
 
 include(cmake/module_tests.cmake)
 

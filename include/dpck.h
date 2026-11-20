@@ -9,6 +9,25 @@
 #include "L0/core/dpc_version.h"
 
 #if DPC_CFG_ENABLE_F64
+#if DPC_CFG_MOD_CONST
+#include "L1/math/dpc_const_f64.h"
+#endif
+#if DPC_CFG_MOD_FASTMATH
+#include "L1/math/dpc_fastmath_f64.h"
+#endif
+#if DPC_CFG_MOD_POLY
+#include "L1/math/dpc_poly_f64.h"
+#endif
+#if DPC_CFG_MOD_INTERP2D
+#include "L1/math/dpc_interp2d_f64.h"
+#endif
+#if DPC_CFG_MOD_MATRIX
+#include "L1/math/dpc_matrix_f64.h"
+#endif
+#if DPC_CFG_MOD_STAT
+#include "L1/math/dpc_stat_f64.h"
+#endif
+
 #if DPC_CFG_MOD_BASIC
 #include "L1/math/dpc_basic_f64.h"
 #endif
@@ -105,6 +124,25 @@
 #if DPC_CFG_MOD_THRESH
 #include "L2/pe/protect/dpc_thresh_f64.h"
 #endif
+#endif
+
+#if DPC_CFG_MOD_CONST
+#include "L1/math/dpc_const_f32.h"
+#endif
+#if DPC_CFG_MOD_FASTMATH
+#include "L1/math/dpc_fastmath_f32.h"
+#endif
+#if DPC_CFG_MOD_POLY
+#include "L1/math/dpc_poly_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERP2D
+#include "L1/math/dpc_interp2d_f32.h"
+#endif
+#if DPC_CFG_MOD_MATRIX
+#include "L1/math/dpc_matrix_f32.h"
+#endif
+#if DPC_CFG_MOD_STAT
+#include "L1/math/dpc_stat_f32.h"
 #endif
 
 #if DPC_CFG_MOD_BASIC

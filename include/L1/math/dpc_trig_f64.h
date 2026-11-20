@@ -33,6 +33,36 @@ DPC_FORCE_INLINE void dpc_trig_sincos_f64(dpc_f64_t angle, dpc_sincos_f64_t *out
     out->cos               = dpc_port_sin_f64(dpc_angle_wrap_pm_pi_f64(folded + DPC_M_HALF_PI_F64));
 }
 
+/** @brief 计算有界正弦。
+ *  @param[in] angle 有限角度 [rad]，范围 [-π,2π)。
+ *  @return sin(angle)，无量纲。
+ *  @note 快环/CLA 可用，由 L0 数学后端决定执行周期。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_trig_sin_f64(dpc_f64_t angle)
+{
+    return dpc_port_sin_f64(dpc_angle_wrap_pm_pi_f64(angle));
+}
+
+/** @brief 计算有界余弦。
+ *  @param[in] angle 有限角度 [rad]，范围 [-π,2π)。
+ *  @return cos(angle)，无量纲。
+ *  @note 快环/CLA 可用。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_trig_cos_f64(dpc_f64_t angle)
+{
+    const dpc_f64_t folded = dpc_angle_wrap_pm_pi_f64(angle);
+    return dpc_port_sin_f64(dpc_angle_wrap_pm_pi_f64(folded + DPC_HALF_PI_F64));
+}
+
+/** @brief CPU 四象限反正切。
+ *  @param[in] y 正交纵轴值，有限。
+ *  @param[in] x 正交横轴值，有限。
+ *  @param[out] angle 角度 [rad]，成功输出 [-π,π]，失败归零。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_NUMERIC。
+ *  @note CPU 慢速路径，不能直接用于 CLA 热循环。
+ */
+dpc_status_t dpc_trig_atan2_f64(dpc_f64_t y, dpc_f64_t x, dpc_f64_t *angle);
+
 #ifdef __cplusplus
 }
 #endif

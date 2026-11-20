@@ -1,24 +1,55 @@
 menu "基础数学与三角函数"
 
-config MOD_BASIC
-    bool "数值限幅与基础运算（Basic）"
+config MOD_CONST
+    bool "通用数学常量（Const）"
     help
-      启用 L1/math/dpc_basic_f32.h 中的单精度限幅。实现会内联到调用者。
+      单精度数学常量，保留历史角度常量名作为兼容别名。
+
+config MOD_BASIC
+    bool "基础数学与数值安全限幅（Basic）"
+    help
+      Abs、Min/Max、Sign、Deadband、Clamp 与 CPU NaN/Inf 安全限幅。
 
 config MOD_ANGLE
-    bool "角度回绕与角差（Angle）"
+    bool "角度回绕、角差与单位转换（Angle）"
+    select MOD_CONST
     help
-      在有界弧度区间做角度和角差回绕。
+      有界回绕、短弧角差、正区间角度与角度/弧度转换。
 
 config MOD_TRIG
-    bool "正弦与余弦（Sincos）"
+    bool "正弦、余弦、Sincos 与 Atan2（Trig）"
     select MOD_ANGLE
     help
-      使用移植层数学后端，同时给出正交正弦和余弦。
+      Sin/Cos/Sincos 使用 L0 可配置正弦后端，CPU Atan2 使用 L0 后端。
+
+config MOD_FASTMATH
+    bool "常用数值函数（Fastmath）"
+    help
+      CPU Reciprocal、Sqrt、Rsqrt 与缩放 Hypot，数学内核使用 L0 后端。
 
 config MOD_INTERP1D
-    bool "等间隔一维插值（Interp1D）"
+    bool "等距与非等距一维插值（Interp1D）"
     help
-      等距表线性插值，表外限制到最近端点。
+      保留等距表，新增单调非等距表，初始化预计算倒数间距。
+
+config MOD_POLY
+    bool "多项式 Horner 求值（Poly）"
+    help
+      CPU 有界阶数多项式，初始化校验有限系数，运行固定上界。
+
+config MOD_INTERP2D
+    bool "等距二维双线性插值（Interp2D）"
+    help
+      CPU 二维只读表，初始化校验，运行常数复杂度。
+
+config MOD_MATRIX
+    bool "固定尺寸矩阵运算（Matrix）"
+    help
+      CPU 固定尺寸 2×2/3×3/4×4，矩阵乘加、转置及向量变换。
+
+config MOD_STAT
+    bool "在线统计（Stat）"
+    help
+      CPU 后台统计，Welford 均值、方差、极值及溢出边界。
 
 endmenu

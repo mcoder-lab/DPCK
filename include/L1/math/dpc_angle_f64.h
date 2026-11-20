@@ -6,15 +6,11 @@
 #ifndef DPC_ANGLE_F64_H
 #define DPC_ANGLE_F64_H
 
-#include "L0/core/dpc_types.h"
+#include "L1/math/dpc_const_f64.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define DPC_M_PI_F64 3.1415926535897932
-#define DPC_M_TWO_PI_F64 6.2831853071795865
-#define DPC_M_HALF_PI_F64 1.5707963267948966
 
 /**
  * @brief 将角度回绕到 [-π, π)。
@@ -41,6 +37,38 @@ DPC_FORCE_INLINE dpc_f64_t dpc_angle_wrap_pm_pi_f64(dpc_f64_t angle)
 DPC_FORCE_INLINE dpc_f64_t dpc_angle_diff_f64(dpc_f64_t target, dpc_f64_t actual)
 {
     return dpc_angle_wrap_pm_pi_f64(target - actual);
+}
+
+/** @brief 回绕至 [0, 2π)。
+ *  @param[in] angle 有限输入 [rad]，范围 [-2π, 4π)。
+ *  @return 正区间角度 [rad]，上端点不包含 2π。
+ *  @note 快环可重入，最多一次增减周期。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_angle_wrap_0_2pi_f64(dpc_f64_t angle)
+{
+    if (angle >= DPC_TWO_PI_F64)
+    {
+        return angle - DPC_TWO_PI_F64;
+    }
+    return (angle < 0.0) ? angle + DPC_TWO_PI_F64 : angle;
+}
+
+/** @brief 弧度转角度。
+ *  @param[in] angle 有限输入 [rad]，幅值不大于 1e5。
+ *  @return 角度 [deg]，可重入。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_angle_rad_to_deg_f64(dpc_f64_t angle)
+{
+    return angle * DPC_RAD_TO_DEG_F64;
+}
+
+/** @brief 角度转弧度。
+ *  @param[in] angle 有限输入 [deg]，幅值不大于 1e5。
+ *  @return 弧度 [rad]，可重入。
+ */
+DPC_FORCE_INLINE dpc_f64_t dpc_angle_deg_to_rad_f64(dpc_f64_t angle)
+{
+    return angle * DPC_DEG_TO_RAD_F64;
 }
 
 #ifdef __cplusplus

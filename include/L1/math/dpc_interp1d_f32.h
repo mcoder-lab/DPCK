@@ -41,6 +41,36 @@ dpc_status_t dpc_interp1d_init_f32(dpc_interp1d_f32_t *table, const dpc_f32_t *v
  */
 dpc_f32_t dpc_interp1d_run_f32(const dpc_interp1d_f32_t *table, dpc_f32_t x);
 
+/** 非等间距升序一维表；初始化后坐标、值和倒数间距均只读。 */
+typedef struct
+{
+    const dpc_f32_t *x;        /**< 严格递增坐标，点数至少 2。 */
+    const dpc_f32_t *values;   /**< 有限表值，与 x 等长。 */
+    const dpc_f32_t *inv_dx;   /**< 预计算段倒数间距，长度 count-1。 */
+    uint32_t         count;    /**< 点数 [个]，范围 [2,65536]。 */
+} dpc_interp1d_irregular_f32_t;
+
+/** @brief 初始化非等间距线性插值表。
+ *  @param[out] table 实例；失败清零。
+ *  @param[in] x 严格升序有限坐标，值在 ±0.25 FLT_MAX 范围内。
+ *  @param[in] values 有限表值，绝对值不大于 0.5 FLT_MAX。
+ *  @param[out] inv_dx 调用者提供的计算空间，至少 count-1 个元素。
+ *  @param[in] count 点数 [个]，范围 [2,65536]。
+ *  @return DPC_OK、DPC_ERR_PARAM、DPC_ERR_RANGE。
+ *  @note CPU 初始化，最多 65536 次检查，成功后数组不得修改。
+ */
+dpc_status_t dpc_interp1d_irregular_init_f32(dpc_interp1d_irregular_f32_t *table,
+                                               const dpc_f32_t *x, const dpc_f32_t *values,
+                                               dpc_f32_t *inv_dx, uint32_t count);
+
+/** @brief 非等间距表线性插值，范围外钳至最近端点。
+ *  @param[in] table 成功初始化的只读实例。
+ *  @param[in] x 有限查询点；非有限查询退回首点。
+ *  @return 与 values 同单位的结果。
+ *  @note CPU 快速路径，无除法；最多 16 次二分比较，有界。
+ */
+dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x);
+
 #ifdef __cplusplus
 }
 #endif

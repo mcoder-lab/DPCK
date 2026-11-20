@@ -31,6 +31,10 @@ def verify():
     roadmap = (DOCS / "l0_l2_roadmap.md").read_text(encoding="utf-8")
     acceptance = (DOCS / "b0_acceptance.md").read_text(encoding="utf-8")
     b1 = (DOCS / "b1_acceptance.md").read_text(encoding="utf-8")
+    b2 = (DOCS / "b2_acceptance.md").read_text(encoding="utf-8")
+    math_design = ROOT / "docs/algorithms/L1/math/b2.md"
+    if not math_design.is_file() or "B2" not in b2 or "Welford" not in math_design.read_text(encoding="utf-8"):
+        raise ValueError("B2 math design or acceptance record is missing")
     foundation = ROOT / "docs/algorithms/L0/core/foundations.md"
     if not foundation.is_file() or "B1" not in b1 or "dpc_flush_tiny_f32" not in foundation.read_text(encoding="utf-8"):
         raise ValueError("B1 L0 algorithm contract or acceptance record is missing")

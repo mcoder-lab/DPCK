@@ -72,3 +72,80 @@ dpc_f64_t dpc_interp1d_run_f64(const dpc_interp1d_f64_t *table, dpc_f64_t x)
     const dpc_f64_t lower    = table->values[index];
     return lower + fraction * (table->values[index + 1u] - lower);
 }
+dpc_status_t dpc_interp1d_irregular_init_f64(dpc_interp1d_irregular_f64_t *table,
+                                               const dpc_f64_t *x, const dpc_f64_t *values,
+                                               dpc_f64_t *inv_dx, uint32_t count)
+{
+    if (table == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_interp1d_irregular_f64_t empty = {0};
+    *table = empty;
+    if ((x == NULL) || (values == NULL) || (inv_dx == NULL))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((count < 2u) || (count > 65536u))
+    {
+        return DPC_ERR_RANGE;
+    }
+    for (uint32_t index = 0u; index < count; ++index)
+    {
+        if ((dpc_isfinite_f64(x[index]) == 0u) ||
+            (x[index] < -0.25 * DBL_MAX) || (x[index] > 0.25 * DBL_MAX) ||
+            (dpc_isfinite_f64(values[index]) == 0u) ||
+            (values[index] < -0.5 * DBL_MAX) || (values[index] > 0.5 * DBL_MAX))
+        {
+            return DPC_ERR_RANGE;
+        }
+        if (index > 0u)
+        {
+            const dpc_f64_t step = x[index] - x[index - 1u];
+            if (step < DBL_MIN)
+            {
+                return DPC_ERR_RANGE;
+            }
+        }
+    }
+    /* 参数完全校验成功后才写调用者工作区，失败不会留下半初始化实例。 */
+    for (uint32_t index = 1u; index < count; ++index)
+    {
+        inv_dx[index - 1u] = 1.0 / (x[index] - x[index - 1u]);
+    }
+    table->x = x;
+    table->values = values;
+    table->inv_dx = inv_dx;
+    table->count = count;
+    return DPC_OK;
+}
+
+dpc_f64_t dpc_interp1d_irregular_run_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x)
+{
+    if ((dpc_isfinite_f64(x) == 0u) || (x <= table->x[0]))
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    if (x >= table->x[last])
+    {
+        return table->values[last];
+    }
+    uint32_t low = 0u;
+    uint32_t high = last;
+    while (high - low > 1u)
+    {
+        const uint32_t middle = low + (high - low) / 2u;
+        if (x < table->x[middle])
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle;
+        }
+    }
+    const dpc_f64_t fraction = (x - table->x[low]) * table->inv_dx[low];
+    const dpc_f64_t v0 = table->values[low];
+    return v0 + fraction * (table->values[low + 1u] - v0);
+}

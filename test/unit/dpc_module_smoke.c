@@ -4,6 +4,24 @@
  */
 #include "L0/core/dpc_config.h"
 #include <string.h>
+#if DPC_CFG_MOD_CONST
+#include "L1/math/dpc_const_f32.h"
+#endif
+#if DPC_CFG_MOD_FASTMATH
+#include "L1/math/dpc_fastmath_f32.h"
+#endif
+#if DPC_CFG_MOD_POLY
+#include "L1/math/dpc_poly_f32.h"
+#endif
+#if DPC_CFG_MOD_INTERP2D
+#include "L1/math/dpc_interp2d_f32.h"
+#endif
+#if DPC_CFG_MOD_MATRIX
+#include "L1/math/dpc_matrix_f32.h"
+#endif
+#if DPC_CFG_MOD_STAT
+#include "L1/math/dpc_stat_f32.h"
+#endif
 
 #if DPC_CFG_MOD_BASIC
 #include "L1/math/dpc_basic_f32.h"
@@ -106,7 +124,9 @@
 #endif
 
 /* 这些仅为独立配置烟测。复杂模块完整行为由原有 M 系列测试与后续 B 批次覆盖。 */
-#if DPC_CFG_MOD_BASIC || DPC_CFG_MOD_ANGLE || DPC_CFG_MOD_TRIG || DPC_CFG_MOD_INTERP1D || DPC_CFG_MOD_LPF1 || \
+#if DPC_CFG_MOD_CONST || DPC_CFG_MOD_FASTMATH || DPC_CFG_MOD_POLY || DPC_CFG_MOD_INTERP2D || \
+    DPC_CFG_MOD_MATRIX || DPC_CFG_MOD_STAT || DPC_CFG_MOD_BASIC || DPC_CFG_MOD_ANGLE || \
+    DPC_CFG_MOD_TRIG || DPC_CFG_MOD_INTERP1D || DPC_CFG_MOD_LPF1 || \
     DPC_CFG_MOD_BIQUAD || DPC_CFG_MOD_TRANSFORM || DPC_CFG_MOD_PI || DPC_CFG_MOD_RAMP || \
     DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
     DPC_CFG_MOD_PHASE_SHIFT_EPS
@@ -115,6 +135,81 @@ static int dpc_probe_near(dpc_f32_t actual, dpc_f32_t expected, dpc_f32_t tol)
     return (actual > expected - tol && actual < expected + tol) ? 0 : 1;
 }
 
+#endif
+
+#if DPC_CFG_MOD_CONST
+static int dpc_probe_mod_const(void)
+{
+    return dpc_probe_near(DPC_PI_F32, 3.14159265f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_FASTMATH
+static int dpc_probe_mod_fastmath(void)
+{
+    dpc_f32_t length = 0.0f;
+    return (dpc_fastmath_hypot_f32(3.0f, 4.0f, &length) == DPC_OK) ?
+           dpc_probe_near(length, 5.0f, 0.0001f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_POLY
+static int dpc_probe_mod_poly(void)
+{
+    const dpc_f32_t coeff[3] = {1.0f, 2.0f, 3.0f};
+    dpc_poly_f32_t poly;
+    dpc_f32_t value = 0.0f;
+    if (dpc_poly_init_f32(&poly, coeff, 3u) != DPC_OK)
+    {
+        return 1;
+    }
+    return (dpc_poly_eval_f32(&poly, 2.0f, &value) == DPC_OK) ?
+           dpc_probe_near(value, 17.0f, 0.0001f) : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_INTERP2D
+static int dpc_probe_mod_interp2d(void)
+{
+    const dpc_f32_t values[4] = {0.0f, 1.0f, 2.0f, 3.0f};
+    dpc_interp2d_f32_t table;
+    if (dpc_interp2d_init_f32(&table, values, 2u, 2u, 0.0f, 1.0f, 0.0f, 1.0f) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(dpc_interp2d_run_f32(&table, 0.5f, 0.5f), 1.5f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_MATRIX
+static int dpc_probe_mod_matrix(void)
+{
+    const dpc_f32_t identity[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    dpc_matrix_f32_t a;
+    dpc_matrix_f32_t out;
+    if (dpc_matrix_init_f32(&a, identity, 2u) != DPC_OK ||
+        dpc_matrix_mul_f32(&a, &a, &out) != DPC_OK)
+    {
+        return 1;
+    }
+    return dpc_probe_near(out.values[3], 1.0f, 0.0001f);
+}
+#endif
+
+#if DPC_CFG_MOD_STAT
+static int dpc_probe_mod_stat(void)
+{
+    dpc_stat_f32_t stat;
+    dpc_f32_t variance = 0.0f;
+    if ((dpc_stat_init_f32(&stat) != DPC_OK) ||
+        (dpc_stat_update_f32(&stat, 1.0f) != DPC_OK) ||
+        (dpc_stat_update_f32(&stat, 3.0f) != DPC_OK) ||
+        (dpc_stat_variance_f32(&stat, &variance) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(variance, 1.0f, 0.0001f);
+}
 #endif
 
 #if DPC_CFG_MOD_BASIC
@@ -338,6 +433,24 @@ typedef struct
 
 static const dpc_module_test_t dpc_module_tests[] =
 {
+#if DPC_CFG_MOD_CONST
+    {"MOD_CONST", dpc_probe_mod_const},
+#endif
+#if DPC_CFG_MOD_FASTMATH
+    {"MOD_FASTMATH", dpc_probe_mod_fastmath},
+#endif
+#if DPC_CFG_MOD_POLY
+    {"MOD_POLY", dpc_probe_mod_poly},
+#endif
+#if DPC_CFG_MOD_INTERP2D
+    {"MOD_INTERP2D", dpc_probe_mod_interp2d},
+#endif
+#if DPC_CFG_MOD_MATRIX
+    {"MOD_MATRIX", dpc_probe_mod_matrix},
+#endif
+#if DPC_CFG_MOD_STAT
+    {"MOD_STAT", dpc_probe_mod_stat},
+#endif
 #if DPC_CFG_MOD_BASIC
     {"MOD_BASIC", dpc_probe_mod_basic},
 #endif

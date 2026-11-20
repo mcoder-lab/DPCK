@@ -33,6 +33,7 @@ jobs:
       - run: python tools/ci/check_tree.py
       - run: python tools/ci/check_development_plan.py
       - run: python tools/dpck_tools/ref/L0/core/backend.py --check
+      - run: python tools/dpck_tools/ref/L1/math/b2.py --check
       - run: python tools/ci/check_code_style.py --check
       - run: python -m unittest discover -s tools/ci -p 'test_*.py'
       - run: python tools/codegen/gen_precision.py --check
@@ -60,6 +61,9 @@ jobs:
           sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build
           if [ "$GATE" = coverage ]; then
             python tools/ci/check_l0_matrix.py --generator Ninja
+            python tools/ci/check_b2_matrix.py --generator Ninja
+            python tools/ci/check_b2_longrun.py --generator Ninja
+            python tools/ci/check_b2_integrated.py --generator Ninja --coverage --gcov gcov-13
           fi
           if [ "$GATE" = coverage ]; then
             cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON

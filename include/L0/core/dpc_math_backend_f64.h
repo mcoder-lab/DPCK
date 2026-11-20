@@ -20,6 +20,14 @@ extern "C" {
  */
 dpc_f64_t dpc_port_sin_f64(dpc_f64_t angle);
 
+/** @brief CPU 双精度四象限反正切。
+ *  @param[in] y 有限纵轴值。
+ *  @param[in] x 有限横轴值，与 y 不同时为 0。
+ *  @return atan2(y,x)，范围 [-π,π] [rad]。
+ *  @note 慢速数学路径，非 CLA。
+ */
+dpc_f64_t dpc_port_atan2_f64(dpc_f64_t y, dpc_f64_t x);
+
 /** @brief 双精度平方根。
  *  @param[in] value 有限且非负。
  *  @return 非负平方根。

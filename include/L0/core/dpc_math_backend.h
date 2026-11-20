@@ -67,6 +67,14 @@ DPC_FORCE_INLINE dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle)
  */
 dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle);
 
+/** @brief CPU 标准四象限反正切。
+ *  @param[in] y 有限纵轴值，单位任意。
+ *  @param[in] x 有限横轴值，与 y 同单位，二者不同时为 0。
+ *  @return atan2(y,x) [rad]，范围 [-π,π]。
+ *  @note CPU 有界执行，目标后端可能调用 libm；不得直接用于 CLA。
+ */
+dpc_f32_t dpc_port_atan2_f32(dpc_f32_t y, dpc_f32_t x);
+
 /**
  * @brief 计算平方根。
  * @param[in] value 有限非负值 [-]。
