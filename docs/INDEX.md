@@ -25,7 +25,7 @@
 | **TI F28377S 移植** | [f2837xs.md](porting/f2837xs.md) | C28x EABI + FPU32 + TMU0 + CLA1、RAMFUNC 与 CCS 集成要点 |
 | **Zynq-7020 实板报告** | [zynq7020_ps_board.md](verification/zynq7020_ps_board.md) | `XC7Z020` 真实开发板 168/168 主用例、100 万中断长跑、双核竞争与安全边界 |
 | **MISRA 偏离声明** | [misra_deviations.md](verification/misra_deviations.md) | MISRA C:2012 偏离项清单（DEV-01..DEV-05）与缓解措施 |
-| **版本与首页** | [README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md) | 项目首页与 `v1.0.0` 变更记录 |
+| **版本与首页** | [README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md) | 项目首页与 `v1.4.0` 变更记录 |
 
 ---
 

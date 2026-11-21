@@ -28,7 +28,7 @@ DPCK 以 Kconfig 为**唯一配置源**，会自动生成 `generated/L0/core/dpc
 ├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块
 ├── L2 控制与观测       # 12 个控制器 + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
 ├── L2 电力电子基础     # 13 个调制器 + 7 个测量模块 + 5 个软件保护模块
-├── L3 控制应用         # 5 个公共运行框架 + 7 个电源应用 + 4 个电机应用（勾选自动拉起依赖）
+├── L3 控制应用         # 5 个公共框架 + 16 个电源/新能源应用(4 子类) + 8 个电机/伺服应用(5 子类)
 └── 主机验证            # 单元测试、闭环 SIL 与性能基准（仅选择 Host 平台时可见）
 ```
 
@@ -97,10 +97,10 @@ build/export-xxx/
 1. **添加头文件搜索路径**：将导出目录下的 `include/` 加入编译器的 Include Path（无需再单独添加 `generated/`，导出脚本已自动把 `dpc_autoconf.h` 放入 `include/L0/core/`）。
 2. **添加源文件**：按 `dpc_sources.txt` 将 `src/` 和 `port/` 下的 `.c` 文件加入工程（或直接将整个 `src/` 和 `port/` 加入，因为导出目录里只包含已选中的源文件）。
 3. **编译选项要求**：
-   - **Xilinx Vitis（Zynq-7000）**：开启 C99（`-std=c99`）与硬浮点（`-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard`）。详细步骤见「二、目标平台移植与实板验证 → Xilinx Zynq-7000 移植与集成」。
-   - **TI CCS（F28377S）**：使用 EABI、开启 `--float_support=fpu32 --tmu_support=tmu0`；若启用 CLA，将 `dpc_sources_cla.txt` 列出的 `.cla` 文件加入 CLA1 编译配置，并在 `.cmd` 链接脚本中分配 `.TI.ramfunc`。详细步骤见「二、目标平台移植与实板验证 → TI TMS320F28377S 移植与集成」。
+   - **Xilinx Vitis（Zynq-7000）**：开启 C99（`-std=c99`）与硬浮点（`-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard`）。详细步骤见「三、目标平台移植与实板验证 → Xilinx Zynq-7000 移植与集成」。
+   - **TI CCS（F28377S）**：使用 EABI、开启 `--float_support=fpu32 --tmu_support=tmu0`；若启用 CLA，将 `dpc_sources_cla.txt` 列出的 `.cla` 文件加入 CLA1 编译配置，并在 `.cmd` 链接脚本中分配 `.TI.ramfunc`。详细步骤见「三、目标平台移植与实板验证 → TI TMS320F28377S 移植与集成」。
 
-> **小技巧**：官方 `v1.0.0` 发布包中已经预打包了全量导出压缩包 `dpck-v1.0.0-export-zynq7000.zip` 和 `dpck-v1.0.0-export-f2837xs.zip`，可直接解压接入 Vitis/CCS 试用。
+> **小技巧**：官方发布包中已经预打包了全量导出压缩包 `dpck-v1.4.0-export-zynq7000.zip` 和 `dpck-v1.4.0-export-f2837xs.zip`，可直接解压接入 Vitis/CCS 试用。
 
 ---
 

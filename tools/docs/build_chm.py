@@ -131,6 +131,57 @@ tr:nth-child(even) td { background: #f8fafc; }
   color: #0f3d6e;
   display: block;
 }
+.arch-box {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  padding: 14px 16px 10px 16px;
+  margin: 14px 0 18px 0;
+}
+.arch-tier {
+  border: 1px solid #93c5fd;
+  border-left: 6px solid #1d4ed8;
+  background: #ffffff;
+  padding: 8px 12px;
+  margin: 0;
+}
+.arch-tier-l3 { border-left-color: #0f3d6e; background: #f0f6fc; }
+.arch-tier-l2 { border-left-color: #0284c7; background: #f0f9ff; }
+.arch-tier-l1 { border-left-color: #0d9488; background: #f0fdfa; }
+.arch-tier-l0 { border-left-color: #475569; background: #f8fafc; }
+.arch-title {
+  font-weight: bold;
+  color: #0f172a;
+  font-size: 13.5px;
+  margin-bottom: 4px;
+}
+.arch-desc {
+  font-size: 12.5px;
+  color: #334155;
+  margin: 0;
+}
+.arch-arrow {
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.3;
+  padding: 2px 0;
+}
+.arch-chips {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 12.5px;
+  color: #334155;
+}
+.arch-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  margin: 2px 4px 2px 0;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f3d6e;
+  font-size: 12px;
+}
 hr { border: 0; border-top: 1px solid #e2e8f0; margin: 18px 0; }
 """
 
@@ -340,32 +391,77 @@ def first_heading(md_text, fallback):
     return fallback
 
 
+def preceding_doc_comment(text, pos):
+    """Return the single /** ... */ Doxygen block immediately preceding pos (never crossing code or */)."""
+    before = text[:pos]
+    lines = before.splitlines()
+    # Skip trailing blank lines and optional preprocessor guard lines like #if !DPC_TARGET_CLA
+    i = len(lines) - 1
+    while i >= 0:
+        s = lines[i].strip()
+        if not s or s.startswith("#if") or s.startswith("#endif") or s.startswith("#else"):
+            i -= 1
+            continue
+        break
+    if i < 0 or not lines[i].strip().endswith("*/"):
+        return ""
+    # Walk upward until the opening /** of THIS comment block (must not cross another */)
+    end_idx = i
+    start_idx = i
+    while start_idx >= 0:
+        line = lines[start_idx]
+        if start_idx < end_idx and "*/" in line:
+            return ""
+        if "/**" in line:
+            # Exclude member inline comments /**<
+            if "/**<" in line and line.strip().startswith("/**<"):
+                return ""
+            chunk = "\n".join(lines[start_idx : end_idx + 1])
+            m = re.search(r"/\*\*(.*?)\*/", chunk, re.S)
+            if not m:
+                return ""
+            body = m.group(1)
+            # Never treat the file header (@file) as a function or struct docstring
+            if "@file" in body:
+                return ""
+            return body
+        if "/*" in line:
+            return ""
+        start_idx -= 1
+    return ""
+
+
 def parse_header_api(header_path):
     """Extract Doxygen file brief, macros, structs, and functions from a DPCK C header."""
     text = header_path.read_text(encoding="utf-8")
     rel = header_path.relative_to(ROOT / "include").as_posix()
 
-    brief_m = re.search(r"@brief\s+([^\n*]+)", text)
-    file_brief = brief_m.group(1).strip() if brief_m else rel
+    # Extract @brief only from the file-header comment (first /** ... */ containing @file)
+    file_brief = rel
+    file_doc_m = re.search(r"/\*\*((?:(?!\*/).)*?@file(?:(?!\*/).)*?)\*/", text, re.S)
+    if file_doc_m:
+        bm = re.search(r"@brief\s+([^\n*]+)", file_doc_m.group(1))
+        if bm:
+            file_brief = bm.group(1).strip()
 
     # Constants / macros
     defines = []
-    for m in re.finditer(r"^(?:\/\*\*\s*([^*]+?)\s*\*\/\s*\n)?#define\s+(DPC_[A-Z0-9_]+)\s+([^\n]+)", text, re.M):
-        name = m.group(2)
+    for m in re.finditer(r"^#define\s+(DPC_[A-Z0-9_]+)\s+([^\n]+)", text, re.M):
+        name = m.group(1)
         if name.endswith("_H"):
             continue
-        defines.append((name, m.group(3).strip(), (m.group(1) or "").strip()))
+        raw_doc = preceding_doc_comment(text, m.start())
+        doc = " ".join(re.sub(r"^\s*\*?\s?", "", ln).strip() for ln in raw_doc.splitlines() if ln.strip())
+        defines.append((name, m.group(2).strip(), doc))
 
     # Typedef structs
     structs = []
-    for m in re.finditer(
-        r"(?:\/\*\*\s*([^*]+?)\s*\*\/\s*\n)?typedef\s+struct\s*\{(.*?)\}\s*(dpc_[a-z0-9_]+_t)\s*;",
-        text,
-        re.S,
-    ):
-        sdoc = (m.group(1) or "").strip()
-        sbody = m.group(2)
-        sname = m.group(3)
+    for m in re.finditer(r"typedef\s+struct\s*\{(.*?)\}\s*(dpc_[a-z0-9_]+_t)\s*;", text, re.S):
+        raw_doc = preceding_doc_comment(text, m.start())
+        sdoc = " ".join(re.sub(r"^\s*\*?\s?", "", ln).strip() for ln in raw_doc.splitlines() if ln.strip())
+        sdoc = re.sub(r"^@brief\s+", "", sdoc)
+        sbody = m.group(1)
+        sname = m.group(2)
         fields = []
         for line in sbody.splitlines():
             fm = re.match(r"^\s*([^;]+?);\s*(?:/\*\*<\s*(.*?)\s*\*/)?\s*$", line)
@@ -376,20 +472,20 @@ def parse_header_api(header_path):
     # Functions (both declarations and DPC_FORCE_INLINE / DPC_STATIC_INLINE)
     funcs = []
     fn_pat = re.compile(
-        r"(?:\/\*\*(.*?)\*\/\s*\n)?"
-        r"((?:DPC_FORCE_INLINE|DPC_STATIC_INLINE)\s+)?([a-zA-Z0-9_]+(?:\s*\*|\s+)+)(dpc_[a-z0-9_]+)\s*\(([^;{}]*?)\)\s*(?:;|\{)",
-        re.S,
+        r"^[ \t]*((?:DPC_FORCE_INLINE|DPC_STATIC_INLINE)\s+)?"
+        r"([a-zA-Z0-9_]+(?:\s*\*|\s+)+)(dpc_[a-z0-9_]+)\s*\(([^;{}]*?)\)\s*(?:;|\{)",
+        re.M | re.S,
     )
     seen = set()
     for m in fn_pat.finditer(text):
-        fname = m.group(4)
+        fname = m.group(3)
         if fname in seen:
             continue
         seen.add(fname)
-        raw_doc = m.group(1) or ""
-        inline_kw = (m.group(2) or "").strip()
-        ret = " ".join(m.group(3).split())
-        params = " ".join(m.group(5).split())
+        raw_doc = preceding_doc_comment(text, m.start())
+        inline_kw = (m.group(1) or "").strip()
+        ret = " ".join(m.group(2).split())
+        params = " ".join(m.group(4).split())
         sig = f"{(inline_kw + ' ') if inline_kw else ''}{ret} {fname}({params})"
         doc_lines = []
         for dl in raw_doc.splitlines():
@@ -722,6 +818,23 @@ def verify_internal_links(stage, html_files):
     return broken
 
 
+def verify_api_docs_clean(stage, html_files):
+    """Fail if any API docstring accidentally swallowed raw C code (e.g. #ifndef, typedef struct, /**<)."""
+    doc_re = re.compile(r'<div class="api-doc">(.*?)</div>', re.S)
+    bad = []
+    for rel in html_files:
+        if not rel.startswith("api/"):
+            continue
+        text = (stage / rel).read_bytes().decode("gb18030", errors="replace")
+        for m in doc_re.finditer(text):
+            body = m.group(1)
+            for token in ("#ifndef", "#include", "typedef struct", "@file"):
+                if token in body:
+                    bad.append(f"{rel}: leaked '{token}' inside api-doc")
+                    break
+    return bad
+
+
 def main():
     version = read_version()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -951,7 +1064,7 @@ def main():
     if motor_children:
         api_toc.append({"title": "L3 电机控制与工业伺服应用（L3/app/motor）", "children": motor_children})
 
-    # Build landing index.html focused on core user questions
+    # Build landing index.html focused on architecture overview & core user questions
     hero = f"""
     <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 用户与 API 参考手册</h1>
     <p>跨平台数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 伺服 / HFI / BLDC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
@@ -961,6 +1074,34 @@ def main():
       <td><span class="hero-num">{api_count}</span>C 头文件 API 参考页</td>
       <td><span class="hero-num">168/168</span>Zynq-7020 实板 PS-only 通过</td>
     </tr></table>
+    <h2>四层单向依赖架构一览</h2>
+    <div class="arch-box">
+      <div class="arch-tier arch-tier-l3">
+        <div class="arch-title">L3 控制应用与公共运行框架（5 框架 + 16 电源/新能源 + 8 电机/伺服）</div>
+        <p class="arch-desc"><strong>公共框架：</strong>FSM · RateDiv · ParamShadow · Seq · Scope &nbsp;|&nbsp; <strong>电源与新能源：</strong>DC-DC (7) · PFC (3) · DC-AC (3) · 光伏/充电/双向储能 (3) &nbsp;|&nbsp; <strong>电机伺服：</strong>FOC (5) · 三环伺服 · BLDC · 参数辨识</p>
+      </div>
+      <div class="arch-arrow">&#9660; 仅向下调用（零外设寄存器依赖）</div>
+      <div class="arch-tier arch-tier-l2">
+        <div class="arch-title">L2 通用控制与电力电子层（56 个独立可裁剪模块，f32 / f64）</div>
+        <p class="arch-desc"><strong>控制与参考 (16)：</strong>PI/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC/S曲线 &nbsp;|&nbsp; <strong>同步与观测 (15)：</strong>SRF/SOGI/DSOGI/DDSRF-PLL · SMO/ATO/Flux/EKF · FRA &nbsp;|&nbsp; <strong>调制与测保 (25)：</strong>SVPWM/DPWM/过调制/移相/PFM/交错/Burst · RMS/功率/电能/THD/NTC/I&sup2;t/故障锁存</p>
+      </div>
+      <div class="arch-arrow">&#9660; 仅向下调用</div>
+      <div class="arch-tier arch-tier-l1">
+        <div class="arch-title">L1 基础数学与数字信号处理层（23 个纯算法积木，f32 / f64）</div>
+        <p class="arch-desc"><strong>基础数学 (10)：</strong>限幅/死区 · 角度回绕 · 三角/开方 · 1D/2D 查表 · 多项式 · 矩阵 · Welford 统计 &nbsp;|&nbsp; <strong>DSP (13)：</strong>Clarke/Park · LPF/HPF/Biquad/FIR · 滑动平均/中值 · Goertzel/SDFT · 对称分量</p>
+      </div>
+      <div class="arch-arrow">&#9660; 仅向下调用</div>
+      <div class="arch-tier arch-tier-l0">
+        <div class="arch-title">L0 核心契约与平台移植层（include/L0/core/ · port/）</div>
+        <p class="arch-desc">统一类型与错误码 · 非有限值/次正规数保护 · 跨平台数学后端（libm / Poly / VFPv3 / TMU0）· 内存屏障 · RAMFUNC / CLA 段抽象 · Kconfig 自动校验与版本哈希</p>
+      </div>
+      <div class="arch-chips">
+        <strong>支持平台与工具链：</strong>
+        <span class="arch-chip">Host PC（GCC / MSVC + Python 仿真）</span>
+        <span class="arch-chip">Xilinx Zynq-7000（Cortex-A9 VFPv3 / Vitis 2021.1）</span>
+        <span class="arch-chip">TI F28377S（C28x FPU32 + TMU0 + CLA1 / CCS 12.8.0）</span>
+      </div>
+    </div>
     <h2>快速上手与详细参考</h2>
     <table>
       <tr><th style="width:28%">您想了解什么</th><th>直接阅读章节</th></tr>
@@ -1008,6 +1149,9 @@ def main():
     broken = verify_internal_links(stage, html_files)
     if broken:
         sys.exit("Broken internal links detected in CHM HTML:\n  " + "\n  ".join(broken))
+    leaked = verify_api_docs_clean(stage, html_files)
+    if leaked:
+        sys.exit("Malformed API docstrings detected in CHM HTML:\n  " + "\n  ".join(leaked))
 
     (stage / "dpck.hhc").write_bytes(build_hhc(toc).encode("gb18030", errors="replace"))
     (stage / "dpck.hhk").write_bytes(build_hhk(index_entries).encode("gb18030", errors="replace"))
