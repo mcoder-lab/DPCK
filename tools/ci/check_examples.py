@@ -117,7 +117,7 @@ def main():
             ])
             print(out_v.splitlines()[-3:], flush=True)
 
-    print("PASS: All DPCK v1.1.0 examples and debug tools verified.")
+    print("PASS: All DPCK examples and debug tools verified.")
 
 
 if __name__ == "__main__":

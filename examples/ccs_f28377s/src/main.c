@@ -95,8 +95,20 @@ static void demo_prepare_cla_mailbox(dpc_f32_t ts)
     }
 }
 
+/* 真实 TMS320F28377S 芯片上电默认开启硬件看门狗，无需任何 SDK 头文件即可通过 WDCR 关闭。 */
+static void bsp_disable_watchdog(void)
+{
+#ifdef __TMS320C28XX__
+    volatile uint16_t *const wdcr = (volatile uint16_t *)0x007029u;
+    __eallow();
+    *wdcr = 0x0068u;
+    __edis();
+#endif
+}
+
 int main(void)
 {
+    bsp_disable_watchdog();
     g_dpck_version = dpc_version_get();
 
     const dpc_f32_t fs_hz = 100000.0f;

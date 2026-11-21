@@ -30,9 +30,13 @@ platform generate
 app create -name $app_name -platform $plat_name -domain standalone_domain -template {Empty Application(C)}
 importsources -name $app_name -path $app_src_dir
 
-app config -name $app_name -add include-path "${ws_dir}/${app_name}/src/dpck/include"
-app config -name $app_name -add compiler-misc "-std=c99 -O2 -Wall"
-app config -name $app_name -add libraries "m"
+foreach cfg {debug release} {
+    app config -name $app_name build-config $cfg
+    app config -name $app_name -add include-path {${workspace_loc:/${ProjName}/src/dpck/include}}
+    app config -name $app_name -add compiler-misc "-std=c99 -O2 -Wall"
+    app config -name $app_name -add libraries "m"
+}
+app config -name $app_name build-config debug
 
 app build -name $app_name
 

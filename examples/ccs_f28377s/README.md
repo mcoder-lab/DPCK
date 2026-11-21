@@ -11,16 +11,20 @@
 
 1. 打开 **Code Composer Studio 12.8.0**，选择任意工作空间；
 2. 点击顶部菜单 `Project → Import CCS Projects...`；
-3. 点击 `Browse...`，选择本仓库的 `examples/ccs_f28377s` 目录；
+3. 点击 `Browse...`，选择本仓库的 `examples/ccs_f28377s` 目录（或下方导出的独立目录 `build/ready_examples/ccs_f28377s_demo`）；本工程采用 **100% 自包含 `action="copy"`**（无 `DPCK_ROOT` 外部路径变量、无外链文件、无 C2000Ware 依赖），导入任意磁盘的工作空间后全部头文件、源文件与 `.cmd` 均完整复制进工程目录，零缺文件；
 4. 在列表中勾选 **`dpck_f28377s_demo`**，点击 **Finish**；
-5. 右键工程选择 **Build Project**（默认提供 `CPU1_RAM_Debug` 与 `CPU1_RAM_Release` 两套配置，均已开启 `--abi=eabi --c99 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcu2 --cla_support=cla1`）。
+5. 右键工程选择 **Build Project**（默认提供 `CPU1_RAM_Debug` 与 `CPU1_RAM_Release` 两套配置，均已开启 `--abi=eabi --c99 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcu2 --cla_support=cla1`，并在 `main()` 开头内置纯 C 硬件看门狗关闭，可直接 JTAG 下载至实板 RAM 运行）。
 
-> 若修改了 `config/f28377s_demo_defconfig` 裁剪配置，运行 `python -B examples/ccs_f28377s/sync_ccs_project.py` 即可自动刷新 `generated/L0/core/dpc_autoconf.h` 与 `.projectspec` 源文件列表。
+> 如需把示例工程整体拷到没有 DPCK 仓库的另一台电脑，直接运行：
+> ```sh
+> python -B examples/ccs_f28377s/sync_ccs_project.py --export-standalone build/ready_examples/ccs_f28377s_demo
+> ```
+> 即可产出完全独立的 `build/ready_examples/ccs_f28377s_demo/` 文件夹，直接用 CCS 12.8.0 导入该目录即可一键编译。
 
 ## 调试与波形导出
 
 1. 在 CCS Debug 视图运行至稳定后，可在 **Expressions** 窗口观察：
-   - `g_dpck_version`（`0x00010100` 表示 `v1.1.0`）
+   - `g_dpck_version`（`0x00010400` 表示 `v1.4.0`）
    - `g_dpck_demo_done`（完成标志 `0xC0DE1100`）
    - `g_dpck_final_vout` / `g_dpck_final_il` / `g_dpck_demo_faults`
 2. 在 **Memory Browser** 中定位 `g_dpck_scope_frame`，点击 **Save Memory** 保存 `g_dpck_scope_frame_words * 2` 个 16 位字为原始二进制 `ccs_scope.dpck`，再用 PC 上位机一键绘波形：
