@@ -542,5 +542,20 @@
 #if DPC_CFG_APP_BUCK
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
 #endif
+#if DPC_CFG_APP_FSBB
+#include "L3/app/power/dcdc/dpc_fsbb_f32.h"
+#endif
+#if DPC_CFG_APP_BUCK_IL
+#include "L3/app/power/dcdc/dpc_buck_il_f32.h"
+#endif
+#if DPC_CFG_APP_PSFB
+#include "L3/app/power/dcdc/dpc_psfb_f32.h"
+#endif
+#if DPC_CFG_APP_INV_1PH
+#include "L3/app/power/dcac/dpc_inv_1ph_f32.h"
+#endif
+#if DPC_CFG_APP_VSG_PCS
+#include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
+#endif
 
 #endif

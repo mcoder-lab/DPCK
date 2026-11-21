@@ -158,6 +158,18 @@ if(DPC_CFG_MOD_FSM AND DPC_CFG_MOD_RATEDIV AND DPC_CFG_MOD_PARAM_SHADOW AND
     add_test(NAME l3_app_common COMMAND dpck_app_common_tests)
 endif()
 
+# L3 数字电源扩展 5 拓扑（FSBB / 交错 Buck / PSFB / 单相逆变 / 三相构网 VSG-PCS）闭环与保护测试。
+if(DPC_CFG_APP_FSBB AND DPC_CFG_APP_BUCK_IL AND DPC_CFG_APP_PSFB AND
+   DPC_CFG_APP_INV_1PH AND DPC_CFG_APP_VSG_PCS)
+    add_executable(dpck_power_ext_tests test/unit/L3/app/power/test_dpc_power_ext.c)
+    target_include_directories(dpck_power_ext_tests PRIVATE test/support)
+    target_link_libraries(dpck_power_ext_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_power_ext_tests)
+    dpc_instrument(dpck_power_ext_tests)
+    dpc_test_fp_traps(dpck_power_ext_tests)
+    add_test(NAME l3_power_ext COMMAND dpck_power_ext_tests)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

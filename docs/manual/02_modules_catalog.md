@@ -5,7 +5,7 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 - **L0 核心与移植层**：统一数据类型、数值安全与跨平台数学后端；
 - **79 个独立可裁剪的 L1/L2 通用算法模块**（全部提供 `f32` 与 `f64` 双精度接口）；
 - **5 个 L3 公共运行框架模块**（状态机、多速率分频、无锁参数影子、电源时序、触发示波器）；
-- **11 个 L3 数字电源与电机参考应用** + **3 个电机专用可复用子模块** + **2 个 TI CLA 加速模块**。
+- **16 个 L3 数字电源与电机参考应用**（12 个数字电源拓扑 + 4 个电机应用）+ **3 个电机专用可复用子模块** + **2 个 TI CLA 加速模块**。
 
 所有模块均可单独勾选，也可在勾选 L3 应用时自动拉起其依赖的 L1/L2 模块。需要查看某个函数的完整参数说明时，直接点击左侧「**三、C API 参考手册**」中对应的头文件即可。
 
@@ -177,17 +177,22 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 
 勾选下列任一应用开关时，Kconfig 会自动启用其所需的 L1/L2 依赖模块：
 
-### 数字电源参考应用（7 个，`include/L3/app/power/`）
+### 数字电源参考应用（12 个，`include/L3/app/power/`）
 
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
 | `APP_BUCK` | `power/dcdc/dpc_buck_f32.h` | 同步 Buck：支持电压模式（2P2Z）与平均电流模式（双 PI）、软启动、过压/欠压/过流锁存 |
-| `APP_BOOST_PFC` | `power/pfc/dpc_boost_pfc_f32.h` | 单相桥式 Boost PFC：母线电压外环 + 电网同步平均电流内环 |
-| `APP_TOTEM_PFC` | `power/pfc/dpc_totem_pfc_f32.h` | 单相无桥图腾柱 PFC：过零工频桥臂换向状态机与安全互锁 |
+| `APP_FSBB` | `power/dcdc/dpc_fsbb_f32.h` | 四开关升降压（FSBB）：Buck / Buck-Boost / Boost 三区平滑无扰切换与双环控制 |
+| `APP_BUCK_IL` | `power/dcdc/dpc_buck_il_f32.h` | 多相交错并联 Buck（2–4 相）：公共电压外环、每相独立均流、L2 交错相位分配与动态切相/加相 |
+| `APP_PSFB` | `power/dcdc/dpc_psfb_f32.h` | 移相全桥隔离 DC-DC（PSFB）：移相双环、软启动、轻载 Burst 门控与原副边过流保护 |
 | `APP_DAB_SPS` | `power/dcdc/dpc_dab_sps_f32.h` | 隔离式双有源桥 DAB（单移相 SPS）：双向电压闭环、软启动与故障互锁 |
 | `APP_DAB_EPS` | `power/dcdc/dpc_dab_eps_f32.h` | 隔离式双有源桥 DAB（扩展移相 EPS）：保留 SPS 安全电压环，增加桥臂内移相自由度 |
 | `APP_LLC` | `power/dcdc/dpc_llc_f32.h` | 半桥 LLC 谐振变换器：高频安全软启动、PFM 电压闭环与轻载 Burst 切换 |
+| `APP_BOOST_PFC` | `power/pfc/dpc_boost_pfc_f32.h` | 单相桥式 Boost PFC：母线电压外环 + 电网同步平均电流内环 |
+| `APP_TOTEM_PFC` | `power/pfc/dpc_totem_pfc_f32.h` | 单相无桥图腾柱 PFC：过零工频桥臂换向状态机与安全互锁 |
+| `APP_INV_1PH` | `power/dcac/dpc_inv_1ph_f32.h` | 单相全桥逆变器：离网 PR 电压/电流双环 + 并网 SOGI-PLL 同步电流环（SPWM） |
 | `APP_GRID_TIE` | `power/dcac/dpc_grid_tie_f32.h` | 三相两电平并网逆变器：SRF-PLL、dq 解耦电流环、SVPWM 与 LCL 电容电流有源阻尼 |
+| `APP_VSG_PCS` | `power/dcac/dpc_vsg_pcs_f32.h` | 三相构网型逆变器 / 储能 PCS：VSG 摇摆方程、Q-V 下垂、虚拟阻抗、DSOGI-PLL 预同步与离并网切换 |
 
 ### 电机控制参考应用与子模块（`include/L3/app/motor/`）
 

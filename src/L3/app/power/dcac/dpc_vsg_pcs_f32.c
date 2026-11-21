@@ -1,0 +1,289 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_vsg_pcs_f32.c
+ *  @brief 三相构网型逆变器 / 储能 PCS（VSG + 虚拟阻抗 + 预同步 + 双环 SVPWM）实现。
+ */
+#include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
+#include "L0/core/dpc_finite.h"
+#include "L0/core/dpc_math_backend.h"
+#include "L1/math/dpc_basic_f32.h"
+#include <stddef.h>
+
+static uint32_t dpc_priv_vsg_finite(const dpc_vsg_pcs_cfg_f32_t *c)
+{
+    return (uint32_t)(dpc_isfinite_f32(c->ts) && dpc_isfinite_f32(c->omega_nom) && dpc_isfinite_f32(c->omega_min) &&
+                      dpc_isfinite_f32(c->omega_max) && dpc_isfinite_f32(c->v_nom) && dpc_isfinite_f32(c->v_min) &&
+                      dpc_isfinite_f32(c->v_max) && dpc_isfinite_f32(c->inertia_j) && dpc_isfinite_f32(c->damping_dp) &&
+                      dpc_isfinite_f32(c->droop_kq) && dpc_isfinite_f32(c->virt_r) && dpc_isfinite_f32(c->virt_l) &&
+                      dpc_isfinite_f32(c->filter_l) && dpc_isfinite_f32(c->power_tau) &&
+                      dpc_isfinite_f32(c->sync_kp_angle) && dpc_isfinite_f32(c->sync_kp_volt) &&
+                      dpc_isfinite_f32(c->sync_angle_tol) && dpc_isfinite_f32(c->sync_volt_tol) &&
+                      dpc_isfinite_f32(c->bus_min) && dpc_isfinite_f32(c->bus_trip) && dpc_isfinite_f32(c->vac_trip) &&
+                      dpc_isfinite_f32(c->current_trip) && dpc_isfinite_f32(c->current_limit) &&
+                      dpc_isfinite_f32(c->duty_guard));
+}
+
+static void dpc_priv_vsg_reset(dpc_vsg_pcs_f32_t *pcs)
+{
+    dpc_pi_reset_f32(&pcs->vd_pi, 0.0f);
+    dpc_pi_reset_f32(&pcs->vq_pi, 0.0f);
+    dpc_pi_reset_f32(&pcs->id_pi, 0.0f);
+    dpc_pi_reset_f32(&pcs->iq_pi, 0.0f);
+    dpc_lpf1_reset_f32(&pcs->p_lpf, 0.0f);
+    dpc_lpf1_reset_f32(&pcs->q_lpf, 0.0f);
+    dpc_dsogi_pll_reset_f32(&pcs->grid_pll);
+    pcs->omega    = pcs->omega_nom;
+    pcs->theta    = 0.0f;
+    pcs->sync_cnt = 0u;
+}
+
+dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_f32_t *cfg)
+{
+    if (pcs == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    static const dpc_vsg_pcs_f32_t empty = {0};
+    *pcs                                 = empty;
+    if ((cfg == NULL) || (dpc_priv_vsg_finite(cfg) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((cfg->ts < 1.0e-6f) || (cfg->ts > 1.0e-3f) || (cfg->omega_min <= 0.0f) ||
+        (cfg->omega_nom <= cfg->omega_min) || (cfg->omega_max <= cfg->omega_nom) || (cfg->omega_max > 1000.0f) ||
+        (cfg->v_nom < 10.0f) || (cfg->v_nom > 2000.0f) || (cfg->v_min <= 0.0f) || (cfg->v_min >= cfg->v_nom) ||
+        (cfg->v_max <= cfg->v_nom) || (cfg->v_max > 2.0f * cfg->v_nom) || (cfg->inertia_j < 1.0e-4f) ||
+        (cfg->inertia_j > 1.0e4f) || (cfg->damping_dp <= 0.0f) || (cfg->damping_dp > 1.0e6f) ||
+        (cfg->droop_kq < 0.0f) || (cfg->droop_kq > 1.0e3f) || (cfg->virt_r < 0.0f) || (cfg->virt_r > 100.0f) ||
+        (cfg->virt_l < 0.0f) || (cfg->virt_l > 1.0f) || (cfg->filter_l < 1.0e-6f) || (cfg->filter_l > 1.0f) ||
+        (cfg->power_tau < 1.0e-4f) || (cfg->power_tau > 1.0f) || (cfg->sync_kp_angle <= 0.0f) ||
+        (cfg->sync_kp_angle > 500.0f) || (cfg->sync_kp_volt < 0.0f) || (cfg->sync_kp_volt > 1.0f) ||
+        (cfg->sync_angle_tol <= 0.0f) || (cfg->sync_angle_tol > 0.5f) || (cfg->sync_volt_tol <= 0.0f) ||
+        (cfg->sync_volt_tol >= cfg->v_nom) ||
+        (cfg->sync_confirm < 10u) || (cfg->sync_confirm > 20000u) || (cfg->bus_min < 1.8f * cfg->v_nom) ||
+        (cfg->bus_trip <= cfg->bus_min) || (cfg->bus_trip > 1.0e6f) || (cfg->vac_trip <= cfg->v_max) ||
+        (cfg->vac_trip > 1.0e6f) || (cfg->current_limit <= 0.0f) || (cfg->current_trip <= cfg->current_limit) ||
+        (cfg->current_trip > 1.0e5f) || (cfg->duty_guard < 0.0f) || (cfg->duty_guard > 0.1f) ||
+        (cfg->v_pi.ts < cfg->ts) || (cfg->v_pi.ts > cfg->ts) || (cfg->i_pi.ts < cfg->ts) || (cfg->i_pi.ts > cfg->ts) ||
+        (cfg->grid_pll.srf.ts < cfg->ts) || (cfg->grid_pll.srf.ts > cfg->ts) ||
+        (dpc_pi_init_f32(&pcs->vd_pi, &cfg->v_pi) != DPC_OK) ||
+        (dpc_pi_init_f32(&pcs->vq_pi, &cfg->v_pi) != DPC_OK) ||
+        (dpc_pi_init_f32(&pcs->id_pi, &cfg->i_pi) != DPC_OK) ||
+        (dpc_pi_init_f32(&pcs->iq_pi, &cfg->i_pi) != DPC_OK) ||
+        (dpc_lpf1_init_f32(&pcs->p_lpf, cfg->power_tau, cfg->ts) != DPC_OK) ||
+        (dpc_lpf1_init_f32(&pcs->q_lpf, cfg->power_tau, cfg->ts) != DPC_OK) ||
+        (dpc_dsogi_pll_init_f32(&pcs->grid_pll, &cfg->grid_pll) != DPC_OK))
+    {
+        *pcs = empty;
+        return DPC_ERR_RANGE;
+    }
+
+    pcs->ts             = cfg->ts;
+    pcs->omega_nom      = cfg->omega_nom;
+    pcs->omega_min      = cfg->omega_min;
+    pcs->omega_max      = cfg->omega_max;
+    pcs->v_nom          = cfg->v_nom;
+    pcs->inv_v_nom      = 1.0f / cfg->v_nom;
+    pcs->v_min          = cfg->v_min;
+    pcs->v_max          = cfg->v_max;
+    pcs->inv_j_omega    = 1.0f / (cfg->inertia_j * cfg->omega_nom);
+    pcs->damping_dp     = cfg->damping_dp;
+    pcs->droop_kq       = cfg->droop_kq;
+    pcs->virt_r         = cfg->virt_r;
+    pcs->virt_x         = cfg->omega_nom * cfg->virt_l;
+    pcs->filter_l       = cfg->filter_l;
+    pcs->sync_kp_angle  = cfg->sync_kp_angle;
+    pcs->sync_kp_volt   = cfg->sync_kp_volt;
+    pcs->sync_angle_tol = cfg->sync_angle_tol;
+    pcs->sync_volt_tol  = cfg->sync_volt_tol;
+    pcs->bus_min        = cfg->bus_min;
+    pcs->bus_trip       = cfg->bus_trip;
+    pcs->vac_trip       = cfg->vac_trip;
+    pcs->i_trip         = cfg->current_trip;
+    pcs->i_limit        = cfg->current_limit;
+    pcs->guard          = cfg->duty_guard;
+    pcs->sync_confirm   = cfg->sync_confirm;
+    pcs->omega          = cfg->omega_nom;
+    pcs->theta          = 0.0f;
+    pcs->ready          = 1u;
+    return DPC_OK;
+}
+
+static uint32_t dpc_priv_vsg_check(const dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_t *in)
+{
+    uint32_t mask = 0u;
+    if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->enable > 1u) ||
+        (in->mode > DPC_VSG_MODE_GRID_TIED) || (dpc_isfinite_f32(in->vbus) == 0u) ||
+        (dpc_isfinite_f32(in->p_ref) == 0u) || (dpc_isfinite_f32(in->q_ref) == 0u) ||
+        (dpc_isfinite_f32(in->v_cap.a) == 0u) || (dpc_isfinite_f32(in->v_cap.b) == 0u) ||
+        (dpc_isfinite_f32(in->v_cap.c) == 0u) || (dpc_isfinite_f32(in->i_out.a) == 0u) ||
+        (dpc_isfinite_f32(in->i_out.b) == 0u) || (dpc_isfinite_f32(in->i_out.c) == 0u) ||
+        (dpc_isfinite_f32(in->v_grid.a) == 0u) || (dpc_isfinite_f32(in->v_grid.b) == 0u) ||
+        (dpc_isfinite_f32(in->v_grid.c) == 0u))
+    {
+        return DPC_FAULT_INPUT;
+    }
+    if ((in->vbus < pcs->bus_min) || (in->vbus > pcs->bus_trip))
+    {
+        mask |= DPC_FAULT_BUS;
+    }
+    if ((in->v_cap.a >= pcs->vac_trip) || (in->v_cap.a <= -pcs->vac_trip) || (in->v_cap.b >= pcs->vac_trip) ||
+        (in->v_cap.b <= -pcs->vac_trip) || (in->v_cap.c >= pcs->vac_trip) || (in->v_cap.c <= -pcs->vac_trip))
+    {
+        mask |= DPC_FAULT_OVERVOLTAGE;
+    }
+    if ((in->i_out.a >= pcs->i_trip) || (in->i_out.a <= -pcs->i_trip) || (in->i_out.b >= pcs->i_trip) ||
+        (in->i_out.b <= -pcs->i_trip) || (in->i_out.c >= pcs->i_trip) || (in->i_out.c <= -pcs->i_trip))
+    {
+        mask |= DPC_FAULT_OVERCURRENT;
+    }
+    return mask;
+}
+
+void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_t *in, dpc_vsg_pcs_out_f32_t *out)
+{
+    if (out == NULL)
+    {
+        return;
+    }
+    static const dpc_vsg_pcs_out_f32_t zero_out = {0};
+    *out                                        = zero_out;
+    if ((pcs == NULL) || (pcs->ready == 0u))
+    {
+        out->faults = DPC_FAULT_INPUT;
+        return;
+    }
+    if (in == NULL)
+    {
+        dpc_fault_set(&pcs->fault, DPC_FAULT_INPUT);
+        dpc_priv_vsg_reset(pcs);
+        pcs->armed  = 0u;
+        out->faults = pcs->fault.active;
+        return;
+    }
+
+    const uint32_t sample_fault = dpc_priv_vsg_check(pcs, in);
+    if (sample_fault != 0u)
+    {
+        dpc_fault_set(&pcs->fault, sample_fault);
+    }
+    pcs->armed = (in->enable == 1u) ? 1u : 0u;
+
+    if ((pcs->fault.active != 0u) || (pcs->armed == 0u))
+    {
+        dpc_priv_vsg_reset(pcs);
+        out->faults = pcs->fault.active;
+        return;
+    }
+
+    /* 1. αβ 瞬时有功/无功功率测量并一阶滤波 */
+    dpc_ab_f32_t v_ab;
+    dpc_ab_f32_t i_ab;
+    dpc_clarke_f32(&in->v_cap, &v_ab);
+    dpc_clarke_f32(&in->i_out, &i_ab);
+    const dpc_f32_t p_inst = 1.5f * (v_ab.alpha * i_ab.alpha + v_ab.beta * i_ab.beta);
+    const dpc_f32_t q_inst = 1.5f * (v_ab.beta * i_ab.alpha - v_ab.alpha * i_ab.beta);
+    const dpc_f32_t p_meas = dpc_lpf1_run_f32(&pcs->p_lpf, p_inst);
+    const dpc_f32_t q_meas = dpc_lpf1_run_f32(&pcs->q_lpf, q_inst);
+
+    /* 2. VSG 摇摆方程与 Q-V 无功下垂 */
+    dpc_f32_t sync_dw = 0.0f;
+    dpc_f32_t sync_dv = 0.0f;
+
+    if (in->mode == DPC_VSG_MODE_PRESYNC)
+    {
+        dpc_ab_f32_t vg_ab;
+        dpc_clarke_f32(&in->v_grid, &vg_ab);
+        const dpc_ab_f32_t vg_pu = {dpc_clamp_f32(vg_ab.alpha * pcs->inv_v_nom, -1.9f, 1.9f),
+                                    dpc_clamp_f32(vg_ab.beta * pcs->inv_v_nom, -1.9f, 1.9f)};
+        if ((dpc_dsogi_pll_run_f32(&pcs->grid_pll, &vg_pu) == DPC_OK) && (pcs->grid_pll.valid != 0u))
+        {
+            const dpc_f32_t ang_err = dpc_angle_diff_f32(pcs->grid_pll.pll.theta, pcs->theta);
+            const dpc_f32_t vg_mag  = pcs->v_nom *
+                dpc_port_sqrt_f32(pcs->grid_pll.positive.alpha * pcs->grid_pll.positive.alpha +
+                                  pcs->grid_pll.positive.beta * pcs->grid_pll.positive.beta);
+            const dpc_f32_t v_err   = vg_mag - pcs->v_nom;
+            sync_dw                 = dpc_clamp_f32(pcs->sync_kp_angle * ang_err, -20.0f, 20.0f);
+            sync_dv                 = pcs->sync_kp_volt * v_err;
+            out->sync_angle_err     = ang_err;
+            out->sync_volt_err      = v_err;
+            if ((ang_err > -pcs->sync_angle_tol) && (ang_err < pcs->sync_angle_tol) && (v_err > -pcs->sync_volt_tol) &&
+                (v_err < pcs->sync_volt_tol))
+            {
+                if (pcs->sync_cnt < pcs->sync_confirm)
+                {
+                    ++pcs->sync_cnt;
+                }
+            }
+            else
+            {
+                pcs->sync_cnt = 0u;
+            }
+        }
+        else
+        {
+            pcs->sync_cnt = 0u;
+        }
+        out->sync_ready = (pcs->sync_cnt >= pcs->sync_confirm) ? 1u : 0u;
+    }
+    else
+    {
+        pcs->sync_cnt   = 0u;
+        out->sync_ready = (in->mode == DPC_VSG_MODE_GRID_TIED) ? 1u : 0u;
+    }
+
+    const dpc_f32_t domega = ((in->p_ref - p_meas) - pcs->damping_dp * (pcs->omega - pcs->omega_nom)) *
+                             pcs->inv_j_omega;
+    pcs->omega = dpc_clamp_f32(pcs->omega + pcs->ts * domega, pcs->omega_min, pcs->omega_max);
+    const dpc_f32_t w_eff = dpc_clamp_f32(pcs->omega + sync_dw, pcs->omega_min, pcs->omega_max);
+    pcs->theta            = dpc_angle_wrap_0_2pi_f32(pcs->theta + w_eff * pcs->ts);
+
+    const dpc_f32_t e_mag = dpc_clamp_f32(pcs->v_nom + pcs->droop_kq * (in->q_ref - q_meas) + sync_dv, pcs->v_min,
+                                          pcs->v_max);
+
+    /* 3. 虚拟阻抗 + dq 电压外环 + 限幅 dq 电流内环 + ωL 解耦 */
+    dpc_sincos_f32_t trig;
+    dpc_dq_f32_t     v_dq;
+    dpc_dq_f32_t     i_dq;
+    dpc_trig_sincos_f32(pcs->theta, &trig);
+    dpc_park_f32(&v_ab, &trig, &v_dq);
+    dpc_park_f32(&i_ab, &trig, &i_dq);
+
+    const dpc_f32_t vd_ref = e_mag - pcs->virt_r * i_dq.d + pcs->virt_x * i_dq.q;
+    const dpc_f32_t vq_ref = -pcs->virt_r * i_dq.q - pcs->virt_x * i_dq.d;
+
+    const dpc_f32_t id_ref = dpc_clamp_f32(dpc_pi_run_f32(&pcs->vd_pi, vd_ref - v_dq.d), -pcs->i_limit, pcs->i_limit);
+    const dpc_f32_t iq_ref = dpc_clamp_f32(dpc_pi_run_f32(&pcs->vq_pi, vq_ref - v_dq.q), -pcs->i_limit, pcs->i_limit);
+
+    const dpc_f32_t wl     = w_eff * pcs->filter_l;
+    const dpc_f32_t vd_cmd = dpc_pi_run_f32(&pcs->id_pi, id_ref - i_dq.d) + v_dq.d - wl * i_dq.q;
+    const dpc_f32_t vq_cmd = dpc_pi_run_f32(&pcs->iq_pi, iq_ref - i_dq.q) + v_dq.q + wl * i_dq.d;
+
+    const dpc_f32_t    inv_vbus = 1.0f / in->vbus;
+    const dpc_dq_f32_t v_norm   = {vd_cmd * inv_vbus, vq_cmd * inv_vbus};
+    dpc_ab_f32_t       v_ab_norm;
+    dpc_park_inv_f32(&v_norm, &trig, &v_ab_norm);
+    dpc_svpwm_run_f32(&v_ab_norm, pcs->guard, &out->duty);
+
+    out->omega      = w_eff;
+    out->theta      = pcs->theta;
+    out->v_mag_ref  = e_mag;
+    out->p_meas     = p_meas;
+    out->q_meas     = q_meas;
+    out->pwm_enable = 1u;
+    out->faults     = 0u;
+}
+
+dpc_status_t dpc_vsg_pcs_clear_f32(dpc_vsg_pcs_f32_t *pcs)
+{
+    if (pcs == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((pcs->ready == 0u) || (pcs->armed != 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    dpc_fault_clear(&pcs->fault, pcs->fault.active);
+    dpc_priv_vsg_reset(pcs);
+    return DPC_OK;
+}

@@ -1,0 +1,184 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_fsbb_f32.c
+ *  @brief 四开关升降压变换器（FSBB）三区平滑切换、双环控制与故障锁存实现。
+ */
+#include "L3/app/power/dcdc/dpc_fsbb_f32.h"
+#include "L0/core/dpc_finite.h"
+#include <stddef.h>
+
+static uint32_t dpc_priv_fsbb_finite(const dpc_fsbb_cfg_f32_t *cfg)
+{
+    return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->slew) && dpc_isfinite_f32(cfg->v_in_min) &&
+                      dpc_isfinite_f32(cfg->v_in_max) && dpc_isfinite_f32(cfg->v_out_trip) &&
+                      dpc_isfinite_f32(cfg->current_trip) && dpc_isfinite_f32(cfg->duty_min) &&
+                      dpc_isfinite_f32(cfg->duty_buck_max) && dpc_isfinite_f32(cfg->duty_boost_max) &&
+                      dpc_isfinite_f32(cfg->blend_band));
+}
+
+static void dpc_priv_fsbb_reset(dpc_fsbb_f32_t *fsbb)
+{
+    dpc_pi_reset_f32(&fsbb->outer, 0.0f);
+    dpc_pi_reset_f32(&fsbb->inner, 0.0f);
+    dpc_softstart_reset_f32(&fsbb->start, 0.0f);
+}
+
+dpc_status_t dpc_fsbb_init_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_cfg_f32_t *cfg)
+{
+    if (fsbb == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    static const dpc_fsbb_f32_t empty = {0};
+    *fsbb                             = empty;
+    if ((cfg == NULL) || (dpc_priv_fsbb_finite(cfg) == 0u))
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_f32_t u_cap = 1.0f + cfg->duty_boost_max;
+    if ((cfg->ts < 1.0e-6f) || (cfg->ts > 1.0e-3f) || (cfg->slew <= 0.0f) || (cfg->slew > 1.0e6f) ||
+        (cfg->v_in_min < 1.0e-3f) || (cfg->v_in_max <= cfg->v_in_min) || (cfg->v_in_max > 1.0e6f) ||
+        (cfg->v_out_trip <= 0.0f) || (cfg->v_out_trip > 1.0e6f) || (cfg->current_trip <= 0.0f) ||
+        (cfg->current_trip > 1.0e6f) || (cfg->duty_min < 0.0f) || (cfg->duty_min > 0.2f) ||
+        (cfg->duty_buck_max < 0.8f) || (cfg->duty_buck_max > 1.0f) || (cfg->duty_boost_max < 0.1f) ||
+        (cfg->duty_boost_max > 0.85f) || (cfg->blend_band < 0.02f) || (cfg->blend_band > 0.25f) ||
+        ((1.0f - cfg->blend_band) <= cfg->duty_min) || (cfg->blend_band > cfg->duty_boost_max) ||
+        (cfg->outer.ts < cfg->ts) || (cfg->outer.ts > cfg->ts) || (cfg->inner.ts < cfg->ts) ||
+        (cfg->inner.ts > cfg->ts) || (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) ||
+        (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > u_cap) ||
+        (dpc_pi_init_f32(&fsbb->outer, &cfg->outer) != DPC_OK) ||
+        (dpc_pi_init_f32(&fsbb->inner, &cfg->inner) != DPC_OK) ||
+        (dpc_softstart_init_f32(&fsbb->start, cfg->slew, cfg->ts) != DPC_OK))
+    {
+        *fsbb = empty;
+        return DPC_ERR_RANGE;
+    }
+
+    fsbb->v_in_min    = cfg->v_in_min;
+    fsbb->v_in_max    = cfg->v_in_max;
+    fsbb->v_out_trip  = cfg->v_out_trip;
+    fsbb->i_trip      = cfg->current_trip;
+    fsbb->d_min       = cfg->duty_min;
+    fsbb->d_buck_max  = cfg->duty_buck_max;
+    fsbb->d_boost_max = cfg->duty_boost_max;
+    fsbb->band        = cfg->blend_band;
+    fsbb->inv_2band   = 0.5f / cfg->blend_band;
+    fsbb->ready       = 1u;
+    return DPC_OK;
+}
+
+static uint32_t dpc_priv_fsbb_check(const dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in)
+{
+    uint32_t mask = 0u;
+    if ((in->sample_valid != 1u) || (in->enable > 1u) || (dpc_isfinite_f32(in->vin) == 0u) ||
+        (dpc_isfinite_f32(in->vout) == 0u) || (dpc_isfinite_f32(in->il) == 0u) ||
+        (dpc_isfinite_f32(in->reference) == 0u) || (in->reference < 0.0f) || (in->reference >= fsbb->v_out_trip))
+    {
+        return DPC_FAULT_INPUT;
+    }
+    if ((in->vin < fsbb->v_in_min) || (in->vin > fsbb->v_in_max))
+    {
+        mask |= DPC_FAULT_BUS;
+    }
+    if ((in->vout >= fsbb->v_out_trip) || (in->vout < -0.5f))
+    {
+        mask |= DPC_FAULT_OVERVOLTAGE;
+    }
+    if ((in->il >= fsbb->i_trip) || (in->il <= -fsbb->i_trip))
+    {
+        mask |= DPC_FAULT_OVERCURRENT;
+    }
+    return mask;
+}
+
+void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, dpc_fsbb_out_f32_t *out)
+{
+    if (out == NULL)
+    {
+        return;
+    }
+    static const dpc_fsbb_out_f32_t zero_out = {0};
+    *out                                     = zero_out;
+    if ((fsbb == NULL) || (fsbb->ready == 0u))
+    {
+        out->faults = DPC_FAULT_INPUT;
+        return;
+    }
+    if (in == NULL)
+    {
+        dpc_fault_set(&fsbb->fault, DPC_FAULT_INPUT);
+        dpc_priv_fsbb_reset(fsbb);
+        fsbb->armed = 0u;
+        out->faults = fsbb->fault.active;
+        return;
+    }
+
+    const uint32_t sample_fault = dpc_priv_fsbb_check(fsbb, in);
+    if (sample_fault != 0u)
+    {
+        dpc_fault_set(&fsbb->fault, sample_fault);
+    }
+    fsbb->armed = (in->enable == 1u) ? 1u : 0u;
+
+    if ((fsbb->fault.active != 0u) || (fsbb->armed == 0u))
+    {
+        dpc_priv_fsbb_reset(fsbb);
+        out->faults = fsbb->fault.active;
+        return;
+    }
+
+    const dpc_f32_t v_ref = dpc_softstart_run_f32(&fsbb->start, in->reference, 1u);
+    const dpc_f32_t i_ref = dpc_pi_run_f32(&fsbb->outer, v_ref - in->vout);
+    const dpc_f32_t u     = dpc_pi_run_f32(&fsbb->inner, i_ref - in->il);
+
+    const dpc_f32_t u_lo = 1.0f - fsbb->band;
+    const dpc_f32_t u_hi = 1.0f + fsbb->band;
+    dpc_f32_t       d_bk;
+    dpc_f32_t       d_bs;
+    uint32_t        region;
+
+    if (u <= u_lo)
+    {
+        region = DPC_FSBB_REGION_BUCK;
+        d_bk   = (u < fsbb->d_min) ? fsbb->d_min : u;
+        d_bs   = 0.0f;
+    }
+    else if (u < u_hi)
+    {
+        /* 线性重叠过渡区：在 u = 1-band 与 u = 1+band 两端严格连续，消除模式切换抖动。 */
+        const dpc_f32_t t = (u - u_lo) * fsbb->inv_2band;
+        region            = DPC_FSBB_REGION_BUCK_BOOST;
+        d_bk              = u_lo + t * (fsbb->d_buck_max - u_lo);
+        d_bs              = t * fsbb->band;
+    }
+    else
+    {
+        const dpc_f32_t raw_bs = u - 1.0f;
+        region                 = DPC_FSBB_REGION_BOOST;
+        d_bk                   = fsbb->d_buck_max;
+        d_bs                   = (raw_bs > fsbb->d_boost_max) ? fsbb->d_boost_max : raw_bs;
+    }
+
+    out->duty_buck   = d_bk;
+    out->duty_boost  = d_bs;
+    out->control_u   = u;
+    out->ramp_ref    = v_ref;
+    out->current_ref = i_ref;
+    out->region      = region;
+    out->pwm_enable  = 1u;
+    out->faults      = 0u;
+}
+
+dpc_status_t dpc_fsbb_clear_f32(dpc_fsbb_f32_t *fsbb)
+{
+    if (fsbb == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((fsbb->ready == 0u) || (fsbb->armed != 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    dpc_fault_clear(&fsbb->fault, fsbb->fault.active);
+    dpc_priv_fsbb_reset(fsbb);
+    return DPC_OK;
+}

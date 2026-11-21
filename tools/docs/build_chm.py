@@ -706,7 +706,7 @@ def main():
     <p>跨平台数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
     <table class="hero-grid"><tr>
       <td><span class="hero-num">79</span>L1/L2 通用算法模块（f32/f64）</td>
-      <td><span class="hero-num">5 + 11</span>L3 公共框架与电源/电机应用</td>
+      <td><span class="hero-num">5 + 16</span>L3 公共框架与电源/电机应用</td>
       <td><span class="hero-num">{api_count}</span>C 头文件 API 参考页</td>
       <td><span class="hero-num">168/168</span>Zynq-7020 实板 PS-only 通过</td>
     </tr></table>

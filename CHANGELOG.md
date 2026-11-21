@@ -4,6 +4,28 @@
 
 ---
 
+## [1.2.0] - 2026-11-21
+
+L3 数字电源应用层主线扩展：新增 **5 个工业级数字电源拓扑模块**（四开关升降压 FSBB、2–4 相交错均流 Buck、移相全桥 PSFB、单相离/并网逆变器、三相构网型逆变器 / 储能 PCS），使 L3 数字电源应用由 7 个扩充至 **12 个**（总 L3 应用达 **16 个**），全部独立 Kconfig 可裁剪并通过物理平均模型闭环 SIL 与四平台交叉回归。
+
+### 新增（Added）
+
+- **L3 数字电源拓扑扩展（`include/L3/app/power/` & `src/L3/app/power/`）**
+  - `APP_FSBB`（`dpc_fsbb_f32`）：四开关升降压变换器，统一控制量与 Buck / Buck-Boost / Boost 三区 C⁰ 平滑重叠切换、电压/电感电流双环、软启动与锁存故障保护。
+  - `APP_BUCK_IL`（`dpc_buck_il_f32`）：2–4 相交错并联 Buck，公共电压外环、每相独立均流内环、L2 `dpc_interleave_f32` 均匀相位重排，以及“重载瞬态快加相 + 轻载防抖减相”动态相数管理。
+  - `APP_PSFB`（`dpc_psfb_f32`）：移相全桥隔离 DC-DC，电压/电流双环移相输出、软启动、轻载 `dpc_burst_f32` 迟滞休眠与原副边双侧过流/互锁保护。
+  - `APP_INV_1PH`（`dpc_inv_1ph_f32`）：单相全桥逆变器，支持离网模式（`dpc_sinegen` + PR 电压/电流双环）与并网模式（`dpc_sogi_pll` 锁定确认 + 有功/无功电流 PR 环），输出单极性/双极性 SPWM。
+  - `APP_VSG_PCS`（`dpc_vsg_pcs_f32`）：三相构网型逆变器 / 储能 PCS，含 VSG 摇摆方程、Q-V 无功下垂、dq 虚拟阻抗、`dpc_dsogi_pll` PCC 正序预同步（`sync_ready` 同期判据）及双环 SVPWM。
+- **验证与文档**
+  - 新增 `test/unit/L3/app/power/test_dpc_power_ext.c`（CTest `l3_power_ext`，覆盖 5 个拓扑物理平均模型闭环、三区切换、不对称 DCR 均流与切相/加相、Burst 休眠、并网 SOGI-PLL 锁相注入、VSG 频率下垂与预同步及全量故障注入/恢复）。
+  - 新增算法参考文档 [docs/algorithms/L3/app/power_ext.md](docs/algorithms/L3/app/power_ext.md)，同步更新用户手册 [02_modules_catalog.md](docs/manual/02_modules_catalog.md) 与离线 CHM（116 个 C API 参考页）。
+
+### 变更（Changed）
+
+- 版本号升级至 `1.2.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`；`dpc_version_get() == 0x00010200`），保持 `1.x` 公开 C API 完全向后兼容。
+
+---
+
 ## [1.1.0] - 2026-11-21
 
 聚焦工程落地与调试效率：交付面向 **Xilinx Vitis 2021.1**（基于 `fpga/test_002.xsa`）与 **TI Code Composer Studio 12.8.0**（C28x + CLA1）的原生可打开示例工程、两套 Host 端到端 CMake 闭环示例、跨平台轻量调试帧协议与 Python 示波/扫频/调参上位机工具链，并将示例与 `cppcheck` 静态分析接入 CI。

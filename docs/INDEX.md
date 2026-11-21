@@ -1,6 +1,6 @@
-# DPCK 文档总导航（v1.1.0）
+# DPCK 文档总导航（v1.2.0）
 
-本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.1.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部 111 个头文件 C API 参考，不包含内部过程归档。
+本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.2.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部头文件 C API 参考，不包含内部过程归档。
 
 ---
 
@@ -39,7 +39,7 @@
 
 - L0/L1：[L0 基础契约](algorithms/L0/core/foundations.md) · [L1 数学公式](algorithms/L1/math/b2.md) · [L1 DSP 公式](algorithms/L1/dsp/b3.md)
 - L2：[控制器与参考](algorithms/L2/ctrl/b4.md) · [并联 PI](algorithms/L2/ctrl/controller/pi.md) · [测量与保护](algorithms/L2/pe/b5.md) · [同步与观测器](algorithms/L2/ctrl/observer/b6.md) · [通用调制](algorithms/L2/pe/b7.md)
-- L3：[L3 公共运行框架设计](algorithms/L3/app/common.md) · [M1 应用](algorithms/m1.md) · [M2 电网](algorithms/m2_grid.md) · [M2 扩展](algorithms/m2.md) · [M3 DAB](algorithms/m3.md) · [M3 全量](algorithms/m3_full.md)
+- L3：[L3 公共运行框架设计](algorithms/L3/app/common.md) · [L3 电源拓扑扩展（FSBB/交错/PSFB/单相逆变/VSG-PCS）](algorithms/L3/app/power_ext.md) · [M1 应用](algorithms/m1.md) · [M2 电网](algorithms/m2_grid.md) · [M2 扩展](algorithms/m2.md) · [M3 DAB](algorithms/m3.md) · [M3 全量](algorithms/m3_full.md)
 
 ### 开发路线与历史阶段验收记录（`docs/development/` & `docs/verification/`）
 

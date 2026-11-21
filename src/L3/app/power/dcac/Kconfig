@@ -12,4 +12,29 @@ config APP_GRID_TIE
       有界 LVRT/HVRT 无功优先响应。必须有外部防孤岛
       接触器、硬件快速保护与实际电网规范合规系统。
 
+config APP_INV_1PH
+    bool "单相逆变器（离网 PR 双环 / 并网 SOGI-PLL）"
+    select MOD_PR
+    select MOD_SOGI_PLL
+    select MOD_SPWM
+    select MOD_SINEGEN
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      支持离网 PR 电压/电流双环与并网 SOGI-PLL 同步电流环，
+      输出单相双极性/单极性 SPWM 归一化占空比与锁存保护。
+
+config APP_VSG_PCS
+    bool "三相构网型逆变器 / 储能 PCS（VSG + 预同步）"
+    select MOD_DSOGI_PLL
+    select MOD_PI
+    select MOD_LPF1
+    select MOD_SVPWM
+    select MOD_TRANSFORM
+    select MOD_ANGLE
+    select MOD_FAULT
+    help
+      虚拟同步机（VSG）摇摆方程、Q-V 无功下垂、虚拟阻抗、DSOGI-PLL 预同步与
+      dq 电压/电流双环 SVPWM。同期合闸与并网保护由外部继电器和硬件独立保证。
+
 endmenu

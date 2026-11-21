@@ -1,6 +1,6 @@
-# DPCK（Digital Power Conversion Kit）v1.1.0
+# DPCK（Digital Power Conversion Kit）v1.2.0
 
-> **版本**：`v1.1.0` · **许可证**：Apache-2.0 · **标准**：C99（目标兼容 MISRA C:2012）
+> **版本**：`v1.2.0` · **许可证**：Apache-2.0 · **标准**：C99（目标兼容 MISRA C:2012）
 
 **DPCK** 是面向数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）的跨平台 **C99 实时算法库**。全库零动态内存分配、面向硬实时中断确定性设计、单一 Kconfig 配置源驱动按需裁剪，并提供 `f32` 主源与自动生成的 `f64` 镜像。
 
@@ -22,12 +22,12 @@
 | **L0 核心与移植层** | `include/L0/core` · `src/L0/core` · `port/` | ABI、非有限值/次正规数数值保护、数学后端（`libm` / 多项式 / VFPv3 / TMU0）、内存屏障、版本与配置 SHA-256 哈希 |
 | **L1 基础算法（23 模块）** | `include/L1/{math,dsp}` · `src/L1/` | 数学/三角/查表/多项式/矩阵/Welford 统计；Clarke/Park、LPF1/HPF1、Biquad、FIR、滑动平均、中值、Goertzel/SDFT、对称分量 |
 | **L2 通用控制与电力电子（56 模块）** | `include/L2/{ctrl,pe}` · `src/L2/` | PI/2DOF PID/2P2Z/3P3Z/PR/Notch/重复/ADRC/SMC/无差拍/斜坡/S曲线/软启动；SOGI/SRF/DSOGI/DDSRF-PLL、ATO/SMO/Flux/EKF/DOB/FRA；SVPWM/SPWM/DPWM/THI/过调制/死区/SPS/EPS/PFM/交错/Burst/Dither；ADC/RMS/功率/电能/THD/NTC/I²t/故障锁存 |
-| **L3 公共框架与应用（5 + 11）** | `include/L3/app/` · `src/L3/app/` | 公共运行框架（FSM、RateDiv、ParamShadow、Seq、Scope）；7 个电源应用（Buck、Boost/图腾柱 PFC、DAB SPS/EPS、LLC、三相并网）与 4 个电机应用（编码器/Hall/SMO FOC 与参数自辨识） |
+| **L3 公共框架与应用（5 + 16）** | `include/L3/app/` · `src/L3/app/` | 公共运行框架（FSM、RateDiv、ParamShadow、Seq、Scope）；12 个电源应用（Buck、FSBB 四开关升降压、多相交错 Buck、PSFB 移相全桥、Boost/图腾柱 PFC、DAB SPS/EPS、LLC、单相离/并网逆变、三相并网、三相构网 VSG/PCS）与 4 个电机应用 |
 | **离线工具与绑定** | `tools/` · `bindings/python/` | Kconfig 配置与 CCS/Vitis 源码导出、纯 Python 补偿器综合（`dpck_tools.design`）、Python `ctypes` 实时联合仿真、CHM 手册与发布打包 |
 
 ---
 
-## 目标平台与验证矩阵（v1.1.0）
+## 目标平台与验证矩阵（v1.2.0）
 
 | 目标平台 | 工具链 / 环境 | 验证状态 | 关键证据 |
 |---|---|---|---|
