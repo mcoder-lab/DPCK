@@ -218,6 +218,15 @@
 #if DPC_CFG_MOD_DITHER
 #include "L2/pe/modulation/dpc_dither_f32.h"
 #endif
+#if DPC_CFG_MOD_QMATH
+#include "L1/math/dpc_qmath.h"
+#endif
+#if DPC_CFG_MOD_PI_Q31
+#include "L2/ctrl/controller/dpc_pi_q31.h"
+#endif
+#if DPC_CFG_MOD_SVPWM_Q15
+#include "L2/pe/modulation/dpc_svpwm_q15.h"
+#endif
 #if DPC_CFG_MOD_NTC
 #include "L2/pe/measure/dpc_ntc_f32.h"
 #endif
@@ -1010,6 +1019,41 @@ static int dpc_probe_mod_dither(void)
 }
 #endif
 
+#if DPC_CFG_MOD_QMATH
+static int dpc_probe_mod_qmath(void)
+{
+    dpc_sincos_q15_t sc;
+    dpc_trig_sincos_q15(16384u, &sc);
+    return ((sc.sin >= 32765) && (sc.cos >= -2) && (sc.cos <= 2)) ? 0 : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_PI_Q31
+static int dpc_probe_mod_pi_q31(void)
+{
+    const dpc_pi_cfg_q31_t cfg = {1073741824L, 214748364L, 0u, 0u, -DPC_Q31_MAX, DPC_Q31_MAX};
+    dpc_pi_q31_t           pi;
+    if (dpc_pi_init_q31(&pi, &cfg) != DPC_OK)
+    {
+        return 1;
+    }
+    return (dpc_pi_run_q31(&pi, 1000000L) > 500000L) ? 0 : 1;
+}
+#endif
+
+#if DPC_CFG_MOD_SVPWM_Q15
+static int dpc_probe_mod_svpwm_q15(void)
+{
+    const dpc_ab_q15_t  ab = {0, 0};
+    dpc_svpwm_out_q15_t out;
+    if (dpc_svpwm_step_q15(&ab, &out) != DPC_OK)
+    {
+        return 1;
+    }
+    return ((out.da == DPC_Q15_ONE_HALF) && (out.db == DPC_Q15_ONE_HALF) && (out.dc == DPC_Q15_ONE_HALF)) ? 0 : 1;
+}
+#endif
+
 #if DPC_CFG_MOD_2P2Z || \
     DPC_CFG_MOD_3P3Z || \
     DPC_CFG_MOD_PR || \
@@ -1277,6 +1321,15 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_DITHER
     {"MOD_DITHER", dpc_probe_mod_dither},
+#endif
+#if DPC_CFG_MOD_QMATH
+    {"MOD_QMATH", dpc_probe_mod_qmath},
+#endif
+#if DPC_CFG_MOD_PI_Q31
+    {"MOD_PI_Q31", dpc_probe_mod_pi_q31},
+#endif
+#if DPC_CFG_MOD_SVPWM_Q15
+    {"MOD_SVPWM_Q15", dpc_probe_mod_svpwm_q15},
 #endif
 };
 

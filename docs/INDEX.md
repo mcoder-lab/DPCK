@@ -16,6 +16,7 @@
 | 6 | [6. L1/L2 核心算法原理与工程整定详解](manual/06_l1_l2_algorithm_reference.md) | 每个 L1/L2 算法背后的公式、离散化边界、选型指南与参数整定方法 |
 | 7 | [7. L3 公共框架与电源/新能源/电机应用详解](manual/07_l3_application_reference.md) | 5 个框架与 24 个电源/新能源/电机应用的闭环结构、调用时序与硬件边界 |
 | 8 | [8. 离线补偿器设计与 Python 仿真](verification/design_and_bindings.md) | 如何用纯 Python 算好 Type II/III/PI 参数并先在 PC 上联合仿真？ |
+| 9 | [9. 性能基准与 CPU 周期预算](manual/08_performance_benchmarks.md) | 23 个 L1/L2/L3 与 Q15/Q31 核心热路径实测耗时与周期数 |
 
 ### 目标平台移植、实板验证与合规声明
 

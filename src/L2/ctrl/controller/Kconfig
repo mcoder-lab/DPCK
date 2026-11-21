@@ -72,6 +72,12 @@ config MOD_SMC
     help
       固定厚度 sat 边界层，离散滑模面与限幅积分保护。
 
+config MOD_PI_Q31
+    bool "Q31 定点并联 PI 控制器（PI Q31）"
+    select MOD_QMATH
+    help
+      零浮点 64 位累加 Q31 PI，支持缩放移位增益、条件积分抗饱和与无扰在线改参。
+
 config CLA_MOD_PI
     bool "在 CLA 上构建 PI"
     depends on ENABLE_CLA

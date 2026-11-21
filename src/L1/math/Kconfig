@@ -52,4 +52,9 @@ config MOD_STAT
     help
       CPU 后台统计，Welford 均值、方差、极值及溢出边界。
 
+config MOD_QMATH
+    bool "Q15/Q31 定点基础数学与坐标变换（QMath）"
+    help
+      零浮点饱和 Q15/Q31 算术、四分之一波正余弦查表插值及 Clarke/Park/反 Park 变换。
+
 endmenu

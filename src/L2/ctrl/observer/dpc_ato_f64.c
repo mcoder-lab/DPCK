@@ -21,7 +21,7 @@ dpc_status_t dpc_ato_init_f64(dpc_ato_f64_t *ato, const dpc_ato_cfg_f64_t *cfg)
         return DPC_ERR_PARAM;
     }
     if ((cfg->ts < 1.0e-6) || (cfg->ts > 1.0e-3) || (cfg->kp < 0.0) || (cfg->kp > 1.0e5) || (cfg->ki < 0.0) ||
-        (cfg->ki > 1.0e6) || (cfg->speed_limit <= 0.0) || (cfg->speed_limit > 1000.0))
+        (cfg->ki > 1.0e6) || (cfg->speed_limit <= 0.0) || (cfg->speed_limit > 1.0e5))
     {
         return DPC_ERR_RANGE;
     }

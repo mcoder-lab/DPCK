@@ -16,7 +16,7 @@ dpc_status_t dpc_rms_init_f32(dpc_rms_f32_t *rms, dpc_f32_t ts, dpc_f32_t tau)
 
 dpc_f32_t dpc_rms_value_f32(const dpc_rms_f32_t *rms)
 {
-    return dpc_port_sqrt_f32(rms->square.out);
+    return dpc_port_sqrt_fast_f32(rms->square.out);
 }
 #include "L0/core/dpc_finite.h"
 
@@ -74,7 +74,7 @@ dpc_status_t dpc_rms_window_read_f32(const dpc_rms_window_f32_t *rms, dpc_f32_t 
         return DPC_ERR_STATE;
     }
     const dpc_f32_t mean = rms->square_sum * rms->inv_window;
-    *value = dpc_port_sqrt_f32((mean > 0.0f) ? mean : 0.0f);
+    *value = dpc_port_sqrt_fast_f32((mean > 0.0f) ? mean : 0.0f);
     return DPC_OK;
 }
 
@@ -137,6 +137,6 @@ dpc_status_t dpc_rms_cycle_read_f32(const dpc_rms_cycle_f32_t *rms, dpc_f32_t *v
     {
         return DPC_ERR_STATE;
     }
-    *value = dpc_port_sqrt_f32((rms->mean > 0.0f) ? rms->mean : 0.0f);
+    *value = dpc_port_sqrt_fast_f32((rms->mean > 0.0f) ? rms->mean : 0.0f);
     return DPC_OK;
 }

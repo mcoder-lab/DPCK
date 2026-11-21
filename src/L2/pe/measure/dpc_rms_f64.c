@@ -17,7 +17,7 @@ dpc_status_t dpc_rms_init_f64(dpc_rms_f64_t *rms, dpc_f64_t ts, dpc_f64_t tau)
 
 dpc_f64_t dpc_rms_value_f64(const dpc_rms_f64_t *rms)
 {
-    return dpc_port_sqrt_f64(rms->square.out);
+    return dpc_port_sqrt_fast_f64(rms->square.out);
 }
 #include "L0/core/dpc_finite.h"
 
@@ -75,7 +75,7 @@ dpc_status_t dpc_rms_window_read_f64(const dpc_rms_window_f64_t *rms, dpc_f64_t 
         return DPC_ERR_STATE;
     }
     const dpc_f64_t mean = rms->square_sum * rms->inv_window;
-    *value = dpc_port_sqrt_f64((mean > 0.0) ? mean : 0.0);
+    *value = dpc_port_sqrt_fast_f64((mean > 0.0) ? mean : 0.0);
     return DPC_OK;
 }
 
@@ -138,6 +138,6 @@ dpc_status_t dpc_rms_cycle_read_f64(const dpc_rms_cycle_f64_t *rms, dpc_f64_t *v
     {
         return DPC_ERR_STATE;
     }
-    *value = dpc_port_sqrt_f64((rms->mean > 0.0) ? rms->mean : 0.0);
+    *value = dpc_port_sqrt_fast_f64((rms->mean > 0.0) ? rms->mean : 0.0);
     return DPC_OK;
 }

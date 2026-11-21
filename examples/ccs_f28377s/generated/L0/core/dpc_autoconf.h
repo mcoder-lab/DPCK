@@ -2,7 +2,7 @@
 /* 由 tools/kconfig/dpc_kconfig.py 生成。 */
 #ifndef DPC_AUTOCONF_H
 #define DPC_AUTOCONF_H
-#define DPC_CONFIG_SHA256 "e4cf07f4a73eaf3d262d8dfac6af87e0488de079124987d220d6bd0cf570c352"
+#define DPC_CONFIG_SHA256 "a1ed10fa9f6cc2d6c55fb910658f7a89dde4b2ed35639d5dff508357cd06fa74"
 #define DPC_CFG_APP_BIDIR_DCDC 0
 #define DPC_CFG_APP_BOOST_PFC 0
 #define DPC_CFG_APP_BUCK 1
@@ -61,6 +61,7 @@
 #define DPC_CFG_MOD_ADC_CAL 0
 #define DPC_CFG_MOD_ADRC 0
 #define DPC_CFG_MOD_ANGLE 1
+#define DPC_CFG_MOD_APP_COMMON 0
 #define DPC_CFG_MOD_ATO 0
 #define DPC_CFG_MOD_BASIC 1
 #define DPC_CFG_MOD_BIQUAD 0
@@ -112,10 +113,12 @@
 #define DPC_CFG_MOD_PHASE_SHIFT_EPS 0
 #define DPC_CFG_MOD_PI 1
 #define DPC_CFG_MOD_PID 0
+#define DPC_CFG_MOD_PI_Q31 0
 #define DPC_CFG_MOD_PLAUSIBILITY 0
 #define DPC_CFG_MOD_POLY 0
 #define DPC_CFG_MOD_POWER 0
 #define DPC_CFG_MOD_PR 0
+#define DPC_CFG_MOD_QMATH 0
 #define DPC_CFG_MOD_RAMP 1
 #define DPC_CFG_MOD_RATEDIV 1
 #define DPC_CFG_MOD_RELAY_TUNE 0
@@ -136,6 +139,7 @@
 #define DPC_CFG_MOD_SRF_PLL 0
 #define DPC_CFG_MOD_STAT 0
 #define DPC_CFG_MOD_SVPWM 1
+#define DPC_CFG_MOD_SVPWM_Q15 0
 #define DPC_CFG_MOD_SYMCOMP 0
 #define DPC_CFG_MOD_THD 0
 #define DPC_CFG_MOD_THI 0

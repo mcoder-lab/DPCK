@@ -20,9 +20,9 @@ dpc_status_t dpc_notch_init_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_
     {
         return DPC_ERR_PARAM;
     }
-    if ((cfg->ts < 1.0e-6) || (cfg->ts > 1.0e-3) || (cfg->f_center <= 0.0) || (cfg->f_center > 400.0) ||
+    if ((cfg->ts < 1.0e-6) || (cfg->ts > 1.0e-3) || (cfg->f_center <= 0.0) || (cfg->f_center > 2.0e4) ||
         (cfg->zero_damping < 0.0) || (cfg->zero_damping >= cfg->pole_damping) || (cfg->pole_damping > 1.0) ||
-        (cfg->ts * cfg->f_center >= 0.1))
+        (cfg->ts * cfg->f_center >= 0.25))
     {
         return DPC_ERR_RANGE;
     }
@@ -41,6 +41,21 @@ dpc_status_t dpc_notch_init_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_
 dpc_status_t dpc_notch_retune_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_t *cfg)
 {
     return dpc_notch_init_f64(notch, cfg);
+}
+
+dpc_status_t dpc_notch_update_cfg_f64(dpc_notch_f64_t *notch, const dpc_notch_cfg_f64_t *cfg)
+{
+    if (notch == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_notch_f64_t checked;
+    const dpc_status_t status = dpc_notch_init_f64(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    return dpc_biquad_update_cfg_f64(&notch->section, &checked.section.cfg);
 }
 
 void dpc_notch_reset_f64(dpc_notch_f64_t *notch)

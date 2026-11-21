@@ -45,7 +45,7 @@ dpc_status_t dpc_poly_eval_f64(const dpc_poly_f64_t *poly, dpc_f64_t x, dpc_f64_
     }
     *result = 0.0;
     if ((poly == NULL) || (poly->coeff == NULL) ||
-        (dpc_isfinite_f64(x) == 0u) || (x < -1000.0) || (x > 1000.0))
+        (dpc_isfinite_f64(x) == 0u) || (x < -1.0e6) || (x > 1.0e6))
     {
         return DPC_ERR_PARAM;
     }

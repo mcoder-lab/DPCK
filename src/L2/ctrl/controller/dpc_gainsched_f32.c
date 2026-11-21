@@ -24,10 +24,10 @@ dpc_status_t dpc_gainsched_init_f32(dpc_gainsched_f32_t *sched,
     }
     if ((cfg->low < -1.0e6f) || (cfg->high > 1.0e6f) ||
         ((cfg->high - cfg->low) < 1.0e-5f) ||
-        (cfg->kp_low < 0.0f) || (cfg->kp_low > 1000.0f) ||
-        (cfg->kp_high < 0.0f) || (cfg->kp_high > 1000.0f) ||
-        (cfg->ki_low < 0.0f) || (cfg->ki_low > 1000.0f) ||
-        (cfg->ki_high < 0.0f) || (cfg->ki_high > 1000.0f))
+        (cfg->kp_low < 0.0f) || (cfg->kp_low > 1.0e6f) ||
+        (cfg->kp_high < 0.0f) || (cfg->kp_high > 1.0e6f) ||
+        (cfg->ki_low < 0.0f) || (cfg->ki_low > 1.0e6f) ||
+        (cfg->ki_high < 0.0f) || (cfg->ki_high > 1.0e6f))
     {
         return DPC_ERR_RANGE;
     }

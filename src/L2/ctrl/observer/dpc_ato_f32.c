@@ -20,7 +20,7 @@ dpc_status_t dpc_ato_init_f32(dpc_ato_f32_t *ato, const dpc_ato_cfg_f32_t *cfg)
         return DPC_ERR_PARAM;
     }
     if ((cfg->ts < 1.0e-6f) || (cfg->ts > 1.0e-3f) || (cfg->kp < 0.0f) || (cfg->kp > 1.0e5f) || (cfg->ki < 0.0f) ||
-        (cfg->ki > 1.0e6f) || (cfg->speed_limit <= 0.0f) || (cfg->speed_limit > 1000.0f))
+        (cfg->ki > 1.0e6f) || (cfg->speed_limit <= 0.0f) || (cfg->speed_limit > 1.0e5f))
     {
         return DPC_ERR_RANGE;
     }

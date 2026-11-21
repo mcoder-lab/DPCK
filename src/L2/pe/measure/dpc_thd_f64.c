@@ -92,7 +92,7 @@ dpc_status_t dpc_thd_read_f64(const dpc_thd_f64_t *thd, dpc_f64_t *ratio)
     {
         return DPC_ERR_NUMERIC;
     }
-    *ratio = dpc_port_sqrt_f64(harmonics / base);
+    *ratio = dpc_port_sqrt_fast_f64(harmonics / base);
     return DPC_OK;
 }
 

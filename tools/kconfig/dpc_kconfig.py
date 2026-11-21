@@ -18,7 +18,17 @@ PORT_SOURCES = {
     "ARCH_C28X": "port/c28x/dpc_barrier.c",
 }
 HEADER_ONLY = {"MOD_CONST", "MOD_ANGLE", "MOD_TRANSFORM"}
-NON_NUMERIC_MODS = {"MOD_FAULT", "MOD_FSM", "MOD_SEQ", "MOD_RATEDIV", "MOD_PARAM_SHADOW"}
+NON_NUMERIC_MODS = {
+    "MOD_FAULT",
+    "MOD_FSM",
+    "MOD_SEQ",
+    "MOD_RATEDIV",
+    "MOD_PARAM_SHADOW",
+    "MOD_APP_COMMON",
+    "MOD_QMATH",
+    "MOD_PI_Q31",
+    "MOD_SVPWM_Q15",
+}
 
 
 def new_config():

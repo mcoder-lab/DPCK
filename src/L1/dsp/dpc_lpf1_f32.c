@@ -34,6 +34,22 @@ dpc_status_t dpc_lpf1_init_f32(dpc_lpf1_f32_t *filter, dpc_f32_t ts, dpc_f32_t t
     }
     return (filter->alpha > 0.0f) ? DPC_OK : DPC_ERR_RANGE;
 }
+
+dpc_status_t dpc_lpf1_update_cfg_f32(dpc_lpf1_f32_t *filter, dpc_f32_t ts, dpc_f32_t tau)
+{
+    if (filter == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_lpf1_f32_t checked;
+    const dpc_status_t status = dpc_lpf1_init_f32(&checked, ts, tau);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    filter->alpha = checked.alpha;
+    return DPC_OK;
+}
 dpc_status_t dpc_lpf1_tustin_init_f32(dpc_lpf1_tustin_f32_t *filter, dpc_f32_t ts, dpc_f32_t tau)
 {
     if (filter == NULL)
@@ -55,4 +71,20 @@ dpc_status_t dpc_lpf1_tustin_init_f32(dpc_lpf1_tustin_f32_t *filter, dpc_f32_t t
                     scaled_tau / (2.0f + scaled_tau) :
                     1.0f / (1.0f + 2.0f * scaled_tau);
     return (filter->alpha > 0.0f) ? DPC_OK : DPC_ERR_RANGE;
+}
+
+dpc_status_t dpc_lpf1_tustin_update_cfg_f32(dpc_lpf1_tustin_f32_t *filter, dpc_f32_t ts, dpc_f32_t tau)
+{
+    if (filter == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_lpf1_tustin_f32_t checked;
+    const dpc_status_t status = dpc_lpf1_tustin_init_f32(&checked, ts, tau);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    filter->alpha = checked.alpha;
+    return DPC_OK;
 }

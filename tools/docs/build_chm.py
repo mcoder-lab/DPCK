@@ -876,6 +876,7 @@ def main():
         ("docs/manual/06_l1_l2_algorithm_reference.md", "6. L1/L2 核心算法原理与工程整定详解"),
         ("docs/manual/07_l3_application_reference.md", "7. L3 公共框架与电源/新能源/电机应用详解"),
         ("docs/verification/design_and_bindings.md", "8. 离线补偿器设计与 Python 仿真"),
+        ("docs/manual/08_performance_benchmarks.md", "9. 性能基准与 CPU 周期预算"),
     ]
     topic_guides = [
         ("docs/algorithms/L3/app/common.md", "L3 公共运行框架专题设计"),

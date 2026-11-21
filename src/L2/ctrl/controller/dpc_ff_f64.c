@@ -25,9 +25,9 @@ dpc_status_t dpc_ff_init_f64(dpc_ff_f64_t *ff, const dpc_ff_cfg_f64_t *cfg)
     {
         return DPC_ERR_PARAM;
     }
-    if ((cfg->gain_ref < 0.0) || (cfg->gain_ref > 1000.0) ||
-        (cfg->gain_vel < -1000.0) || (cfg->gain_vel > 1000.0) ||
-        (cfg->gain_acc < -1000.0) || (cfg->gain_acc > 1000.0) ||
+    if ((cfg->gain_ref < 0.0) || (cfg->gain_ref > 1.0e6) ||
+        (cfg->gain_vel < -1.0e6) || (cfg->gain_vel > 1.0e6) ||
+        (cfg->gain_acc < -1.0e6) || (cfg->gain_acc > 1.0e6) ||
         (cfg->bias < -1.0e6) || (cfg->bias > 1.0e6) ||
         (cfg->out_min < -1.0e6) || (cfg->out_max > 1.0e6) ||
         (cfg->out_min >= cfg->out_max))

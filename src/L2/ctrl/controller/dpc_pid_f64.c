@@ -4,6 +4,7 @@
  *  @brief 2DOF PID 的启动、微分及无扰跟踪。
  */
 #include "L2/ctrl/controller/dpc_pid_f64.h"
+#include "L0/core/dpc_assert.h"
 #include "L0/core/dpc_finite.h"
 #include "L0/core/dpc_numeric.h"
 #include "L1/math/dpc_basic_f64.h"
@@ -25,9 +26,9 @@ dpc_status_t dpc_pid_init_f64(dpc_pid_f64_t *pid, const dpc_pid_cfg_f64_t *cfg)
     {
         return DPC_ERR_PARAM;
     }
-    if ((cfg->kp < 0.0) || (cfg->kp > 1000.0) ||
-        (cfg->ki < 0.0) || (cfg->ki > 1000.0) ||
-        (cfg->kd < 0.0) || (cfg->kd > 1000.0) ||
+    if ((cfg->kp < 0.0) || (cfg->kp > 1.0e6) ||
+        (cfg->ki < 0.0) || (cfg->ki > 1.0e6) ||
+        (cfg->kd < 0.0) || (cfg->kd > 1.0e6) ||
         (cfg->beta < 0.0) || (cfg->beta > 1.0) ||
         (cfg->ts < 1.0e-6) || (cfg->ts > 1.0) ||
         (cfg->tau_d < 1.0e-6) || (cfg->tau_d > 10.0) ||
@@ -48,8 +49,33 @@ dpc_status_t dpc_pid_init_f64(dpc_pid_f64_t *pid, const dpc_pid_cfg_f64_t *cfg)
     return DPC_OK;
 }
 
+dpc_status_t dpc_pid_update_cfg_f64(dpc_pid_f64_t *pid, const dpc_pid_cfg_f64_t *cfg)
+{
+    if (pid == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_pid_f64_t checked;
+    const dpc_status_t status = dpc_pid_init_f64(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    pid->kp           = checked.kp;
+    pid->beta         = checked.beta;
+    pid->ki_ts        = checked.ki_ts;
+    pid->derivative_a = checked.derivative_a;
+    pid->derivative_b = checked.derivative_b;
+    pid->out_min      = checked.out_min;
+    pid->out_max      = checked.out_max;
+    pid->integral     = dpc_clamp_f64(pid->integral, pid->out_min, pid->out_max);
+    pid->output       = dpc_clamp_f64(pid->output, pid->out_min, pid->out_max);
+    return DPC_OK;
+}
+
 dpc_f64_t dpc_pid_run_f64(dpc_pid_f64_t *pid, dpc_f64_t reference, dpc_f64_t measurement)
 {
+    DPC_ASSERT(pid != NULL);
     const dpc_f64_t err = reference - measurement;
     const dpc_f64_t p = pid->kp * (pid->beta * reference - measurement);
     const dpc_f64_t derivative = pid->derivative_a * pid->derivative -

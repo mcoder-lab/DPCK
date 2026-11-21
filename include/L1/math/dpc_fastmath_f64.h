@@ -29,7 +29,7 @@ DPC_FORCE_INLINE dpc_f64_t dpc_fastmath_recip_f64(dpc_f64_t value)
  */
 DPC_FORCE_INLINE dpc_f64_t dpc_fastmath_sqrt_f64(dpc_f64_t value)
 {
-    return dpc_port_sqrt_f64(value);
+    return dpc_port_sqrt_fast_f64(value);
 }
 
 /** @brief 严格正有限值的平方根倒数。

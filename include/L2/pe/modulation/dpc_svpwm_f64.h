@@ -26,6 +26,7 @@ extern "C" {
  */
 DPC_FORCE_INLINE void dpc_svpwm_run_f64(const dpc_ab_f64_t *request, dpc_f64_t guard, dpc_abc_f64_t *duty)
 {
+    DPC_ASSERT((request != NULL) && (duty != NULL));
     dpc_abc_f64_t phase;
     dpc_clarke_inv_f64(request, &phase);
     dpc_f64_t low  = (phase.a < phase.b) ? phase.a : phase.b;

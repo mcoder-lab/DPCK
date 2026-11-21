@@ -24,7 +24,7 @@ dpc_status_t dpc_deadbeat_init_f32(dpc_deadbeat_f32_t *ctrl,
     }
     const dpc_f32_t abs_b = (cfg->b >= 0.0f) ? cfg->b : -cfg->b;
     if ((cfg->a < -1.0f) || (cfg->a > 1.0f) ||
-        (abs_b < 0.001f) || (abs_b > 1000.0f) ||
+        (abs_b < 0.001f) || (abs_b > 1.0e6f) ||
         (cfg->out_min < -1.0e6f) || (cfg->out_max > 1.0e6f) ||
         (cfg->out_min >= cfg->out_max))
     {

@@ -93,4 +93,10 @@ config MOD_DITHER
       提供确定性三角波与有界伪随机（xorshift32）频率展频，用于降低
       EMI 峰值。定时器无毛刺重载由 BSP 独立保证。
 
+config MOD_SVPWM_Q15
+    bool "Q15 定点空间矢量调制（SVPWM Q15）"
+    select MOD_QMATH
+    help
+      零浮点、零除法的 Q15 极值零序注入三相两电平 SVPWM。
+
 endmenu

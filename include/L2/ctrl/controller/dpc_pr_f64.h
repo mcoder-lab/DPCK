@@ -16,9 +16,9 @@ extern "C" {
 typedef struct
 {
     dpc_f64_t ts;                                          /**< 采样时间 [s]，范围 [1e-6, 1e-3]。 */
-    dpc_f64_t kp;                                          /**< 比例增益，非负。 */
-    dpc_f64_t kr;                                          /**< 谐振增益，非负。 */
-    dpc_f64_t omega;                                       /**< 谐振中心角频率 [rad/s]，正且 ≤ 2000。 */
+    dpc_f64_t kp;                                          /**< 比例增益，范围 [0, 1e6]。 */
+    dpc_f64_t kr;                                          /**< 谐振增益，范围 [0, 1e6]。 */
+    dpc_f64_t omega;                                       /**< 谐振中心角频率 [rad/s]，正且 ≤ 50000。 */
     dpc_f64_t bandwidth;                                   /**< 半带宽 [rad/s]，正且 ≤ omega。 */
     dpc_f64_t out_min;                                     /**< 输出下限。 */
     dpc_f64_t out_max;                                     /**< 输出上限。 */
@@ -112,6 +112,13 @@ dpc_f64_t dpc_pr_bank_run_f64(dpc_pr_bank_f64_t *bank, dpc_f64_t error);
  *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
  */
 dpc_status_t dpc_pr_retune_f64(dpc_pr_f64_t *pr, const dpc_pr_cfg_f64_t *cfg);
+
+/** @brief 无扰在线更新单节准 PR 系数与限幅，保留延时状态。
+ *  @param[in,out] pr 已初始化实例；失败时保持原系数和状态不变。
+ *  @param[in] cfg 新的准 PR 配置。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_pr_update_cfg_f64(dpc_pr_f64_t *pr, const dpc_pr_cfg_f64_t *cfg);
 #endif
 
 #ifdef __cplusplus

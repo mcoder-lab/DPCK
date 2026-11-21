@@ -44,6 +44,7 @@ typedef struct
  */
 DPC_FORCE_INLINE void dpc_clarke_f64(const dpc_abc_f64_t *abc, dpc_ab_f64_t *ab)
 {
+    DPC_ASSERT((abc != NULL) && (ab != NULL));
     /* 等幅变换采用 2/3 归一化，保留零序偏差存在时的 αβ 正确值。 */
     ab->alpha = (2.0 / 3.0) * (abc->a - 0.5 * (abc->b + abc->c));
     ab->beta  = DPC_M_INV_SQRT3_F64 * (abc->b - abc->c);
@@ -56,6 +57,7 @@ DPC_FORCE_INLINE void dpc_clarke_f64(const dpc_abc_f64_t *abc, dpc_ab_f64_t *ab)
  */
 DPC_FORCE_INLINE void dpc_clarke_inv_f64(const dpc_ab_f64_t *ab, dpc_abc_f64_t *abc)
 {
+    DPC_ASSERT((ab != NULL) && (abc != NULL));
     const dpc_f64_t half_alpha   = -0.5 * ab->alpha;
     const dpc_f64_t shifted_beta = DPC_M_HALF_SQRT3_F64 * ab->beta;
     abc->a                       = ab->alpha;
@@ -71,6 +73,7 @@ DPC_FORCE_INLINE void dpc_clarke_inv_f64(const dpc_ab_f64_t *ab, dpc_abc_f64_t *
  */
 DPC_FORCE_INLINE void dpc_park_f64(const dpc_ab_f64_t *ab, const dpc_sincos_f64_t *angle, dpc_dq_f64_t *dq)
 {
+    DPC_ASSERT((ab != NULL) && (angle != NULL) && (dq != NULL));
     dq->d = angle->cos * ab->alpha + angle->sin * ab->beta;
     dq->q = angle->cos * ab->beta - angle->sin * ab->alpha;
 }
@@ -83,6 +86,7 @@ DPC_FORCE_INLINE void dpc_park_f64(const dpc_ab_f64_t *ab, const dpc_sincos_f64_
  */
 DPC_FORCE_INLINE void dpc_park_inv_f64(const dpc_dq_f64_t *dq, const dpc_sincos_f64_t *angle, dpc_ab_f64_t *ab)
 {
+    DPC_ASSERT((dq != NULL) && (angle != NULL) && (ab != NULL));
     ab->alpha = angle->cos * dq->d - angle->sin * dq->q;
     ab->beta  = angle->sin * dq->d + angle->cos * dq->q;
 }

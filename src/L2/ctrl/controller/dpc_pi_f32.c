@@ -54,6 +54,27 @@ dpc_status_t dpc_pi_init_f32(dpc_pi_f32_t *pi, const dpc_pi_cfg_f32_t *cfg)
     return DPC_OK;
 }
 
+dpc_status_t dpc_pi_update_cfg_f32(dpc_pi_f32_t *pi, const dpc_pi_cfg_f32_t *cfg)
+{
+    if (pi == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_pi_f32_t checked;
+    const dpc_status_t status = dpc_pi_init_f32(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    pi->kp      = checked.kp;
+    pi->ki_ts   = checked.ki_ts;
+    pi->out_min = checked.out_min;
+    pi->out_max = checked.out_max;
+    pi->integ   = dpc_clamp_f32(pi->integ, dpc_min_f32(0.0f, pi->out_min), dpc_max_f32(0.0f, pi->out_max));
+    pi->out     = dpc_clamp_f32(pi->out, pi->out_min, pi->out_max);
+    return DPC_OK;
+}
+
 void dpc_pi_reset_f32(dpc_pi_f32_t *pi, dpc_f32_t preset)
 {
     DPC_ASSERT(pi != NULL);
@@ -94,6 +115,31 @@ dpc_status_t dpc_pi_adv_init_f32(dpc_pi_adv_f32_t *adv, const dpc_pi_cfg_f32_t *
     adv->out_max = base.out_max;
     adv->out = base.out;
     adv->mode = mode;
+    return DPC_OK;
+}
+
+dpc_status_t dpc_pi_adv_update_cfg_f32(dpc_pi_adv_f32_t *adv, const dpc_pi_cfg_f32_t *cfg)
+{
+    if ((adv == NULL) || (cfg == NULL))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((cfg->out_min < -1.0e6f) || (cfg->out_max > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    dpc_pi_f32_t checked;
+    const dpc_status_t status = dpc_pi_init_f32(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    adv->kp      = checked.kp;
+    adv->ki_ts   = checked.ki_ts;
+    adv->out_min = checked.out_min;
+    adv->out_max = checked.out_max;
+    adv->integ   = dpc_clamp_f32(adv->integ, dpc_min_f32(0.0f, adv->out_min), dpc_max_f32(0.0f, adv->out_max));
+    adv->out     = dpc_clamp_f32(adv->out, adv->out_min, adv->out_max);
     return DPC_OK;
 }
 

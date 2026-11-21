@@ -51,6 +51,15 @@ typedef struct
 dpc_status_t dpc_pi_init_f32(dpc_pi_f32_t *pi, const dpc_pi_cfg_f32_t *cfg);
 
 /**
+ * @brief 无扰在线更新 PI 增益与限幅，保留当前积分与输出状态。
+ * @param[in,out] pi 已初始化实例，失败时保留旧配置与状态不变。
+ * @param[in] cfg 新的连续域参数。
+ * @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ * @note 适合配合 dpc_param_shadow 或增益调度在快环边界平滑切参。
+ */
+dpc_status_t dpc_pi_update_cfg_f32(dpc_pi_f32_t *pi, const dpc_pi_cfg_f32_t *cfg);
+
+/**
  * @brief 以预期输出复位积分状态，用于启动或切换。
  * @param[in,out] pi 已初始化实例。
  * @param[in] preset 预置输出 [输出单位]，限幅至输出范围。非有限值按 0 处理。
@@ -172,6 +181,13 @@ dpc_status_t dpc_pi_adv_limits_f32(dpc_pi_adv_f32_t *adv, dpc_f32_t lower, dpc_f
  *  @param[in] frozen 0 允许，非零冻结。
  */
 void dpc_pi_adv_freeze_f32(dpc_pi_adv_f32_t *adv, uint16_t frozen);
+
+/** @brief 无扰在线更新高级 PI 增益与输出限幅，保留积分与模式状态。
+ *  @param[in,out] adv 已初始化实例；失败时保持原配置和状态不变。
+ *  @param[in] cfg 新的连续域参数。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_pi_adv_update_cfg_f32(dpc_pi_adv_f32_t *adv, const dpc_pi_cfg_f32_t *cfg);
 
 #endif
 

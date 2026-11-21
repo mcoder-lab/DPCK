@@ -44,11 +44,11 @@ uint32_t dpc_test_m2_validation_matrix(void)
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, ts, 0.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, ts, 0.002f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kp, -0.1f, DPC_ERR_RANGE);
-    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kp, 1001.0f, DPC_ERR_RANGE);
+    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kp, 1000001.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kr, -0.1f, DPC_ERR_RANGE);
-    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kr, 1001.0f, DPC_ERR_RANGE);
+    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, kr, 1000001.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, omega, 0.0f, DPC_ERR_RANGE);
-    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, omega, 2001.0f, DPC_ERR_RANGE);
+    DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, omega, 50001.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, bandwidth, 0.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, bandwidth, 400.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_pr_cfg_f32_t, pr, dpc_pr_init_f32, prgood, out_min, 4.0f, DPC_ERR_RANGE);
@@ -64,7 +64,7 @@ uint32_t dpc_test_m2_validation_matrix(void)
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, ts, 0.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, ts, 0.002f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, f_center, 0.0f, DPC_ERR_RANGE);
-    DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, f_center, 401.0f, DPC_ERR_RANGE);
+    DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, f_center, 20001.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, zero_damping, -0.1f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, zero_damping, 0.15f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_notch_cfg_f32_t, notch, dpc_notch_init_f32, notchgood, pole_damping, 0.0f, DPC_ERR_RANGE);
@@ -82,7 +82,7 @@ uint32_t dpc_test_m2_validation_matrix(void)
     DPC_CHECK_BAD(dpc_ato_cfg_f32_t, ato, dpc_ato_init_f32, atogood, ki, -1.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_ato_cfg_f32_t, ato, dpc_ato_init_f32, atogood, ki, 1000001.0f, DPC_ERR_RANGE);
     DPC_CHECK_BAD(dpc_ato_cfg_f32_t, ato, dpc_ato_init_f32, atogood, speed_limit, 0.0f, DPC_ERR_RANGE);
-    DPC_CHECK_BAD(dpc_ato_cfg_f32_t, ato, dpc_ato_init_f32, atogood, speed_limit, 1001.0f, DPC_ERR_RANGE);
+    DPC_CHECK_BAD(dpc_ato_cfg_f32_t, ato, dpc_ato_init_f32, atogood, speed_limit, 100001.0f, DPC_ERR_RANGE);
 
     /* dpc_srf_pll_init_f32: every finite parameter, and representative limits. */
     DPC_CHECK_BAD(dpc_srf_pll_cfg_f32_t, srf, dpc_srf_pll_init_f32, srfgood, ts, DPC_TEST_NAN_F32, DPC_ERR_PARAM);
@@ -162,7 +162,7 @@ uint32_t dpc_test_m2_validation_matrix(void)
     }
     dpc_notch_cfg_f32_t too_fast = notchgood;
     too_fast.ts                  = 0.001f;
-    too_fast.f_center            = 200.0f;
+    too_fast.f_center            = 300.0f;
     if (dpc_notch_init_f32(&notch, &too_fast) != DPC_ERR_RANGE)
     {
         return __LINE__;

@@ -28,9 +28,9 @@ dpc_status_t dpc_smc_init_f32(dpc_smc_f32_t *smc, const dpc_smc_cfg_f32_t *cfg)
     }
     if ((cfg->ts < 1.0e-6f) || (cfg->ts > 0.1f) ||
         (cfg->lambda < 0.0f) || (cfg->lambda > 100.0f) ||
-        (cfg->k_linear < 0.0f) || (cfg->k_linear > 1000.0f) ||
-        (cfg->k_switch < 0.0f) || (cfg->k_switch > 1000.0f) ||
-        (cfg->phi < 0.001f) || (cfg->phi > 1000.0f) ||
+        (cfg->k_linear < 0.0f) || (cfg->k_linear > 1.0e6f) ||
+        (cfg->k_switch < 0.0f) || (cfg->k_switch > 1.0e6f) ||
+        (cfg->phi < 0.001f) || (cfg->phi > 1.0e6f) ||
         (cfg->out_min < -1.0e6f) || (cfg->out_max > 1.0e6f) ||
         (cfg->out_min >= cfg->out_max))
     {
@@ -49,7 +49,7 @@ dpc_status_t dpc_smc_init_f32(dpc_smc_f32_t *smc, const dpc_smc_cfg_f32_t *cfg)
 
 dpc_f32_t dpc_smc_run_f32(dpc_smc_f32_t *smc, dpc_f32_t error)
 {
-    const dpc_f32_t next = dpc_clamp_f32(smc->integ + smc->ts * error, -1000.0f, 1000.0f);
+    const dpc_f32_t next = dpc_clamp_f32(smc->integ + smc->ts * error, -1.0e6f, 1.0e6f);
     const dpc_f32_t surface = error + smc->lambda * next;
     const dpc_f32_t sat = dpc_clamp_f32(surface * smc->inv_phi, -1.0f, 1.0f);
     const dpc_f32_t raw = smc->k_linear * surface + smc->k_switch * sat;

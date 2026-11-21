@@ -25,7 +25,7 @@ dpc_status_t dpc_ekf_init_f32(dpc_ekf_f32_t *ekf, const dpc_ekf_cfg_f32_t *cfg)
         (cfg->q_theta < 1.0e-8f) || (cfg->q_theta > 1.0f) ||
         (cfg->q_omega < 1.0e-8f) || (cfg->q_omega > 1.0e3f) ||
         (cfg->r_theta < 1.0e-8f) || (cfg->r_theta > 1.0f) ||
-        (cfg->speed_max <= 0.0f) || (cfg->speed_max > 1000.0f))
+        (cfg->speed_max <= 0.0f) || (cfg->speed_max > 1.0e5f))
     {
         return DPC_ERR_RANGE;
     }

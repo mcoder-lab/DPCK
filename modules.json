@@ -1,0 +1,1891 @@
+{
+  "schema_version": 1,
+  "generated_by": "tools/meta/sync_modules.py",
+  "summary": {
+    "total": 117,
+    "L1": 24,
+    "L2": 58,
+    "L3": 33,
+    "CLA": 2,
+    "f64_mirrored": 78,
+    "fixed_point": 3
+  },
+  "modules": [
+    {
+      "symbol": "MOD_BIQUAD",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_biquad_f32.h",
+      "header_f64": "L1/dsp/dpc_biquad_f64.h",
+      "source": "src/L1/dsp/dpc_biquad_f32.c",
+      "source_f64": "src/L1/dsp/dpc_biquad_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "单位分母首项的 DF2T 二阶节。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_DIFF",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_diff_f32.h",
+      "header_f64": "L1/dsp/dpc_diff_f64.h",
+      "source": "src/L1/dsp/dpc_diff_f32.c",
+      "source_f64": "src/L1/dsp/dpc_diff_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "预计算采样周期的一阶平滑微分。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_FIR",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_fir_f32.h",
+      "header_f64": "L1/dsp/dpc_fir_f64.h",
+      "source": "src/L1/dsp/dpc_fir_f32.c",
+      "source_f64": "src/L1/dsp/dpc_fir_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "最多 32 抽头的固定尺寸 FIR。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_GOERTZEL",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_goertzel_f32.h",
+      "header_f64": "L1/dsp/dpc_goertzel_f64.h",
+      "source": "src/L1/dsp/dpc_goertzel_f32.c",
+      "source_f64": "src/L1/dsp/dpc_goertzel_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "最多 256 点的单频 Goertzel DFT。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_HPF1",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_hpf1_f32.h",
+      "header_f64": "L1/dsp/dpc_hpf1_f64.h",
+      "source": "src/L1/dsp/dpc_hpf1_f32.c",
+      "source_f64": "src/L1/dsp/dpc_hpf1_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "一阶高通，后向欧拉或 Tustin 预计算。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_INTEGRATOR",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_integrator_f32.h",
+      "header_f64": "L1/dsp/dpc_integrator_f64.h",
+      "source": "src/L1/dsp/dpc_integrator_f32.c",
+      "source_f64": "src/L1/dsp/dpc_integrator_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "预计算欧拉/梯形积分与有界角度回绕。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_KALMAN1",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_kalman1_f32.h",
+      "header_f64": "L1/dsp/dpc_kalman1_f64.h",
+      "source": "src/L1/dsp/dpc_kalman1_f32.c",
+      "source_f64": "src/L1/dsp/dpc_kalman1_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "标量随机游走卡尔曼滤波。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_LPF1",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_lpf1_f32.h",
+      "header_f64": "L1/dsp/dpc_lpf1_f64.h",
+      "source": "src/L1/dsp/dpc_lpf1_f32.c",
+      "source_f64": "src/L1/dsp/dpc_lpf1_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "一阶低通，运行参数预计算。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_MAVG",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_mavg_f32.h",
+      "header_f64": "L1/dsp/dpc_mavg_f64.h",
+      "source": "src/L1/dsp/dpc_mavg_f32.c",
+      "source_f64": "src/L1/dsp/dpc_mavg_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "64 点以内递推移动平均，独占定长环形缓冲。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_MEDIAN",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_median_f32.h",
+      "header_f64": "L1/dsp/dpc_median_f64.h",
+      "source": "src/L1/dsp/dpc_median_f32.c",
+      "source_f64": "src/L1/dsp/dpc_median_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "3 或 5 点有限窗口中值滤波。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_SDFT",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_sdft_f32.h",
+      "header_f64": "L1/dsp/dpc_sdft_f64.h",
+      "source": "src/L1/dsp/dpc_sdft_f32.c",
+      "source_f64": "src/L1/dsp/dpc_sdft_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "最多 64 点单频滑动 DFT 与显式重基准。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_SYMCOMP",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_symcomp_f32.h",
+      "header_f64": "L1/dsp/dpc_symcomp_f64.h",
+      "source": "src/L1/dsp/dpc_symcomp_f32.c",
+      "source_f64": "src/L1/dsp/dpc_symcomp_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "复数三相对称分量分解。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_TRANSFORM",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_transform_f32.h",
+      "header_f64": "L1/dsp/dpc_transform_f64.h",
+      "source": null,
+      "source_f64": null,
+      "header_only": true,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "等幅 Clarke 与正交 Park 坐标变换。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_ANGLE",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_angle_f32.h",
+      "header_f64": "L1/math/dpc_angle_f64.h",
+      "source": null,
+      "source_f64": null,
+      "header_only": true,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "有界角度回绕与角差，单位为弧度。",
+      "selects": [
+        "MOD_CONST"
+      ]
+    },
+    {
+      "symbol": "MOD_BASIC",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_basic_f32.h",
+      "header_f64": "L1/math/dpc_basic_f64.h",
+      "source": "src/L1/math/dpc_basic_f32.c",
+      "source_f64": "src/L1/math/dpc_basic_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "单精度基本数值运算。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_CONST",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_const_f32.h",
+      "header_f64": "L1/math/dpc_const_f64.h",
+      "source": null,
+      "source_f64": null,
+      "header_only": true,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "单精度数学常量和历史角度常量兼容别名。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_FASTMATH",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_fastmath_f32.h",
+      "header_f64": "L1/math/dpc_fastmath_f64.h",
+      "source": "src/L1/math/dpc_fastmath_f32.c",
+      "source_f64": "src/L1/math/dpc_fastmath_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "CPU 通用数值函数；sqrt/rsqrt 使用 L0 数学后端。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_INTERP1D",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_interp1d_f32.h",
+      "header_f64": "L1/math/dpc_interp1d_f64.h",
+      "source": "src/L1/math/dpc_interp1d_f32.c",
+      "source_f64": "src/L1/math/dpc_interp1d_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "等距只读表的一维线性插值。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_INTERP2D",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_interp2d_f32.h",
+      "header_f64": "L1/math/dpc_interp2d_f64.h",
+      "source": "src/L1/math/dpc_interp2d_f32.c",
+      "source_f64": "src/L1/math/dpc_interp2d_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "CPU 等距只读二维表双线性插值。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_MATRIX",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_matrix_f32.h",
+      "header_f64": "L1/math/dpc_matrix_f64.h",
+      "source": "src/L1/math/dpc_matrix_f32.c",
+      "source_f64": "src/L1/math/dpc_matrix_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "CPU 固定 2×2、3×3、4×4 方阵基础运算。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_POLY",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_poly_f32.h",
+      "header_f64": "L1/math/dpc_poly_f64.h",
+      "source": "src/L1/math/dpc_poly_f32.c",
+      "source_f64": "src/L1/math/dpc_poly_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "CPU 有界系数多项式，Horner 升幂求值。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_QMATH",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "q15+q31",
+      "header": "L1/math/dpc_qmath.h",
+      "header_f64": null,
+      "source": "src/L1/math/dpc_qmath.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "Q15/Q31 定点饱和运算、正余弦查表与 Clarke/Park 坐标变换（零 FPU 依赖）。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_STAT",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_stat_f32.h",
+      "header_f64": "L1/math/dpc_stat_f64.h",
+      "source": "src/L1/math/dpc_stat_f32.c",
+      "source_f64": "src/L1/math/dpc_stat_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "CPU 在线统计：Welford 均值、总体方差与极值。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_TRIG",
+      "layer": "L1",
+      "category": "math",
+      "dtype": "f32+f64",
+      "header": "L1/math/dpc_trig_f32.h",
+      "header_f64": "L1/math/dpc_trig_f64.h",
+      "source": "src/L1/math/dpc_trig_f32.c",
+      "source_f64": "src/L1/math/dpc_trig_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/math/Kconfig",
+      "brief": "基于配置后端的有界 sin/cos 运算。",
+      "selects": [
+        "MOD_ANGLE"
+      ]
+    },
+    {
+      "symbol": "MOD_2P2Z",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_2p2z_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_2p2z_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_2p2z_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_2p2z_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "分母首项为 1 的 2P2Z 限幅补偿器。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_3P3Z",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_3p3z_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_3p3z_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_3p3z_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_3p3z_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "分母首项为 1 的 3P3Z 限幅补偿器。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_ADRC",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_adrc_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_adrc_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_adrc_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_adrc_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "线性一阶自抗扰控制器，二阶 LESO。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_DEADBEAT",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_deadbeat_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_deadbeat_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_deadbeat_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_deadbeat_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "一阶离散对象无差拍反馈：x'=a",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_FF",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_ff_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_ff_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_ff_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_ff_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "三通道线性前馈及输出安全限幅。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_GAINSCHED",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_gainsched_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_gainsched_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_gainsched_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_gainsched_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "两节点线性调度增益，保留原有 PI 参数状态。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_NOTCH",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_notch_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_notch_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_notch_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_notch_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "可设计零点与极点带宽的二阶 Tustin 陷波器。",
+      "selects": [
+        "MOD_BIQUAD"
+      ]
+    },
+    {
+      "symbol": "MOD_PI",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_pi_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_pi_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_pi_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_pi_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "单精度并联 PI，后向欧拉与条件积分抗饱和。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_PID",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_pid_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_pid_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_pid_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_pid_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "2DOF PID，测量值微分、滤波及条件积分。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_PI_Q31",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "q31",
+      "header": "L2/ctrl/controller/dpc_pi_q31.h",
+      "header_f64": null,
+      "source": "src/L2/ctrl/controller/dpc_pi_q31.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "Q31 定点并联 PI 控制器（64 位累加、条件积分抗饱和、零 FPU 依赖）。",
+      "selects": [
+        "MOD_QMATH"
+      ]
+    },
+    {
+      "symbol": "MOD_PR",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_pr_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_pr_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_pr_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_pr_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "带有限谐振带宽和两阶段抗饱和的准比例谐振控制器。",
+      "selects": [
+        "MOD_2P2Z"
+      ]
+    },
+    {
+      "symbol": "MOD_REPETITIVE",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_repetitive_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_repetitive_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_repetitive_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_repetitive_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "周期记忆重复误差补偿，最多 64 个周期槽。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_SMC",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/controller/dpc_smc_f32.h",
+      "header_f64": "L2/ctrl/controller/dpc_smc_f64.h",
+      "source": "src/L2/ctrl/controller/dpc_smc_f32.c",
+      "source_f64": "src/L2/ctrl/controller/dpc_smc_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "边界层滑模控制器，有限带宽与受限积分。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_ATO",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_ato_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_ato_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_ato_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_ato_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "角度跟踪观测器：周期角差 PI + 角速度积分。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_PI"
+      ]
+    },
+    {
+      "symbol": "MOD_DDSRF_PLL",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_ddsrf_pll_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_ddsrf_pll_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_ddsrf_pll_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_ddsrf_pll_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "基于 2θ 交叉耦合补偿的双同步参考坐标系 PLL。",
+      "selects": [
+        "MOD_SRF_PLL"
+      ]
+    },
+    {
+      "symbol": "MOD_DOB",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_dob_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_dob_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_dob_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_dob_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "一阶离散线性对象输入端扰动观测器，限幅及复位。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_DSOGI_PLL",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_dsogi_pll_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_dsogi_pll_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_dsogi_pll_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_dsogi_pll_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "双 SOGI 正序提取及 SRF-PLL；锁定须持续确认。",
+      "selects": [
+        "MOD_SOGI",
+        "MOD_SRF_PLL"
+      ]
+    },
+    {
+      "symbol": "MOD_EKF",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_ekf_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_ekf_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_ekf_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_ekf_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "电角度/电角速度二状态周期角度 EKF，明确慢速除法边界。",
+      "selects": [
+        "MOD_ANGLE"
+      ]
+    },
+    {
+      "symbol": "MOD_FLUX",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_flux_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_flux_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_flux_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_flux_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "PMSM 基于旋转坐标系电压方程的永磁磁链观测（中高速有效）。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_FRA",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_fra_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_fra_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_fra_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_fra_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "同步单频注入/锁相采样 FRA，控制调度器负责逐频点扫描。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_FREQMEAS",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_freqmeas_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_freqmeas_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_freqmeas_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_freqmeas_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "滞回过零周期频率测量，明确丢脉冲/超时资格。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_LUENBERGER",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_luenberger_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_luenberger_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_luenberger_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_luenberger_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "二状态线性离散 Luenberger 观测器，标量输入与输出。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_RELAY_TUNE",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_relay_tune_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_relay_tune_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_relay_tune_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_relay_tune_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "带滞回和周期资格的后台 relay-feedback 临界增益辨识。",
+      "selects": [
+        "MOD_CONST"
+      ]
+    },
+    {
+      "symbol": "MOD_SMO",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_smo_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_smo_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_smo_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_smo_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "PMSM αβ 滑模电流观测器：饱和注入、低通反电势和 SRF-PLL。",
+      "selects": [
+        "MOD_SRF_PLL"
+      ]
+    },
+    {
+      "symbol": "MOD_SOGI",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_sogi_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_sogi_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_sogi_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_sogi_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "独立固定频率 SOGI 正交信号发生器，双线性离散。",
+      "selects": [
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_SOGI_FLL",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_sogi_fll_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_sogi_fll_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_sogi_fll_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_sogi_fll_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "带幅值资格和频率限幅的 Euler 双状态 SOGI-FLL。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_SOGI_PLL",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_sogi_pll_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_sogi_pll_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_sogi_pll_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_sogi_pll_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "固定标称频率的双线性 SOGI 正交生成及 SRF-PLL。",
+      "selects": [
+        "MOD_SRF_PLL"
+      ]
+    },
+    {
+      "symbol": "MOD_SRF_PLL",
+      "layer": "L2",
+      "category": "ctrl/observer",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/observer/dpc_srf_pll_f32.h",
+      "header_f64": "L2/ctrl/observer/dpc_srf_pll_f64.h",
+      "source": "src/L2/ctrl/observer/dpc_srf_pll_f32.c",
+      "source_f64": "src/L2/ctrl/observer/dpc_srf_pll_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/observer/Kconfig",
+      "brief": "归一化正交输入的 SRF-PLL，采用 PI 调频和有界角度积分。",
+      "selects": [
+        "MOD_PI",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_RAMP",
+      "layer": "L2",
+      "category": "ctrl/ref",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/ref/dpc_ramp_f32.h",
+      "header_f64": "L2/ctrl/ref/dpc_ramp_f64.h",
+      "source": "src/L2/ctrl/ref/dpc_ramp_f32.c",
+      "source_f64": "src/L2/ctrl/ref/dpc_ramp_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/ref/Kconfig",
+      "brief": "分开设置上升和下降速率的斜坡。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_SCURVE",
+      "layer": "L2",
+      "category": "ctrl/ref",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/ref/dpc_scurve_f32.h",
+      "header_f64": "L2/ctrl/ref/dpc_scurve_f64.h",
+      "source": "src/L2/ctrl/ref/dpc_scurve_f32.c",
+      "source_f64": "src/L2/ctrl/ref/dpc_scurve_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/ref/Kconfig",
+      "brief": "限 jerk/加速度/速度的参考值轨迹。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_SINEGEN",
+      "layer": "L2",
+      "category": "ctrl/ref",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/ref/dpc_sinegen_f32.h",
+      "header_f64": "L2/ctrl/ref/dpc_sinegen_f64.h",
+      "source": "src/L2/ctrl/ref/dpc_sinegen_f32.c",
+      "source_f64": "src/L2/ctrl/ref/dpc_sinegen_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/ref/Kconfig",
+      "brief": "连续相位正弦参考，角度步长在初始化时预计算。",
+      "selects": [
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_SOFTSTART",
+      "layer": "L2",
+      "category": "ctrl/ref",
+      "dtype": "f32+f64",
+      "header": "L2/ctrl/ref/dpc_softstart_f32.h",
+      "header_f64": "L2/ctrl/ref/dpc_softstart_f64.h",
+      "source": "src/L2/ctrl/ref/dpc_softstart_f32.c",
+      "source_f64": "src/L2/ctrl/ref/dpc_softstart_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/ref/Kconfig",
+      "brief": "从零开始的线性软启动参考。",
+      "selects": [
+        "MOD_RAMP"
+      ]
+    },
+    {
+      "symbol": "MOD_ADC_CAL",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_adc_cal_f32.h",
+      "header_f64": "L2/pe/measure/dpc_adc_cal_f64.h",
+      "source": "src/L2/pe/measure/dpc_adc_cal_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_adc_cal_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "ADC 输入的零点与比例校正。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_ENERGY",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_energy_f32.h",
+      "header_f64": "L2/pe/measure/dpc_energy_f64.h",
+      "source": "src/L2/pe/measure/dpc_energy_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_energy_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "有功功率按拍累积有符号电能，Kahan 补偿。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_NTC",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_ntc_f32.h",
+      "header_f64": "L2/pe/measure/dpc_ntc_f64.h",
+      "source": "src/L2/pe/measure/dpc_ntc_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_ntc_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "单调五节点 NTC 分压标定查表，断路和短路检测。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_POWER",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_power_f32.h",
+      "header_f64": "L2/pe/measure/dpc_power_f64.h",
+      "source": "src/L2/pe/measure/dpc_power_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_power_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "单相电压/电流的有功、视在功率和功率因数估计。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_LPF1"
+      ]
+    },
+    {
+      "symbol": "MOD_RMS",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_rms_f32.h",
+      "header_f64": "L2/pe/measure/dpc_rms_f64.h",
+      "source": "src/L2/pe/measure/dpc_rms_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_rms_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "单精度平方均值指数估计；平方根在慢速读取时计算。",
+      "selects": [
+        "MOD_LPF1"
+      ]
+    },
+    {
+      "symbol": "MOD_THD",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_thd_f32.h",
+      "header_f64": "L2/pe/measure/dpc_thd_f64.h",
+      "source": "src/L2/pe/measure/dpc_thd_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_thd_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "同步整周期窗 Goertzel 谐波总畸变率，最大 8 次。",
+      "selects": [
+        "MOD_GOERTZEL"
+      ]
+    },
+    {
+      "symbol": "MOD_ZCD",
+      "layer": "L2",
+      "category": "pe/measure",
+      "dtype": "f32+f64",
+      "header": "L2/pe/measure/dpc_zcd_f32.h",
+      "header_f64": "L2/pe/measure/dpc_zcd_f64.h",
+      "source": "src/L2/pe/measure/dpc_zcd_f32.c",
+      "source_f64": "src/L2/pe/measure/dpc_zcd_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/measure/Kconfig",
+      "brief": "带滞回的连续样本符号过零检测。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_BURST",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_burst_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_burst_f64.h",
+      "source": "src/L2/pe/modulation/dpc_burst_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_burst_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "轻载 Burst 门控，含迟滞、最小驻留、显式复位与安全步进。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_DEADTIME_COMP",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_deadtime_comp_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_deadtime_comp_f64.h",
+      "source": "src/L2/pe/modulation/dpc_deadtime_comp_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_deadtime_comp_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "带过零过渡区的单相/三相桥臂死区补偿。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_DITHER",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_dither_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_dither_f64.h",
+      "source": "src/L2/pe/modulation/dpc_dither_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_dither_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "开关频率展频抖动调制（确定性三角波与有界 xorshift32 伪随机）。",
+      "selects": [
+        "MOD_BASIC"
+      ]
+    },
+    {
+      "symbol": "MOD_DPWM",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_dpwm_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_dpwm_f64.h",
+      "source": "src/L2/pe/modulation/dpc_dpwm_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_dpwm_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "三相两电平不连续脉宽调制（DPWMMIN/MAX 及 DPWM0..3）。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_INTERLEAVE",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_interleave_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_interleave_f64.h",
+      "source": "src/L2/pe/modulation/dpc_interleave_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_interleave_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "多路交错 PWM 的均匀周期相位分配与动态切相，不含硬件门极配置。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_MINPULSE",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_minpulse_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_minpulse_f64.h",
+      "source": "src/L2/pe/modulation/dpc_minpulse_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_minpulse_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "单相与三相最小脉宽限制及窄脉冲消除。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_OVERMOD",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_overmod_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_overmod_f64.h",
+      "source": "src/L2/pe/modulation/dpc_overmod_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_overmod_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "三相两电平 Holtz 双模空间矢量过调制（线性区→模式 I→模式 II→六步）。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_BASIC",
+        "MOD_FASTMATH",
+        "MOD_TRANSFORM",
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_PFM",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_pfm_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_pfm_f64.h",
+      "source": "src/L2/pe/modulation/dpc_pfm_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_pfm_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "变频 PFM 命令平滑、复位与周期换算，实际定时器更新由 BSP 执行。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_PHASE_SHIFT",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_phase_shift_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_phase_shift_f64.h",
+      "source": "src/L2/pe/modulation/dpc_phase_shift_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_phase_shift_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "DAB 单移相 SPS 双桥相位命令，不直接控制硬件门极。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_PHASE_SHIFT_EPS",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_phase_shift_eps_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_phase_shift_eps_f64.h",
+      "source": "src/L2/pe/modulation/dpc_phase_shift_eps_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_phase_shift_eps_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "DAB 扩展移相 EPS 四桥臂周期起点，不负责死区或 PWM 更新。",
+      "selects": [
+        "MOD_PHASE_SHIFT"
+      ]
+    },
+    {
+      "symbol": "MOD_SPWM",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_spwm_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_spwm_f64.h",
+      "source": "src/L2/pe/modulation/dpc_spwm_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_spwm_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "单相双极性/单极性与三相归一化正弦脉宽调制（SPWM）。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_SVPWM",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_svpwm_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_svpwm_f64.h",
+      "source": "src/L2/pe/modulation/dpc_svpwm_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_svpwm_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "三相两电平零序注入与扇区矢量时间空间矢量调制。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "MOD_SVPWM_Q15",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "q15",
+      "header": "L2/pe/modulation/dpc_svpwm_q15.h",
+      "header_f64": null,
+      "source": "src/L2/pe/modulation/dpc_svpwm_q15.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "Q15 定点三相两电平 SVPWM（极值零序注入，零 FPU 依赖）。",
+      "selects": [
+        "MOD_QMATH"
+      ]
+    },
+    {
+      "symbol": "MOD_THI",
+      "layer": "L2",
+      "category": "pe/modulation",
+      "dtype": "f32+f64",
+      "header": "L2/pe/modulation/dpc_thi_f32.h",
+      "header_f64": "L2/pe/modulation/dpc_thi_f64.h",
+      "source": "src/L2/pe/modulation/dpc_thi_f32.c",
+      "source_f64": "src/L2/pe/modulation/dpc_thi_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/modulation/Kconfig",
+      "brief": "三相三次谐波注入调制（代数 αβ 入口与显式电角度入口）。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_TRANSFORM",
+        "MOD_TRIG"
+      ]
+    },
+    {
+      "symbol": "MOD_DERATE",
+      "layer": "L2",
+      "category": "pe/protect",
+      "dtype": "f32+f64",
+      "header": "L2/pe/protect/dpc_derate_f32.h",
+      "header_f64": "L2/pe/protect/dpc_derate_f64.h",
+      "source": "src/L2/pe/protect/dpc_derate_f32.c",
+      "source_f64": "src/L2/pe/protect/dpc_derate_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/protect/Kconfig",
+      "brief": "温度升高时的单调功率削减系数，异常输入强制为零。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_FAULT",
+      "layer": "L2",
+      "category": "pe/protect",
+      "dtype": "generic",
+      "header": "L2/pe/protect/dpc_fault.h",
+      "header_f64": null,
+      "source": "src/L2/pe/protect/dpc_fault.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/protect/Kconfig",
+      "brief": "单写者的锁存故障字。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_I2T",
+      "layer": "L2",
+      "category": "pe/protect",
+      "dtype": "f32+f64",
+      "header": "L2/pe/protect/dpc_i2t_f32.h",
+      "header_f64": "L2/pe/protect/dpc_i2t_f64.h",
+      "source": "src/L2/pe/protect/dpc_i2t_f32.c",
+      "source_f64": "src/L2/pe/protect/dpc_i2t_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/protect/Kconfig",
+      "brief": "超额 I²t 热量积累、冷却及锁存保护。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_PLAUSIBILITY",
+      "layer": "L2",
+      "category": "pe/protect",
+      "dtype": "f32+f64",
+      "header": "L2/pe/protect/dpc_plausibility_f32.h",
+      "header_f64": "L2/pe/protect/dpc_plausibility_f64.h",
+      "source": "src/L2/pe/protect/dpc_plausibility_f32.c",
+      "source_f64": "src/L2/pe/protect/dpc_plausibility_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/protect/Kconfig",
+      "brief": "冗余传感器差值合理性、去抖和故障恢复资格。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_THRESH",
+      "layer": "L2",
+      "category": "pe/protect",
+      "dtype": "f32+f64",
+      "header": "L2/pe/protect/dpc_thresh_f32.h",
+      "header_f64": "L2/pe/protect/dpc_thresh_f64.h",
+      "source": "src/L2/pe/protect/dpc_thresh_f32.c",
+      "source_f64": "src/L2/pe/protect/dpc_thresh_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L2/pe/protect/Kconfig",
+      "brief": "高阈值滞回与连续采样资格判定。",
+      "selects": []
+    },
+    {
+      "symbol": "CLA_MOD_PI",
+      "layer": "L2",
+      "category": "ctrl/controller",
+      "dtype": "cla_f32",
+      "header": "L2/ctrl/controller/dpc_cla_pi_f32.h",
+      "header_f64": null,
+      "source": "src/L2/ctrl/controller/dpc_cla_pi_f32.cla",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L2/ctrl/controller/Kconfig",
+      "brief": "CLA 对象库的 PI 接口。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_APP_COMMON",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "generic",
+      "header": "L3/app/common/dpc_app_common.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_app_common.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "L3 应用层统一生命周期状态机与标准故障位契约。",
+      "selects": [
+        "MOD_FAULT"
+      ]
+    },
+    {
+      "symbol": "MOD_FSM",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "generic",
+      "header": "L3/app/common/dpc_fsm.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_fsm.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "表驱动有限状态机（无函数指针，适用于 MISRA 与实时中断/CLA）。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_PARAM_SHADOW",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "generic",
+      "header": "L3/app/common/dpc_param_shadow.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_param_shadow.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "跨上下文（后台写、快环读）无锁双缓冲参数影子更新。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_RATEDIV",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "generic",
+      "header": "L3/app/common/dpc_ratediv.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_ratediv.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "多速率任务分频器，支持相位错峰以降低快速中断最坏峰值。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_SCOPE",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "f32",
+      "header": "L3/app/common/dpc_scope_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_scope_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "多通道环形缓冲触发录波器（静态分配，支持预触发与抽取，便于 JTAG/串口导出）。",
+      "selects": []
+    },
+    {
+      "symbol": "MOD_SEQ",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "generic",
+      "header": "L3/app/common/dpc_seq.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_seq.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "通用电源生命周期时序框架（初始化→自检→预充电→软启动→运行→停机→故障→受限恢复）。",
+      "selects": []
+    },
+    {
+      "symbol": "APP_MC_BLDC",
+      "layer": "L3",
+      "category": "app/motor/bldc",
+      "dtype": "f32",
+      "header": "L3/app/motor/bldc/dpc_mc_bldc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/bldc/dpc_mc_bldc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/bldc/Kconfig",
+      "brief": "无刷直流电机（BLDC）六步方波驱动：霍尔有感换相、反电势过零（ZCD）无感 30° 换相与双环调速。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_RAMP",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "APP_MC_FOC",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_mc_foc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_mc_foc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "带增量编码器测速及独立快速环入口的 PMSM FOC。",
+      "selects": [
+        "MOD_ENC_INC",
+        "MOD_FAULT",
+        "MOD_FOC_CURRENT",
+        "MOD_LPF1"
+      ]
+    },
+    {
+      "symbol": "APP_MC_HALL",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_mc_hall_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_mc_hall_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "使用三路霍尔角度的 PMSM FOC 电流与速度双环。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_FOC_CURRENT",
+        "MOD_HALL"
+      ]
+    },
+    {
+      "symbol": "APP_MC_HFI",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_mc_hfi_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_mc_hfi_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "高频脉振方波注入（HFI）零/低速无感 IPMSM FOC、磁极极性辨识与中高速 SMO 无缝融合切换。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_ATO",
+        "MOD_DEADTIME_COMP",
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SMO",
+        "MOD_SVPWM",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "APP_MC_MTPA_FW",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_mc_mtpa_fw_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_mc_mtpa_fw_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "凸极永磁同步电机（IPMSM）最大转矩电流比（MTPA）、电压圆弱磁扩速与双模过调制控制。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_DEADTIME_COMP",
+        "MOD_FASTMATH",
+        "MOD_FAULT",
+        "MOD_OVERMOD",
+        "MOD_PI",
+        "MOD_SVPWM",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "APP_MC_SMO",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_mc_smo_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_mc_smo_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "PMSM 预对齐、I/f 爬坡及滑模反电势锁相接管的无感 FOC。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_FOC_CURRENT",
+        "MOD_SMO"
+      ]
+    },
+    {
+      "symbol": "MOD_FOC_CURRENT",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "f32",
+      "header": "L3/app/motor/foc/dpc_foc_current_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_foc_current_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "编码器 FOC 的共享 CPU／CLA 电流环内核。",
+      "selects": [
+        "MOD_DEADTIME_COMP",
+        "MOD_PI",
+        "MOD_SVPWM"
+      ]
+    },
+    {
+      "symbol": "APP_MOTOR_ID",
+      "layer": "L3",
+      "category": "app/motor/ident",
+      "dtype": "f32",
+      "header": "L3/app/motor/ident/dpc_motor_id_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/ident/dpc_motor_id_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/ident/Kconfig",
+      "brief": "PMSM 分阶段静止注入/旋转反电势参数辨识与电流 PI 自动整定。",
+      "selects": [
+        "MOD_PI"
+      ]
+    },
+    {
+      "symbol": "MOD_ENC_INC",
+      "layer": "L3",
+      "category": "app/motor/sensor",
+      "dtype": "f32",
+      "header": "L3/app/motor/sensor/dpc_enc_inc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/sensor/dpc_enc_inc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/sensor/Kconfig",
+      "brief": "计数器回绕下的增量编码器电角度和机械测速。",
+      "selects": [
+        "MOD_ANGLE"
+      ]
+    },
+    {
+      "symbol": "MOD_HALL",
+      "layer": "L3",
+      "category": "app/motor/sensor",
+      "dtype": "f32",
+      "header": "L3/app/motor/sensor/dpc_hall_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/sensor/dpc_hall_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/sensor/Kconfig",
+      "brief": "三路 120° 霍尔状态转换、边沿测速及扇区内角度预测。",
+      "selects": [
+        "MOD_ANGLE"
+      ]
+    },
+    {
+      "symbol": "APP_MC_SERVO",
+      "layer": "L3",
+      "category": "app/motor/servo",
+      "dtype": "f32",
+      "header": "L3/app/motor/servo/dpc_mc_servo_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/servo/dpc_mc_servo_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/servo/Kconfig",
+      "brief": "工业三环位置伺服：S 曲线规划、位置/速度/电流三环、速度/加速度前馈与双机械谐振陷波。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_FAULT",
+        "MOD_FOC_CURRENT",
+        "MOD_NOTCH",
+        "MOD_PI",
+        "MOD_SCURVE"
+      ]
+    },
+    {
+      "symbol": "APP_GRID_TIE",
+      "layer": "L3",
+      "category": "app/power/dcac",
+      "dtype": "f32",
+      "header": "L3/app/power/dcac/dpc_grid_tie_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcac/dpc_grid_tie_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcac/Kconfig",
+      "brief": "三相并网两电平电流控制：SRF-PLL、dq 解耦、SVPWM 和 LCL 电容电流阻尼。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SRF_PLL",
+        "MOD_SVPWM"
+      ]
+    },
+    {
+      "symbol": "APP_INV_1PH",
+      "layer": "L3",
+      "category": "app/power/dcac",
+      "dtype": "f32",
+      "header": "L3/app/power/dcac/dpc_inv_1ph_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcac/dpc_inv_1ph_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcac/Kconfig",
+      "brief": "单相全桥逆变器：离网 PR 电压/电流双环与并网 SOGI-PLL 电流环（SPWM 调制）。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PR",
+        "MOD_SINEGEN",
+        "MOD_SOFTSTART",
+        "MOD_SOGI_PLL",
+        "MOD_SPWM"
+      ]
+    },
+    {
+      "symbol": "APP_VSG_PCS",
+      "layer": "L3",
+      "category": "app/power/dcac",
+      "dtype": "f32",
+      "header": "L3/app/power/dcac/dpc_vsg_pcs_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcac/dpc_vsg_pcs_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcac/Kconfig",
+      "brief": "三相构网型逆变器 / 储能 PCS：虚拟同步机（VSG）下垂、虚拟阻抗、DSOGI-PLL 预同步与离并网切换。",
+      "selects": [
+        "MOD_ANGLE",
+        "MOD_DSOGI_PLL",
+        "MOD_FAULT",
+        "MOD_LPF1",
+        "MOD_PI",
+        "MOD_SVPWM",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "APP_BUCK",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_buck_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_buck_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "Buck 电压模式与平均电流模式，输出归一化 PWM 请求。",
+      "selects": [
+        "MOD_2P2Z",
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_BUCK_IL",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_buck_il_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_buck_il_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "多相交错并联 Buck（2–4 相）：公共电压外环、每相独立均流内环与轻载动态切相/加相。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_INTERLEAVE",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_DAB_EPS",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_dab_eps_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_dab_eps_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "DAB EPS 控制器：沿用已校验的 SPS 安全电压环，增加桥臂内移相。",
+      "selects": [
+        "APP_DAB_SPS",
+        "MOD_PHASE_SHIFT_EPS"
+      ]
+    },
+    {
+      "symbol": "APP_DAB_SPS",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_dab_sps_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_dab_sps_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "双有源桥 DAB SPS 电压闭环：PI、软启动与故障互锁。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PHASE_SHIFT",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_FSBB",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_fsbb_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_fsbb_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "四开关升降压变换器（FSBB）：Buck / Buck-Boost / Boost 三区平滑切换与双环控制。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_LLC",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_llc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_llc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "半桥 LLC 谐振变换器：高频安全启动、PFM 电压环、轻载 Burst。",
+      "selects": [
+        "MOD_BURST",
+        "MOD_FAULT",
+        "MOD_PFM",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_PSFB",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_psfb_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_psfb_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "移相全桥隔离 DC-DC（PSFB）：移相双环控制、软启动、轻载 Burst 门控与故障锁存。",
+      "selects": [
+        "MOD_BURST",
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_BIDIR_DCDC",
+      "layer": "L3",
+      "category": "app/power/energy",
+      "dtype": "f32",
+      "header": "L3/app/power/energy/dpc_bidir_dcdc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/energy/dpc_bidir_dcdc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/energy/Kconfig",
+      "brief": "双向充放电同步 Buck/Boost DC-DC：单连续占空比过零无扰切换、恒流/高压稳压/低压恒压三模式与功率限幅。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_RAMP"
+      ]
+    },
+    {
+      "symbol": "APP_CHARGER",
+      "layer": "L3",
+      "category": "app/power/energy",
+      "dtype": "f32",
+      "header": "L3/app/power/energy/dpc_charger_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/energy/dpc_charger_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/energy/Kconfig",
+      "brief": "多段电池充电器管理：Trickle→CC→CV→Float→Complete 状态机、温度电压补偿、高温降额与瓦时/安时累计。",
+      "selects": [
+        "MOD_DERATE",
+        "MOD_ENERGY",
+        "MOD_FAULT"
+      ]
+    },
+    {
+      "symbol": "APP_MPPT",
+      "layer": "L3",
+      "category": "app/power/energy",
+      "dtype": "f32",
+      "header": "L3/app/power/energy/dpc_mppt_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/energy/dpc_mppt_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/energy/Kconfig",
+      "brief": "光伏 MPPT 控制：扰动观察（P&O）、变步长电导增量（INC）、局部遮挡全局扫描与限功率回退。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_LPF1",
+        "MOD_RAMP"
+      ]
+    },
+    {
+      "symbol": "APP_BOOST_PFC",
+      "layer": "L3",
+      "category": "app/power/pfc",
+      "dtype": "f32",
+      "header": "L3/app/power/pfc/dpc_boost_pfc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/pfc/dpc_boost_pfc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/pfc/Kconfig",
+      "brief": "单相桥式 Boost PFC，平均电流内环与母线电压外环。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_POWER",
+        "MOD_SOFTSTART",
+        "MOD_SOGI_PLL"
+      ]
+    },
+    {
+      "symbol": "APP_TOTEM_PFC",
+      "layer": "L3",
+      "category": "app/power/pfc",
+      "dtype": "f32",
+      "header": "L3/app/power/pfc/dpc_totem_pfc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/pfc/dpc_totem_pfc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/pfc/Kconfig",
+      "brief": "单相图腾柱无桥 PFC：过零状态机与桥臂安全许可。",
+      "selects": [
+        "APP_BOOST_PFC"
+      ]
+    },
+    {
+      "symbol": "APP_VIENNA_PFC",
+      "layer": "L3",
+      "category": "app/power/pfc",
+      "dtype": "f32",
+      "header": "L3/app/power/pfc/dpc_vienna_pfc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/pfc/dpc_vienna_pfc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/pfc/Kconfig",
+      "brief": "三相三电平 Vienna 整流器：SRF-PLL 锁相、总母线外环、分裂母线中点电位平衡零序注入与 dq 解耦电流内环。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SRF_PLL",
+        "MOD_TRANSFORM"
+      ]
+    },
+    {
+      "symbol": "CLA_MOD_FOC_CURRENT",
+      "layer": "L3",
+      "category": "app/motor/foc",
+      "dtype": "cla_f32",
+      "header": "L3/app/motor/foc/dpc_cla_foc_current_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/motor/foc/dpc_cla_foc_current_f32.cla",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/motor/foc/Kconfig",
+      "brief": "供 CLA 任务链接的 FOC 电流环入口。",
+      "selects": []
+    }
+  ]
+}

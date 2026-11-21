@@ -39,6 +39,22 @@ dpc_status_t dpc_biquad_set_cfg_f32(dpc_biquad_f32_t *filter, const dpc_biquad_c
     return dpc_biquad_init_f32(filter, cfg);
 }
 
+dpc_status_t dpc_biquad_update_cfg_f32(dpc_biquad_f32_t *filter, const dpc_biquad_cfg_f32_t *cfg)
+{
+    if (filter == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_biquad_f32_t checked;
+    const dpc_status_t status = dpc_biquad_init_f32(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    filter->cfg = checked.cfg;
+    return DPC_OK;
+}
+
 dpc_status_t dpc_biquad_design_lowpass_f32(dpc_biquad_cfg_f32_t *cfg, dpc_f32_t cutoff,
                                             dpc_f32_t ts, dpc_f32_t q)
 {

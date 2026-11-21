@@ -204,7 +204,7 @@ static void test_poly_invalid(void)
     TEST_ASSERT_NULL(poly.coeff);
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_init_f32(NULL, coeff, 2u));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_poly_init_f32(&poly, coeff, 2u));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, 1001.0f, &result));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, 1000001.0f, &result));
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, result);
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, 0.0f, NULL));
 }
@@ -494,7 +494,7 @@ static void test_b2_remaining_validated_boundaries(void)
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(NULL, 1.0f, &result));
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, result);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_poly_init_f32(&poly, coeff, 2u));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, -1001.0f, &result));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, -1000001.0f, &result));
     poly.coeff = NULL;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_poly_eval_f32(&poly, 1.0f, &result));
 

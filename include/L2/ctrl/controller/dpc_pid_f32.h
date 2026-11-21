@@ -12,9 +12,9 @@ extern "C" {
 /** @brief 连续域 2DOF PID 配置。 */
 typedef struct
 {
-    dpc_f32_t kp;            /**< 比例增益，[0,1000]。 */
-    dpc_f32_t ki;            /**< 积分增益 [1/s]，[0,1000]。 */
-    dpc_f32_t kd;            /**< 微分增益 [s]，[0,1000]。 */
+    dpc_f32_t kp;            /**< 比例增益，[0,1e6]。 */
+    dpc_f32_t ki;            /**< 积分增益 [1/s]，[0,1e6]。 */
+    dpc_f32_t kd;            /**< 微分增益 [s]，[0,1e6]。 */
     dpc_f32_t beta;          /**< 比例参考权重，[0,1]。 */
     dpc_f32_t ts;            /**< 采样时间 [s]，[1e-6,1]。 */
     dpc_f32_t tau_d;         /**< 微分滤波时间常数 [s]，[1e-6,10]。 */
@@ -47,6 +47,13 @@ typedef struct
  *  @note CPU 配置路径含除法；运行周期必须等于 ts。
  */
 dpc_status_t dpc_pid_init_f32(dpc_pid_f32_t *pid, const dpc_pid_cfg_f32_t *cfg);
+
+/** @brief 无扰在线更新 2DOF PID 增益与限幅，保留积分、微分和历史状态。
+ *  @param[in,out] pid 已初始化实例；失败时保持原配置与状态不变。
+ *  @param[in] cfg 新的连续域参数。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_pid_update_cfg_f32(dpc_pid_f32_t *pid, const dpc_pid_cfg_f32_t *cfg);
 
 /** @brief 快速运行二自由度 PID。
  *  @param[in,out] pid 已初始化独占实例。

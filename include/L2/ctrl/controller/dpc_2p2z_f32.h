@@ -5,7 +5,9 @@
 #ifndef DPC_2P2Z_F32_H
 #define DPC_2P2Z_F32_H
 
+#include "L0/core/dpc_assert.h"
 #include "L1/math/dpc_basic_f32.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,6 +47,7 @@ dpc_status_t dpc_2p2z_init_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *c
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_2p2z_run_immediate_f32(const dpc_2p2z_f32_t *ctrl, dpc_f32_t error)
 {
+    DPC_ASSERT(ctrl != NULL);
     return dpc_clamp_f32(ctrl->cfg.b[0] * error + ctrl->state[0], ctrl->cfg.out_min, ctrl->cfg.out_max);
 }
 
@@ -56,6 +59,7 @@ DPC_FORCE_INLINE dpc_f32_t dpc_2p2z_run_immediate_f32(const dpc_2p2z_f32_t *ctrl
  */
 DPC_FORCE_INLINE void dpc_2p2z_precompute_f32(dpc_2p2z_f32_t *ctrl, dpc_f32_t error, dpc_f32_t applied)
 {
+    DPC_ASSERT(ctrl != NULL);
     /* 反馈实际输出，使后级限幅也进入差分方程，不累计未施加的命令。 */
     ctrl->state[0] = ctrl->cfg.b[1] * error - ctrl->cfg.a[0] * applied + ctrl->state[1];
     ctrl->state[1] = ctrl->cfg.b[2] * error - ctrl->cfg.a[1] * applied;
@@ -88,6 +92,13 @@ void dpc_2p2z_track_f32(dpc_2p2z_f32_t *ctrl, dpc_f32_t error, dpc_f32_t applied
  *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
  */
 dpc_status_t dpc_2p2z_set_cfg_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *cfg);
+
+/** @brief 无扰在线更新 2P2Z 系数与限幅，保留延时状态 state[]。
+ *  @param[in,out] ctrl 已初始化实例；失败时保持原系数和状态不变。
+ *  @param[in] cfg 新的离散系数。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_2p2z_update_cfg_f32(dpc_2p2z_f32_t *ctrl, const dpc_2p2z_cfg_f32_t *cfg);
 
 #ifdef __cplusplus
 }

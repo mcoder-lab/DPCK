@@ -6,8 +6,10 @@
 #ifndef DPC_LPF1_F64_H
 #define DPC_LPF1_F64_H
 
+#include "L0/core/dpc_assert.h"
 #include "L0/core/dpc_types.h"
 #include "L0/core/dpc_numeric.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,6 +31,14 @@ typedef struct
  *  @note 初始化阶段，可重入。
  */
 dpc_status_t dpc_lpf1_init_f64(dpc_lpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau);
+
+/** @brief 无扰在线更新一阶低通时间常数，保留当前输出状态。
+ *  @param[in,out] filter 已初始化实例；失败时保持原参数与状态不变。
+ *  @param[in] ts 采样时间 [s]，正有限。
+ *  @param[in] tau 新时间常数 [s]，正有限。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_lpf1_update_cfg_f64(dpc_lpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau);
 #endif
 
 /** @brief 执行一拍 y += α·(x-y)。
@@ -39,6 +49,7 @@ dpc_status_t dpc_lpf1_init_f64(dpc_lpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t t
  */
 DPC_FORCE_INLINE dpc_f64_t dpc_lpf1_run_f64(dpc_lpf1_f64_t *filter, dpc_f64_t input)
 {
+    DPC_ASSERT(filter != NULL);
     filter->out = dpc_flush_tiny_f64(filter->out + filter->alpha * (input - filter->out));
     return filter->out;
 }
@@ -69,6 +80,14 @@ typedef struct
  *  @note CPU 初始化；保留原 dpc_lpf1_init_f64 后向欧拉默认行为。
  */
 dpc_status_t dpc_lpf1_tustin_init_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau);
+
+/** @brief 无扰在线更新 Tustin 一阶低通时间常数，保留 prev/out 状态。
+ *  @param[in,out] filter 已初始化实例；失败时保持原参数与状态不变。
+ *  @param[in] ts 采样时间 [s]，正有限。
+ *  @param[in] tau 新时间常数 [s]，正有限。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_lpf1_tustin_update_cfg_f64(dpc_lpf1_tustin_f64_t *filter, dpc_f64_t ts, dpc_f64_t tau);
 
 /** @brief 双线性一阶低通 y+=a*(x[n]+x[n-1]-2*y)。
  *  @param[in,out] filter 已初始化独占状态。

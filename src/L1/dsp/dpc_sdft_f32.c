@@ -36,7 +36,7 @@ dpc_status_t dpc_sdft_push_f32(dpc_sdft_f32_t *sdft, dpc_f32_t sample)
     {
         return DPC_ERR_PARAM;
     }
-    if ((dpc_isfinite_f32(sample) == 0u) || (sample > 1000.0f) || (sample < -1000.0f))
+    if ((dpc_isfinite_f32(sample) == 0u) || (sample > 1.0e6f) || (sample < -1.0e6f))
     {
         return DPC_ERR_RANGE;
     }

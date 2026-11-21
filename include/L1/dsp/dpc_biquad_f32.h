@@ -5,8 +5,10 @@
 #ifndef DPC_BIQUAD_F32_H
 #define DPC_BIQUAD_F32_H
 
+#include "L0/core/dpc_assert.h"
 #include "L0/core/dpc_types.h"
 #include "L0/core/dpc_numeric.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +48,7 @@ dpc_status_t dpc_biquad_init_f32(dpc_biquad_f32_t *filter, const dpc_biquad_cfg_
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_biquad_run_f32(dpc_biquad_f32_t *filter, dpc_f32_t input)
 {
+    DPC_ASSERT(filter != NULL);
     const dpc_f32_t out = filter->cfg.b0 * input + filter->z1;
     filter->z1          = dpc_flush_tiny_f32(filter->cfg.b1 * input - filter->cfg.a1 * out + filter->z2);
     filter->z2          = dpc_flush_tiny_f32(filter->cfg.b2 * input - filter->cfg.a2 * out);
@@ -59,6 +62,13 @@ DPC_FORCE_INLINE dpc_f32_t dpc_biquad_run_f32(dpc_biquad_f32_t *filter, dpc_f32_
  *  @note 只能在停止滤波、同步切换或主循环持有实例时调用。
  */
 dpc_status_t dpc_biquad_set_cfg_f32(dpc_biquad_f32_t *filter, const dpc_biquad_cfg_f32_t *cfg);
+
+/** @brief 无扰在线更新 DF2T 系数，保留延时状态 z1/z2。
+ *  @param[in,out] filter 现有实例；失败时保持原系数和状态不变。
+ *  @param[in] cfg 新的 Schur 稳定系数。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ */
+dpc_status_t dpc_biquad_update_cfg_f32(dpc_biquad_f32_t *filter, const dpc_biquad_cfg_f32_t *cfg);
 
 /** @brief RBJ 低通系数设计。
  *  @param[out] cfg 成功为 Schur 稳定的系数，失败清零。

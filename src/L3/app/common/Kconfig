@@ -26,4 +26,11 @@ config MOD_SCOPE
     help
       静态分配的 1..4 通道、最多 256 点环形缓冲触发录波，支持预触发与抽取，便于 JTAG/串口导出波形。
 
+config MOD_APP_COMMON
+    bool "L3 统一生命周期状态与标准故障契约（AppCommon）"
+    select MOD_FAULT
+    help
+      提供统一的 IDLE/INIT/SOFTSTART/RUN/STOPPING/FAULT 生命周期状态机、
+      跨拓扑标准故障掩码（低 7 位兼容 DPC_FAULT_*）与安全复归逻辑。
+
 endmenu

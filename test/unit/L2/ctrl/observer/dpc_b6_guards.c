@@ -275,7 +275,7 @@ void b6_guard_ekf(void)
     B6_FIELD(dpc_ekf_init_f32, obj, cfg, good, r_theta, 0.0f, DPC_ERR_RANGE);
     B6_FIELD(dpc_ekf_init_f32, obj, cfg, good, r_theta, 2.0f, DPC_ERR_RANGE);
     B6_FIELD(dpc_ekf_init_f32, obj, cfg, good, speed_max, 0.0f, DPC_ERR_RANGE);
-    B6_FIELD(dpc_ekf_init_f32, obj, cfg, good, speed_max, 1001.0f, DPC_ERR_RANGE);
+    B6_FIELD(dpc_ekf_init_f32, obj, cfg, good, speed_max, 100001.0f, DPC_ERR_RANGE);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_ekf_init_f32(&obj, &good));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE,dpc_ekf_run_f32(NULL,0.1f));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE,dpc_ekf_run_f32(&obj,DPC_TEST_NAN_F32));
@@ -457,7 +457,7 @@ void b6_guard_ato(void)
     B6_FIELD(dpc_ato_init_f32, obj, cfg, good, ki, -1.0f, DPC_ERR_RANGE);
     B6_FIELD(dpc_ato_init_f32, obj, cfg, good, ki, 1000001.0f, DPC_ERR_RANGE);
     B6_FIELD(dpc_ato_init_f32, obj, cfg, good, speed_limit, 0.0f, DPC_ERR_RANGE);
-    B6_FIELD(dpc_ato_init_f32, obj, cfg, good, speed_limit, 1001.0f, DPC_ERR_RANGE);
+    B6_FIELD(dpc_ato_init_f32, obj, cfg, good, speed_limit, 100001.0f, DPC_ERR_RANGE);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_ato_init_f32(&obj, &good));
     dpc_f32_t theta=3.0f;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE,dpc_ato_reset_f32(NULL,0.0f));

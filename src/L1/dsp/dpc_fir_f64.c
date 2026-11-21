@@ -26,8 +26,8 @@ dpc_status_t dpc_fir_init_f64(dpc_fir_f64_t *filter, const dpc_f64_t *taps, uint
     }
     for (uint16_t i = 0u; i < count; ++i)
     {
-        if ((dpc_isfinite_f64(taps[i]) == 0u) || (taps[i] > 1000.0) ||
-            (taps[i] < -1000.0))
+        if ((dpc_isfinite_f64(taps[i]) == 0u) || (taps[i] > 1.0e6) ||
+            (taps[i] < -1.0e6))
         {
             return DPC_ERR_RANGE;
         }

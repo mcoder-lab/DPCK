@@ -61,6 +61,16 @@ if(DPC_CFG_HOST_BUILD_BENCHMARK)
     dpc_quality(dpck_bench)
     dpc_instrument(dpck_bench)
     dpc_test_assert(dpck_bench)
+    if(DPC_CFG_MOD_TRIG AND DPC_CFG_MOD_QMATH AND DPC_CFG_MOD_PI_Q31 AND DPC_CFG_MOD_SVPWM_Q15 AND
+       DPC_CFG_MOD_PID AND DPC_CFG_MOD_PR AND DPC_CFG_MOD_2P2Z AND DPC_CFG_MOD_3P3Z AND
+       DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_SMO AND DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_SRF_PLL AND
+       DPC_CFG_APP_BUCK AND DPC_CFG_APP_MC_FOC AND DPC_CFG_APP_GRID_TIE AND
+       DPC_CFG_APP_VIENNA_PFC AND DPC_CFG_APP_MC_BLDC)
+        add_executable(dpck_bench_all benchmark/bench_all_modules.c)
+        target_link_libraries(dpck_bench_all PRIVATE dpck::dpck)
+        dpc_quality(dpck_bench_all)
+        dpc_test_assert(dpck_bench_all)
+    endif()
 endif()
 
 if(DPC_CFG_HOST_BUILD_SIL)

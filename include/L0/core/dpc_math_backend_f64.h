@@ -20,6 +20,13 @@ extern "C" {
  */
 dpc_f64_t dpc_port_sin_f64(dpc_f64_t angle);
 
+/** @brief 双精度余弦；输入有限且位于 [-π,π] [rad]。
+ *  @param[in] angle 有限角度 [rad]。
+ *  @return cos(angle)，范围 [-1,1]。
+ *  @note CPU 浮点后端。
+ */
+dpc_f64_t dpc_port_cos_f64(dpc_f64_t angle);
+
 /** @brief CPU 双精度四象限反正切。
  *  @param[in] y 有限纵轴值。
  *  @param[in] x 有限横轴值，与 y 不同时为 0。
@@ -34,6 +41,31 @@ dpc_f64_t dpc_port_atan2_f64(dpc_f64_t y, dpc_f64_t x);
  *  @note CPU 浮点后端。
  */
 dpc_f64_t dpc_port_sqrt_f64(dpc_f64_t value);
+
+/** @brief 双精度内联正弦分发入口（与 f32 快速接口对称）。 */
+DPC_FORCE_INLINE dpc_f64_t dpc_port_sin_fast_f64(dpc_f64_t angle)
+{
+    return dpc_port_sin_f64(angle);
+}
+
+/** @brief 双精度内联余弦分发入口（与 f32 快速接口对称）。 */
+DPC_FORCE_INLINE dpc_f64_t dpc_port_cos_fast_f64(dpc_f64_t angle)
+{
+    return dpc_port_cos_f64(angle);
+}
+
+/** @brief 双精度正余弦联合计算入口（与 f32 快速接口对称）。 */
+DPC_FORCE_INLINE void dpc_port_sincos_fast_f64(dpc_f64_t angle, dpc_f64_t *sin_out, dpc_f64_t *cos_out)
+{
+    *sin_out = dpc_port_sin_f64(angle);
+    *cos_out = dpc_port_cos_f64(angle);
+}
+
+/** @brief 双精度内联平方根分发入口。 */
+DPC_FORCE_INLINE dpc_f64_t dpc_port_sqrt_fast_f64(dpc_f64_t value)
+{
+    return dpc_port_sqrt_f64(value);
+}
 
 /** @brief 双精度平方根倒数。
  *  @param[in] value 严格正、有限且结果可表示。

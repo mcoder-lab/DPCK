@@ -515,8 +515,8 @@ static void test_additional_window_and_measurement_paths(void)
     dpc_f32_t result = 9.0f;
     dpc_f32_t imag = 9.0f;
     const dpc_f32_t good_taps[2] = {0.5f, 0.5f};
-    const dpc_f32_t large_taps[2] = {1.0f, 1001.0f};
-    const dpc_f32_t small_taps[2] = {-1001.0f, 1.0f};
+    const dpc_f32_t large_taps[2] = {1.0f, 1000001.0f};
+    const dpc_f32_t small_taps[2] = {-1000001.0f, 1.0f};
     const dpc_symcomp_complex_f32_t ok = {1.0f, 0.0f};
     const dpc_symcomp_complex_f32_t too_large = {1000001.0f, 0.0f};
     const dpc_symcomp_complex_f32_t invalid_im = {1.0f, DPC_TEST_NAN_F32};
@@ -524,16 +524,16 @@ static void test_additional_window_and_measurement_paths(void)
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_goertzel_init_f32(&go, 257u, 0u));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_goertzel_init_f32(&go, 4u, 0u));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_goertzel_push_f32(NULL, 1.0f));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_goertzel_push_f32(&go, 1001.0f));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_goertzel_push_f32(&go, -1001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_goertzel_push_f32(&go, 1000001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_goertzel_push_f32(&go, -1000001.0f));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_goertzel_result_f32(&go, &result, &imag));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_goertzel_result_f32(NULL, &result, &imag));
 
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_sdft_init_f32(&sdft, 65u, 0u));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_sdft_init_f32(&sdft, 4u, 0u));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_sdft_push_f32(NULL, 1.0f));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_sdft_push_f32(&sdft, 1001.0f));
-    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_sdft_push_f32(&sdft, -1001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_sdft_push_f32(&sdft, 1000001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_sdft_push_f32(&sdft, -1000001.0f));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_sdft_rebase_f32(&sdft));
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, sdft.real);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_sdft_push_f32(&sdft, 1.0f));

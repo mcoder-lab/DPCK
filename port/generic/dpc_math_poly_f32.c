@@ -10,6 +10,11 @@ dpc_f32_t dpc_port_sin_f32(dpc_f32_t angle)
     return dpc_port_sin_poly_f32(angle);
 }
 
+dpc_f32_t dpc_port_cos_f32(dpc_f32_t angle)
+{
+    return dpc_port_cos_poly_f32(angle);
+}
+
 dpc_f32_t dpc_port_atan2_f32(dpc_f32_t y, dpc_f32_t x)
 {
     return atan2f(y, x);

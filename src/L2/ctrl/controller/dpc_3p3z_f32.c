@@ -57,3 +57,19 @@ dpc_status_t dpc_3p3z_set_cfg_f32(dpc_3p3z_f32_t *ctrl, const dpc_3p3z_cfg_f32_t
 {
     return dpc_3p3z_init_f32(ctrl, cfg);
 }
+
+dpc_status_t dpc_3p3z_update_cfg_f32(dpc_3p3z_f32_t *ctrl, const dpc_3p3z_cfg_f32_t *cfg)
+{
+    if (ctrl == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_3p3z_f32_t checked;
+    const dpc_status_t status = dpc_3p3z_init_f32(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    ctrl->cfg = checked.cfg;
+    return DPC_OK;
+}

@@ -29,9 +29,9 @@ dpc_status_t dpc_smc_init_f64(dpc_smc_f64_t *smc, const dpc_smc_cfg_f64_t *cfg)
     }
     if ((cfg->ts < 1.0e-6) || (cfg->ts > 0.1) ||
         (cfg->lambda < 0.0) || (cfg->lambda > 100.0) ||
-        (cfg->k_linear < 0.0) || (cfg->k_linear > 1000.0) ||
-        (cfg->k_switch < 0.0) || (cfg->k_switch > 1000.0) ||
-        (cfg->phi < 0.001) || (cfg->phi > 1000.0) ||
+        (cfg->k_linear < 0.0) || (cfg->k_linear > 1.0e6) ||
+        (cfg->k_switch < 0.0) || (cfg->k_switch > 1.0e6) ||
+        (cfg->phi < 0.001) || (cfg->phi > 1.0e6) ||
         (cfg->out_min < -1.0e6) || (cfg->out_max > 1.0e6) ||
         (cfg->out_min >= cfg->out_max))
     {
@@ -50,7 +50,7 @@ dpc_status_t dpc_smc_init_f64(dpc_smc_f64_t *smc, const dpc_smc_cfg_f64_t *cfg)
 
 dpc_f64_t dpc_smc_run_f64(dpc_smc_f64_t *smc, dpc_f64_t error)
 {
-    const dpc_f64_t next = dpc_clamp_f64(smc->integ + smc->ts * error, -1000.0, 1000.0);
+    const dpc_f64_t next = dpc_clamp_f64(smc->integ + smc->ts * error, -1.0e6, 1.0e6);
     const dpc_f64_t surface = error + smc->lambda * next;
     const dpc_f64_t sat = dpc_clamp_f64(surface * smc->inv_phi, -1.0, 1.0);
     const dpc_f64_t raw = smc->k_linear * surface + smc->k_switch * sat;

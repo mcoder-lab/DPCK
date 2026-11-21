@@ -5,8 +5,10 @@
 #ifndef DPC_TRIG_F32_H
 #define DPC_TRIG_F32_H
 
+#include "L0/core/dpc_assert.h"
 #include "L0/core/dpc_math_backend.h"
 #include "L1/math/dpc_angle_f32.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,16 +22,16 @@ typedef struct
 } dpc_sincos_f32_t;
 
 /**
- * @brief 同时计算正弦与余弦。
+ * @brief 同时计算正弦与余弦（内联分发：TMU/多项式/CLA 单次折叠零调用开销）。
  * @param[in] angle 有限角度 [rad]，范围 [-π, 2π)。
  * @param[out] out 正交分量。
  * @note 快速环，可重入。CLA 由移植层提供固定阶数多项式。
  */
 DPC_FORCE_INLINE void dpc_trig_sincos_f32(dpc_f32_t angle, dpc_sincos_f32_t *out)
 {
+    DPC_ASSERT(out != NULL);
     const dpc_f32_t folded = dpc_angle_wrap_pm_pi_f32(angle);
-    out->sin               = dpc_port_sin_f32(folded);
-    out->cos               = dpc_port_sin_f32(dpc_angle_wrap_pm_pi_f32(folded + DPC_M_HALF_PI_F32));
+    dpc_port_sincos_fast_f32(folded, &out->sin, &out->cos);
 }
 
 /** @brief 计算有界正弦。
@@ -39,18 +41,17 @@ DPC_FORCE_INLINE void dpc_trig_sincos_f32(dpc_f32_t angle, dpc_sincos_f32_t *out
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_trig_sin_f32(dpc_f32_t angle)
 {
-    return dpc_port_sin_f32(dpc_angle_wrap_pm_pi_f32(angle));
+    return dpc_port_sin_fast_f32(dpc_angle_wrap_pm_pi_f32(angle));
 }
 
-/** @brief 计算有界余弦。
+/** @brief 计算有界余弦（原生余弦路径，无 +π/2 相位折叠）。
  *  @param[in] angle 有限角度 [rad]，范围 [-π,2π)。
  *  @return cos(angle)，无量纲。
  *  @note 快环/CLA 可用。
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_trig_cos_f32(dpc_f32_t angle)
 {
-    const dpc_f32_t folded = dpc_angle_wrap_pm_pi_f32(angle);
-    return dpc_port_sin_f32(dpc_angle_wrap_pm_pi_f32(folded + DPC_HALF_PI_F32));
+    return dpc_port_cos_fast_f32(dpc_angle_wrap_pm_pi_f32(angle));
 }
 
 /** @brief CPU 四象限反正切。

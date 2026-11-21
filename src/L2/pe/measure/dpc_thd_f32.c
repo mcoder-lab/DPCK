@@ -91,7 +91,7 @@ dpc_status_t dpc_thd_read_f32(const dpc_thd_f32_t *thd, dpc_f32_t *ratio)
     {
         return DPC_ERR_NUMERIC;
     }
-    *ratio = dpc_port_sqrt_f32(harmonics / base);
+    *ratio = dpc_port_sqrt_fast_f32(harmonics / base);
     return DPC_OK;
 }
 

@@ -28,8 +28,8 @@ dpc_status_t dpc_power_init_f32(dpc_power_f32_t *power, dpc_f32_t ts, dpc_f32_t 
 void dpc_power_read_f32(const dpc_power_f32_t *power, dpc_power_out_f32_t *out)
 {
     out->active       = power->p.out;
-    out->v_rms        = dpc_port_sqrt_f32(power->v2.out);
-    out->i_rms        = dpc_port_sqrt_f32(power->i2.out);
+    out->v_rms        = dpc_port_sqrt_fast_f32(power->v2.out);
+    out->i_rms        = dpc_port_sqrt_fast_f32(power->i2.out);
     out->apparent     = out->v_rms * out->i_rms;
     out->power_factor = (out->apparent > 0.0f) ? dpc_clamp_f32(out->active / out->apparent, -1.0f, 1.0f) : 0.0f;
 }
@@ -75,7 +75,7 @@ void dpc_power_abc_read_f32(const dpc_power_abc_f32_t *power, dpc_power_abc_out_
 {
     out->active = power->p.out;
     out->reactive = power->q.out;
-    out->apparent = dpc_port_sqrt_f32(power->v2.out * power->i2.out);
+    out->apparent = dpc_port_sqrt_fast_f32(power->v2.out * power->i2.out);
     out->power_factor = (out->apparent > 0.0f) ?
                          dpc_clamp_f32(out->active / out->apparent, -1.0f, 1.0f) : 0.0f;
 }

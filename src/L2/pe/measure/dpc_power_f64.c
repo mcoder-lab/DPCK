@@ -29,8 +29,8 @@ dpc_status_t dpc_power_init_f64(dpc_power_f64_t *power, dpc_f64_t ts, dpc_f64_t 
 void dpc_power_read_f64(const dpc_power_f64_t *power, dpc_power_out_f64_t *out)
 {
     out->active       = power->p.out;
-    out->v_rms        = dpc_port_sqrt_f64(power->v2.out);
-    out->i_rms        = dpc_port_sqrt_f64(power->i2.out);
+    out->v_rms        = dpc_port_sqrt_fast_f64(power->v2.out);
+    out->i_rms        = dpc_port_sqrt_fast_f64(power->i2.out);
     out->apparent     = out->v_rms * out->i_rms;
     out->power_factor = (out->apparent > 0.0) ? dpc_clamp_f64(out->active / out->apparent, -1.0, 1.0) : 0.0;
 }
@@ -76,7 +76,7 @@ void dpc_power_abc_read_f64(const dpc_power_abc_f64_t *power, dpc_power_abc_out_
 {
     out->active = power->p.out;
     out->reactive = power->q.out;
-    out->apparent = dpc_port_sqrt_f64(power->v2.out * power->i2.out);
+    out->apparent = dpc_port_sqrt_fast_f64(power->v2.out * power->i2.out);
     out->power_factor = (out->apparent > 0.0) ?
                          dpc_clamp_f64(out->active / out->apparent, -1.0, 1.0) : 0.0;
 }

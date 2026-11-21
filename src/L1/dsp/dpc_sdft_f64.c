@@ -37,7 +37,7 @@ dpc_status_t dpc_sdft_push_f64(dpc_sdft_f64_t *sdft, dpc_f64_t sample)
     {
         return DPC_ERR_PARAM;
     }
-    if ((dpc_isfinite_f64(sample) == 0u) || (sample > 1000.0) || (sample < -1000.0))
+    if ((dpc_isfinite_f64(sample) == 0u) || (sample > 1.0e6) || (sample < -1.0e6))
     {
         return DPC_ERR_RANGE;
     }

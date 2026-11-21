@@ -28,7 +28,7 @@ DPC_FORCE_INLINE dpc_f32_t dpc_fastmath_recip_f32(dpc_f32_t value)
  */
 DPC_FORCE_INLINE dpc_f32_t dpc_fastmath_sqrt_f32(dpc_f32_t value)
 {
-    return dpc_port_sqrt_f32(value);
+    return dpc_port_sqrt_fast_f32(value);
 }
 
 /** @brief 严格正有限值的平方根倒数。

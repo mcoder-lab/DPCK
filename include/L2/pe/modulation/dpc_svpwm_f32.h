@@ -25,6 +25,7 @@ extern "C" {
  */
 DPC_FORCE_INLINE void dpc_svpwm_run_f32(const dpc_ab_f32_t *request, dpc_f32_t guard, dpc_abc_f32_t *duty)
 {
+    DPC_ASSERT((request != NULL) && (duty != NULL));
     dpc_abc_f32_t phase;
     dpc_clarke_inv_f32(request, &phase);
     dpc_f32_t low  = (phase.a < phase.b) ? phase.a : phase.b;

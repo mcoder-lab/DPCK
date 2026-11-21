@@ -26,7 +26,7 @@ dpc_status_t dpc_repetitive_init_f32(dpc_repetitive_f32_t *control,
     if ((cfg->window < 2u) || (cfg->window > DPC_REPETITIVE_MAX_POINTS) ||
         (cfg->learning < 0.0f) || (cfg->learning > 1.0f) ||
         (cfg->leak < 0.0f) || (cfg->leak >= 1.0f) ||
-        (cfg->out_min < -1000.0f) || (cfg->out_max > 1000.0f) ||
+        (cfg->out_min < -1.0e6f) || (cfg->out_max > 1.0e6f) ||
         (cfg->out_min >= cfg->out_max))
     {
         return DPC_ERR_RANGE;

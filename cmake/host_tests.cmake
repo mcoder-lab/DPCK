@@ -24,6 +24,7 @@ if(DPC_CFG_MOD_CONST AND DPC_CFG_MOD_BASIC AND DPC_CFG_MOD_ANGLE AND DPC_CFG_MOD
     target_compile_definitions(dpck_b2_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b2_tests)
     dpc_instrument(dpck_b2_tests)
+    dpc_test_assert(dpck_b2_tests)
     dpc_test_fp_traps(dpck_b2_tests)
     add_test(NAME b2_math COMMAND dpck_b2_tests)
 endif()
@@ -32,6 +33,7 @@ if(DPC_CFG_MOD_STAT)
     add_executable(dpck_b2_stat_longrun test/unit/L1/math/test_dpc_stat_longrun.c)
     target_link_libraries(dpck_b2_stat_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b2_stat_longrun)
+    dpc_test_assert(dpck_b2_stat_longrun)
 endif()
 
 
@@ -48,6 +50,7 @@ if(DPC_CFG_MOD_LPF1 AND DPC_CFG_MOD_HPF1 AND DPC_CFG_MOD_BIQUAD AND
     target_compile_definitions(dpck_b3_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b3_tests)
     dpc_instrument(dpck_b3_tests)
+    dpc_test_assert(dpck_b3_tests)
     dpc_test_fp_traps(dpck_b3_tests)
     add_test(NAME b3_dsp COMMAND dpck_b3_tests)
 endif()
@@ -55,6 +58,7 @@ if(DPC_CFG_MOD_MAVG)
     add_executable(dpck_b3_longrun test/unit/L1/dsp/test_dpc_b3_longrun.c)
     target_link_libraries(dpck_b3_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b3_longrun)
+    dpc_test_assert(dpck_b3_longrun)
 endif()
 
 # B4 十六个控制器和参考发生器的黄金/边界/f64 完整验收。
@@ -68,6 +72,7 @@ if(DPC_CFG_MOD_PI AND DPC_CFG_MOD_PID AND DPC_CFG_MOD_2P2Z AND DPC_CFG_MOD_3P3Z 
     target_compile_definitions(dpck_b4_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b4_tests)
     dpc_instrument(dpck_b4_tests)
+    dpc_test_assert(dpck_b4_tests)
     dpc_test_fp_traps(dpck_b4_tests)
     add_test(NAME b4_control COMMAND dpck_b4_tests)
 endif()
@@ -76,6 +81,7 @@ if(DPC_CFG_MOD_PI AND DPC_CFG_MOD_REPETITIVE)
     add_executable(dpck_b4_longrun test/unit/L2/ctrl/test_dpc_b4_longrun.c)
     target_link_libraries(dpck_b4_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b4_longrun)
+    dpc_test_assert(dpck_b4_longrun)
 endif()
 
 # B5 6 个测量/保护旧模块兼容扩展及 6 个新增模块，黄金/f64 验收。
@@ -89,6 +95,7 @@ if(DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD
     target_compile_definitions(dpck_b5_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b5_tests)
     dpc_instrument(dpck_b5_tests)
+    dpc_test_assert(dpck_b5_tests)
     dpc_test_fp_traps(dpck_b5_tests)
     add_test(NAME b5_measure_protect COMMAND dpck_b5_tests)
 endif()
@@ -96,6 +103,7 @@ if(DPC_CFG_MOD_ENERGY AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_I2T AND DPC_CFG_MOD_PL
     add_executable(dpck_b5_longrun test/unit/L2/pe/test_dpc_b5_longrun.c)
     target_link_libraries(dpck_b5_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b5_longrun)
+    dpc_test_assert(dpck_b5_longrun)
 endif()
 
 
@@ -113,6 +121,7 @@ if(DPC_CFG_MOD_SRF_PLL AND DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_ATO AND
     target_compile_definitions(dpck_b6_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b6_tests)
     dpc_instrument(dpck_b6_tests)
+    dpc_test_assert(dpck_b6_tests)
     dpc_test_fp_traps(dpck_b6_tests)
     add_test(NAME b6_observer COMMAND dpck_b6_tests)
 endif()
@@ -122,6 +131,7 @@ if(DPC_CFG_MOD_SOGI AND DPC_CFG_MOD_SOGI_FLL AND
     add_executable(dpck_b6_longrun test/unit/L2/ctrl/observer/test_dpc_b6_longrun.c)
     target_link_libraries(dpck_b6_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b6_longrun)
+    dpc_test_assert(dpck_b6_longrun)
 endif()
 
 # B7 通用调制 7 个既有加固 + 6 个新增独立模块，f32/f64 黄金向量与过调制验证。
@@ -136,6 +146,7 @@ if(DPC_CFG_MOD_SVPWM AND DPC_CFG_MOD_DEADTIME_COMP AND DPC_CFG_MOD_PHASE_SHIFT A
     target_compile_definitions(dpck_b7_tests PRIVATE UNITY_INCLUDE_DOUBLE)
     dpc_quality(dpck_b7_tests)
     dpc_instrument(dpck_b7_tests)
+    dpc_test_assert(dpck_b7_tests)
     dpc_test_fp_traps(dpck_b7_tests)
     add_test(NAME b7_modulation COMMAND dpck_b7_tests)
 endif()
@@ -144,6 +155,7 @@ if(DPC_CFG_MOD_PFM AND DPC_CFG_MOD_BURST AND DPC_CFG_MOD_DITHER)
     add_executable(dpck_b7_longrun test/unit/L2/pe/modulation/test_dpc_b7_longrun.c)
     target_link_libraries(dpck_b7_longrun PRIVATE dpck::dpck)
     dpc_quality(dpck_b7_longrun)
+    dpc_test_assert(dpck_b7_longrun)
 endif()
 
 # L3 公共运行框架（app/common）完整单元测试。
@@ -154,6 +166,7 @@ if(DPC_CFG_MOD_FSM AND DPC_CFG_MOD_RATEDIV AND DPC_CFG_MOD_PARAM_SHADOW AND
     target_link_libraries(dpck_app_common_tests PRIVATE dpck::dpck dpck_unity)
     dpc_quality(dpck_app_common_tests)
     dpc_instrument(dpck_app_common_tests)
+    dpc_test_assert(dpck_app_common_tests)
     dpc_test_fp_traps(dpck_app_common_tests)
     add_test(NAME l3_app_common COMMAND dpck_app_common_tests)
 endif()
@@ -166,6 +179,7 @@ if(DPC_CFG_APP_FSBB AND DPC_CFG_APP_BUCK_IL AND DPC_CFG_APP_PSFB AND
     target_link_libraries(dpck_power_ext_tests PRIVATE dpck::dpck dpck_unity)
     dpc_quality(dpck_power_ext_tests)
     dpc_instrument(dpck_power_ext_tests)
+    dpc_test_assert(dpck_power_ext_tests)
     dpc_test_fp_traps(dpck_power_ext_tests)
     add_test(NAME l3_power_ext COMMAND dpck_power_ext_tests)
 endif()
@@ -177,6 +191,7 @@ if(DPC_CFG_APP_MPPT AND DPC_CFG_APP_CHARGER AND DPC_CFG_APP_BIDIR_DCDC AND DPC_C
     target_link_libraries(dpck_energy_vienna_tests PRIVATE dpck::dpck dpck_unity)
     dpc_quality(dpck_energy_vienna_tests)
     dpc_instrument(dpck_energy_vienna_tests)
+    dpc_test_assert(dpck_energy_vienna_tests)
     dpc_test_fp_traps(dpck_energy_vienna_tests)
     add_test(NAME l3_energy_vienna COMMAND dpck_energy_vienna_tests)
 endif()
@@ -188,8 +203,39 @@ if(DPC_CFG_APP_MC_MTPA_FW AND DPC_CFG_APP_MC_SERVO AND DPC_CFG_APP_MC_HFI AND DP
     target_link_libraries(dpck_motor_ext_tests PRIVATE dpck::dpck dpck_unity)
     dpc_quality(dpck_motor_ext_tests)
     dpc_instrument(dpck_motor_ext_tests)
+    dpc_test_assert(dpck_motor_ext_tests)
     dpc_test_fp_traps(dpck_motor_ext_tests)
     add_test(NAME l3_motor_ext COMMAND dpck_motor_ext_tests)
+endif()
+
+# 优化套件综合单测（内联 sincos、无扰在线改参、工程边界、Q15/Q31 定点核、L3 统一生命周期）。
+if(DPC_CFG_MOD_TRIG AND DPC_CFG_MOD_PI AND DPC_CFG_MOD_PID AND DPC_CFG_MOD_PR AND
+   DPC_CFG_MOD_2P2Z AND DPC_CFG_MOD_3P3Z AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_BIQUAD AND
+   DPC_CFG_MOD_LPF1 AND DPC_CFG_MOD_ATO AND DPC_CFG_MOD_EKF AND DPC_CFG_MOD_GOERTZEL AND
+   DPC_CFG_MOD_SDFT AND DPC_CFG_MOD_SVPWM AND DPC_CFG_MOD_QMATH AND DPC_CFG_MOD_PI_Q31 AND
+   DPC_CFG_MOD_SVPWM_Q15 AND DPC_CFG_MOD_APP_COMMON AND DPC_CFG_MOD_PARAM_SHADOW)
+    add_executable(dpck_opt_suite_tests test/unit/L2/test_dpc_opt_suite.c)
+    target_include_directories(dpck_opt_suite_tests PRIVATE test/support)
+    target_link_libraries(dpck_opt_suite_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_opt_suite_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_opt_suite_tests)
+    dpc_instrument(dpck_opt_suite_tests)
+    dpc_test_assert(dpck_opt_suite_tests)
+    dpc_test_fp_traps(dpck_opt_suite_tests)
+    add_test(NAME opt_core_enhancements COMMAND dpck_opt_suite_tests)
+endif()
+
+# 非理想硬件效应高保真 SIL 鲁棒性测试（1.5 拍延迟、12-bit ADC 噪声、死区非线性、参数失配、LVRT 与负载阶跃）。
+if(DPC_CFG_APP_BUCK AND DPC_CFG_APP_GRID_TIE AND DPC_CFG_APP_VIENNA_PFC AND
+   DPC_CFG_APP_MC_FOC AND DPC_CFG_MOD_PARAM_SHADOW)
+    add_executable(dpck_nonideal_sil_tests test/unit/L3/app/test_dpc_nonideal_sil.c)
+    target_include_directories(dpck_nonideal_sil_tests PRIVATE test/support)
+    target_link_libraries(dpck_nonideal_sil_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_nonideal_sil_tests)
+    dpc_instrument(dpck_nonideal_sil_tests)
+    dpc_test_assert(dpck_nonideal_sil_tests)
+    dpc_test_fp_traps(dpck_nonideal_sil_tests)
+    add_test(NAME l3_nonideal_sil COMMAND dpck_nonideal_sil_tests)
 endif()
 
 include(cmake/module_tests.cmake)

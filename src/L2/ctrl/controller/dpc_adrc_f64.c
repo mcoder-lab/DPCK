@@ -25,9 +25,9 @@ dpc_status_t dpc_adrc_init_f64(dpc_adrc_f64_t *adrc, const dpc_adrc_cfg_f64_t *c
         return DPC_ERR_PARAM;
     }
     if ((cfg->ts < 1.0e-6) || (cfg->ts > 0.1) ||
-        (cfg->b0 < 0.001) || (cfg->b0 > 1000.0) ||
-        (cfg->omega < 0.01) || (cfg->omega > 1000.0) ||
-        (cfg->kp < 0.0) || (cfg->kp > 1000.0) ||
+        (cfg->b0 < 0.001) || (cfg->b0 > 1.0e6) ||
+        (cfg->omega < 0.01) || (cfg->omega > 1.0e6) ||
+        (cfg->kp < 0.0) || (cfg->kp > 1.0e6) ||
         (cfg->omega * cfg->ts > 0.2) || (cfg->kp * cfg->ts > 0.5) ||
         (cfg->out_min < -1.0e6) || (cfg->out_max > 1.0e6) ||
         (cfg->out_min >= cfg->out_max))

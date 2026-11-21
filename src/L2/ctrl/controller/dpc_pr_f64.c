@@ -21,8 +21,8 @@ dpc_status_t dpc_pr_init_f64(dpc_pr_f64_t *pr, const dpc_pr_cfg_f64_t *cfg)
     {
         return DPC_ERR_PARAM;
     }
-    if ((cfg->ts < 1.0e-6) || (cfg->ts > 1.0e-3) || (cfg->kp < 0.0) || (cfg->kp > 1000.0) || (cfg->kr < 0.0) ||
-        (cfg->kr > 1000.0) || (cfg->omega <= 0.0) || (cfg->omega > 2000.0) || (cfg->bandwidth <= 0.0) ||
+    if ((cfg->ts < 1.0e-6) || (cfg->ts > 1.0e-3) || (cfg->kp < 0.0) || (cfg->kp > 1.0e6) || (cfg->kr < 0.0) ||
+        (cfg->kr > 1.0e6) || (cfg->omega <= 0.0) || (cfg->omega > 5.0e4) || (cfg->bandwidth <= 0.0) ||
         (cfg->bandwidth > cfg->omega) || (cfg->omega * cfg->ts > 0.5) || (cfg->out_min >= cfg->out_max))
     {
         return DPC_ERR_RANGE;
@@ -43,6 +43,21 @@ dpc_status_t dpc_pr_retune_f64(dpc_pr_f64_t *pr, const dpc_pr_cfg_f64_t *cfg)
     return dpc_pr_init_f64(pr, cfg);
 }
 
+dpc_status_t dpc_pr_update_cfg_f64(dpc_pr_f64_t *pr, const dpc_pr_cfg_f64_t *cfg)
+{
+    if (pr == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_pr_f64_t checked;
+    const dpc_status_t status = dpc_pr_init_f64(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    return dpc_2p2z_update_cfg_f64(&pr->core, &checked.core.cfg);
+}
+
 dpc_status_t dpc_pr_bank_init_f64(dpc_pr_bank_f64_t *bank,
                                    const dpc_pr_bank_cfg_f64_t *cfg)
 {
@@ -61,8 +76,8 @@ dpc_status_t dpc_pr_bank_init_f64(dpc_pr_bank_f64_t *bank,
         return DPC_ERR_PARAM;
     }
     if ((cfg->count == 0u) || (cfg->count > DPC_PR_MAX_HARMONICS) ||
-        (cfg->kp < 0.0) || (cfg->kp > 1000.0) ||
-        (cfg->fundamental <= 0.0) || (cfg->fundamental > 2000.0) ||
+        (cfg->kp < 0.0) || (cfg->kp > 1.0e6) ||
+        (cfg->fundamental <= 0.0) || (cfg->fundamental > 5.0e4) ||
         (cfg->out_min < -1.0e6) || (cfg->out_max > 1.0e6) ||
         (cfg->out_min >= cfg->out_max))
     {
@@ -78,13 +93,13 @@ dpc_status_t dpc_pr_bank_init_f64(dpc_pr_bank_f64_t *bank,
             return DPC_ERR_PARAM;
         }
         if ((harmonic->order == 0u) || (harmonic->order > 8u) ||
-            (harmonic->kr < 0.0) || (harmonic->kr > 1000.0) ||
+            (harmonic->kr < 0.0) || (harmonic->kr > 1.0e6) ||
             (harmonic->bandwidth <= 0.0))
         {
             return DPC_ERR_RANGE;
         }
         const dpc_f64_t omega = cfg->fundamental * (dpc_f64_t)harmonic->order;
-        if ((omega > 2000.0) || (harmonic->bandwidth > omega))
+        if ((omega > 5.0e4) || (harmonic->bandwidth > omega))
         {
             return DPC_ERR_RANGE;
         }
