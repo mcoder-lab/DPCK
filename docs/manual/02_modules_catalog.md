@@ -177,7 +177,7 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 
 勾选下列任一应用开关时，Kconfig 会自动启用其所需的 L1/L2 依赖模块：
 
-### 数字电源参考应用（12 个，`include/L3/app/power/`）
+### 数字电源与新能源参考应用（16 个，`include/L3/app/power/`）
 
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
@@ -190,9 +190,13 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 | `APP_LLC` | `power/dcdc/dpc_llc_f32.h` | 半桥 LLC 谐振变换器：高频安全软启动、PFM 电压闭环与轻载 Burst 切换 |
 | `APP_BOOST_PFC` | `power/pfc/dpc_boost_pfc_f32.h` | 单相桥式 Boost PFC：母线电压外环 + 电网同步平均电流内环 |
 | `APP_TOTEM_PFC` | `power/pfc/dpc_totem_pfc_f32.h` | 单相无桥图腾柱 PFC：过零工频桥臂换向状态机与安全互锁 |
+| `APP_VIENNA_PFC` | `power/pfc/dpc_vienna_pfc_f32.h` | 三相三电平 Vienna 整流器：SRF-PLL 锁相、总母线外环、分裂母线中点平衡零序注入与 dq 解耦电流内环 |
 | `APP_INV_1PH` | `power/dcac/dpc_inv_1ph_f32.h` | 单相全桥逆变器：离网 PR 电压/电流双环 + 并网 SOGI-PLL 同步电流环（SPWM） |
 | `APP_GRID_TIE` | `power/dcac/dpc_grid_tie_f32.h` | 三相两电平并网逆变器：SRF-PLL、dq 解耦电流环、SVPWM 与 LCL 电容电流有源阻尼 |
 | `APP_VSG_PCS` | `power/dcac/dpc_vsg_pcs_f32.h` | 三相构网型逆变器 / 储能 PCS：VSG 摇摆方程、Q-V 下垂、虚拟阻抗、DSOGI-PLL 预同步与离并网切换 |
+| `APP_MPPT` | `power/energy/dpc_mppt_f32.h` | 光伏 MPPT：P&O / 变步长电导增量（INC）、局部遮挡全局电压扫描与限功率回退模式 |
+| `APP_CHARGER` | `power/energy/dpc_charger_f32.h` | 多段电池充电器：Trickle→CC→CV→Float→Complete 状态机、温补、热降额与 Kahan Wh/Ah 累计 |
+| `APP_BIDIR_DCDC` | `power/energy/dpc_bidir_dcdc_f32.h` | 双向充放电同步 Buck/Boost DC-DC：单连续占空比过零无扰切换、恒流/高压稳压/低压恒压三模式与功率限幅 |
 
 ### 电机控制参考应用与子模块（`include/L3/app/motor/`）
 

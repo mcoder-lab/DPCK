@@ -1,6 +1,6 @@
-# DPCK 文档总导航（v1.2.0）
+# DPCK 文档总导航（v1.3.0）
 
-本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.2.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部头文件 C API 参考，不包含内部过程归档。
+本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.3.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部头文件 C API 参考，不包含内部过程归档。
 
 ---
 
@@ -9,7 +9,7 @@
 | 序号 | 文档 | 解决的问题 |
 |---:|---|---|
 | 1 | [1. 库架构与设计原则](manual/01_architecture.md) | 这个库是什么？四层架构、设计原则、目录结构与硬件安全边界 |
-| 2 | [2. 模块功能全览（L0–L3）](manual/02_modules_catalog.md) | 库里有什么？79 个 L1/L2 模块、5 个公共框架、11 个电源/电机应用功能速查表 |
+| 2 | [2. 模块功能全览（L0–L3）](manual/02_modules_catalog.md) | 库里有什么？79 个 L1/L2 模块、5 个公共框架、20 个电源/新能源/电机应用功能速查表 |
 | 3 | [3. 配置裁剪与工程集成](manual/03_configuration_and_integration.md) | 怎么配置和集成？Kconfig 裁剪、一键导出接入 TI CCS / Xilinx Vitis、CMake 集成 |
 | 4 | [4. C 语言编程实战与示例](manual/04_usage_examples.md) | 怎么写代码调用？PI、同步 Buck、编码器 FOC、无锁调参+触发录波完整可编译示例 |
 | 5 | [5. 端到端示例工程与调试工具](manual/05_examples_and_debug_tools.md) | 如何在 Vitis 2021.1 / CCS 12.8.0 直接打开示例工程并用 `dpck_tools.debug` 看波形/扫 Bode？ |
@@ -39,7 +39,7 @@
 
 - L0/L1：[L0 基础契约](algorithms/L0/core/foundations.md) · [L1 数学公式](algorithms/L1/math/b2.md) · [L1 DSP 公式](algorithms/L1/dsp/b3.md)
 - L2：[控制器与参考](algorithms/L2/ctrl/b4.md) · [并联 PI](algorithms/L2/ctrl/controller/pi.md) · [测量与保护](algorithms/L2/pe/b5.md) · [同步与观测器](algorithms/L2/ctrl/observer/b6.md) · [通用调制](algorithms/L2/pe/b7.md)
-- L3：[L3 公共运行框架设计](algorithms/L3/app/common.md) · [L3 电源拓扑扩展（FSBB/交错/PSFB/单相逆变/VSG-PCS）](algorithms/L3/app/power_ext.md) · [M1 应用](algorithms/m1.md) · [M2 电网](algorithms/m2_grid.md) · [M2 扩展](algorithms/m2.md) · [M3 DAB](algorithms/m3.md) · [M3 全量](algorithms/m3_full.md)
+- L3：[L3 公共运行框架设计](algorithms/L3/app/common.md) · [L3 电源拓扑扩展（FSBB/交错/PSFB/单相逆变/VSG-PCS）](algorithms/L3/app/power_ext.md) · [L3 新能源与 Vienna 整流（MPPT/充电器/双向DC-DC/Vienna）](algorithms/L3/app/energy_vienna.md) · [M1 应用](algorithms/m1.md) · [M2 电网](algorithms/m2_grid.md) · [M2 扩展](algorithms/m2.md) · [M3 DAB](algorithms/m3.md) · [M3 全量](algorithms/m3_full.md)
 
 ### 开发路线与历史阶段验收记录（`docs/development/` & `docs/verification/`）
 

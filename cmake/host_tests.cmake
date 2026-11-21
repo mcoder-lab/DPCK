@@ -170,6 +170,17 @@ if(DPC_CFG_APP_FSBB AND DPC_CFG_APP_BUCK_IL AND DPC_CFG_APP_PSFB AND
     add_test(NAME l3_power_ext COMMAND dpck_power_ext_tests)
 endif()
 
+# L3 新能源与三电平 Vienna 整流 4 应用（MPPT / 电池充电器 / 双向 DC-DC / Vienna PFC）闭环与保护测试。
+if(DPC_CFG_APP_MPPT AND DPC_CFG_APP_CHARGER AND DPC_CFG_APP_BIDIR_DCDC AND DPC_CFG_APP_VIENNA_PFC)
+    add_executable(dpck_energy_vienna_tests test/unit/L3/app/power/test_dpc_energy_vienna.c)
+    target_include_directories(dpck_energy_vienna_tests PRIVATE test/support)
+    target_link_libraries(dpck_energy_vienna_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_energy_vienna_tests)
+    dpc_instrument(dpck_energy_vienna_tests)
+    dpc_test_fp_traps(dpck_energy_vienna_tests)
+    add_test(NAME l3_energy_vienna COMMAND dpck_energy_vienna_tests)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

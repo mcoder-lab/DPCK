@@ -557,5 +557,17 @@
 #if DPC_CFG_APP_VSG_PCS
 #include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
 #endif
+#if DPC_CFG_APP_MPPT
+#include "L3/app/power/energy/dpc_mppt_f32.h"
+#endif
+#if DPC_CFG_APP_CHARGER
+#include "L3/app/power/energy/dpc_charger_f32.h"
+#endif
+#if DPC_CFG_APP_BIDIR_DCDC
+#include "L3/app/power/energy/dpc_bidir_dcdc_f32.h"
+#endif
+#if DPC_CFG_APP_VIENNA_PFC
+#include "L3/app/power/pfc/dpc_vienna_pfc_f32.h"
+#endif
 
 #endif

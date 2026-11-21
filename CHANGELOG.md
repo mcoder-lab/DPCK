@@ -4,6 +4,27 @@
 
 ---
 
+## [1.3.0] - 2026-11-21
+
+L3 新能源、电池管理与三相三电平整流扩展：新增 **4 个新能源与大功率充电桩核心应用模块**（光伏 MPPT、多段电池充电器、双向充放电同步 Buck/Boost DC-DC、三相三电平 Vienna 整流器），使 L3 电源与新能源参考应用扩充至 **16 个**（总 L3 应用达 **20 个**，加上 5 个 L3 公共框架组件），全部独立 Kconfig 可裁剪并通过物理平均模型闭环 SIL 与四平台交叉回归。
+
+### 新增（Added）
+
+- **L3 新能源、电池管理与三电平 PFC（`include/L3/app/power/{energy,pfc}/` & `src/L3/app/power/{energy,pfc}/`）**
+  - `APP_MPPT`（`dpc_mppt_f32`）：光伏最大功率点追踪电压参考发生器，支持 P&O 扰动观察、变步长电导增量（INC）、局部遮挡全局电压扫描（周期或按需触发）与调度限功率回退，内置 `MOD_LPF1` 滤波、`MOD_RAMP` 斜坡限速与过压/过流锁存保护。
+  - `APP_CHARGER`（`dpc_charger_f32`）：多段电池充电器（Trickle → CC → CV → Float → Complete / 自动复充状态机），支持电压温度补偿、`MOD_DERATE` 高温降额、低温/高温关断保护、涓流与总充电超时保护，以及 `MOD_ENERGY` + Kahan 补偿瓦时（Wh）/安时（Ah）累计。
+  - `APP_BIDIR_DCDC`（`dpc_bidir_dcdc_f32`）：双向充放电同步半桥 Buck/Boost DC-DC，采用单一连续上管占空比实现充/放电电流过零无扰切换，支持恒流 / 高压母线稳压 / 低压电池稳压三模式无扰切换、`MOD_RAMP` 斜坡与实时充放电功率限幅。
+  - `APP_VIENNA_PFC`（`dpc_vienna_pfc_f32`）：三相三电平 Vienna 整流器，集成 `MOD_SRF_PLL` 锁相、总直流母线电压外环、分裂母线中点电位平衡 PI 零序注入、dq 解耦电流内环与三相双向开关导通占空比（`1 - |m|`）及电流极性掩码输出。
+- **验证与文档**
+  - 新增 `test/unit/L3/app/power/test_dpc_energy_vienna.c`（CTest `l3_energy_vienna`，覆盖非线性和局部遮挡 PV 曲线、完整电池充放电周期、双向半桥过零与高压母线回馈稳压、三相 380 Vrms / 800 V 分裂母线 60 V 失衡自平衡至 `< 3 V` 与全量故障注入/恢复）。
+  - 新增算法参考文档 [docs/algorithms/L3/app/energy_vienna.md](docs/algorithms/L3/app/energy_vienna.md)，同步更新用户手册 [02_modules_catalog.md](docs/manual/02_modules_catalog.md)、[docs/INDEX.md](docs/INDEX.md) 与离线 CHM（120 个 C API 参考页）。
+
+### 变更（Changed）
+
+- 版本号升级至 `1.3.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`；`dpc_version_get() == 0x00010300`），保持 `1.x` 公开 C API 完全向后兼容。
+
+---
+
 ## [1.2.0] - 2026-11-21
 
 L3 数字电源应用层主线扩展：新增 **5 个工业级数字电源拓扑模块**（四开关升降压 FSBB、2–4 相交错均流 Buck、移相全桥 PSFB、单相离/并网逆变器、三相构网型逆变器 / 储能 PCS），使 L3 数字电源应用由 7 个扩充至 **12 个**（总 L3 应用达 **16 个**），全部独立 Kconfig 可裁剪并通过物理平均模型闭环 SIL 与四平台交叉回归。

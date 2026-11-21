@@ -1,0 +1,31 @@
+config APP_MPPT
+    bool "光伏 MPPT（P&O / 变步长 INC / 全局扫描 / 限功率回退）"
+    select MOD_LPF1
+    select MOD_RAMP
+    select MOD_FAULT
+    help
+      光伏最大功率点追踪电压参考发生器，支持扰动观察（P&O）、
+      变步长电导增量（INC）、局部遮挡全局扫描及调度限功率回退，
+      并内建 PV 滤波、斜坡限速与过压/过流故障锁存。
+
+config APP_CHARGER
+    bool "多段电池充电器（Trickle/CC/CV/Float/Complete 与温补/降额）"
+    select MOD_DERATE
+    select MOD_ENERGY
+    select MOD_FAULT
+    help
+      多段电池充电管理状态机（涓流预充→恒流→恒压吸收→浮充→充满复充），
+      包含电压温度补偿、高温电流降额、低温/高温保护、超限超时保护，
+      以及 Kahan 补偿瓦时（Wh）与安时（Ah）累计。
+      单体均衡与独立硬件 BMS 切断必须由外部电路保证。
+
+config APP_BIDIR_DCDC
+    bool "双向充放电同步 Buck/Boost DC-DC（过零无扰与三模式管理）"
+    select MOD_PI
+    select MOD_RAMP
+    select MOD_FAULT
+    help
+      面向储能电池与高压直流母线互联的双向同步半桥 DC-DC 控制器，
+      以单一连续上管占空比实现充/放电电流过零无扰切换，
+      支持恒流、高压母线稳压、低压电池稳压三模式无扰切换及实时功率限幅。
+      硬件死区、防直通互锁与快速过流封波必须由 BSP 与硬件保证。
