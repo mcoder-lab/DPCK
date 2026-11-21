@@ -1,3 +1,5 @@
+menu "DC-DC 变换器（非隔离 / 隔离 / 谐振）"
+
 config APP_BUCK
     bool "同步降压转换器（Buck）"
     select MOD_PI
@@ -7,6 +9,35 @@ config APP_BUCK
     help
       包含 2P2Z 电压模式与双 PI 平均电流模式。
       此项独立选择 Buck 及所需基础模块，不自动启用其他应用。
+
+config APP_FSBB
+    bool "四开关升降压变换器（FSBB）"
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      Buck / Buck-Boost / Boost 三工作区平滑重叠切换、电压/电感电流双环、
+      软启动与锁存故障保护。硬件死区与自举充电由 BSP/硬件保障。
+
+config APP_BUCK_IL
+    bool "多相交错并联 Buck（2-4 相均流与切相）"
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_INTERLEAVE
+    select MOD_FAULT
+    help
+      公共电压外环、每相独立均流 PI、L2 均匀交错相位分配及轻载动态切相/加相。
+      多通道 PWM 同步重装与硬件过流封波由 BSP/硬件保障。
+
+config APP_PSFB
+    bool "移相全桥隔离变换器（PSFB）"
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_BURST
+    select MOD_FAULT
+    help
+      移相全桥电压/电流双环、软启动、轻载 Burst 门控与双侧过流锁存保护。
+      变压器磁偏保护、ZVS 自适应死区与同步整流时序须独立硬件验证。
 
 config APP_DAB_SPS
     bool "双有源桥隔离变换器（DAB SPS）"
@@ -39,31 +70,4 @@ config APP_LLC
       软件电压 PI、PFM 调频、Burst 空白和锁存故障。
       容性区/同步整流/磁芯过流须独立硬件实时保护。
 
-config APP_FSBB
-    bool "四开关升降压变换器（FSBB）"
-    select MOD_PI
-    select MOD_SOFTSTART
-    select MOD_FAULT
-    help
-      Buck / Buck-Boost / Boost 三工作区平滑重叠切换、电压/电感电流双环、
-      软启动与锁存故障保护。硬件死区与自举充电由 BSP/硬件保障。
-
-config APP_BUCK_IL
-    bool "多相交错并联 Buck（2-4 相均流与切相）"
-    select MOD_PI
-    select MOD_SOFTSTART
-    select MOD_INTERLEAVE
-    select MOD_FAULT
-    help
-      公共电压外环、每相独立均流 PI、L2 均匀交错相位分配及轻载动态切相/加相。
-      多通道 PWM 同步重装与硬件过流封波由 BSP/硬件保障。
-
-config APP_PSFB
-    bool "移相全桥隔离变换器（PSFB）"
-    select MOD_PI
-    select MOD_SOFTSTART
-    select MOD_BURST
-    select MOD_FAULT
-    help
-      移相全桥电压/电流双环、软启动、轻载 Burst 门控与双侧过流锁存保护。
-      变压器磁偏保护、ZVS 自适应死区与同步整流时序须独立硬件验证。
+endmenu

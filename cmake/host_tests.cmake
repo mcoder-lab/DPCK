@@ -181,6 +181,17 @@ if(DPC_CFG_APP_MPPT AND DPC_CFG_APP_CHARGER AND DPC_CFG_APP_BIDIR_DCDC AND DPC_C
     add_test(NAME l3_energy_vienna COMMAND dpck_energy_vienna_tests)
 endif()
 
+# L3 高端电机与工业伺服 4 应用（IPMSM MTPA+弱磁 / 三环位置伺服 / HFI 无感融合 / BLDC 六步）闭环与保护测试。
+if(DPC_CFG_APP_MC_MTPA_FW AND DPC_CFG_APP_MC_SERVO AND DPC_CFG_APP_MC_HFI AND DPC_CFG_APP_MC_BLDC)
+    add_executable(dpck_motor_ext_tests test/unit/L3/app/motor/test_dpc_motor_ext.c)
+    target_include_directories(dpck_motor_ext_tests PRIVATE test/support)
+    target_link_libraries(dpck_motor_ext_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_motor_ext_tests)
+    dpc_instrument(dpck_motor_ext_tests)
+    dpc_test_fp_traps(dpck_motor_ext_tests)
+    add_test(NAME l3_motor_ext COMMAND dpck_motor_ext_tests)
+endif()
+
 include(cmake/module_tests.cmake)
 
 if(DPC_CFG_MOD_PI)

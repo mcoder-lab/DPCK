@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE")
 APP_POWER_EXT_MODS = ("APP_FSBB", "APP_BUCK_IL", "APP_PSFB", "APP_INV_1PH", "APP_VSG_PCS")
 APP_ENERGY_VIENNA_MODS = ("APP_MPPT", "APP_CHARGER", "APP_BIDIR_DCDC", "APP_VIENNA_PFC")
+APP_MOTOR_EXT_MODS = ("APP_MC_MTPA_FW", "APP_MC_SERVO", "APP_MC_HFI", "APP_MC_BLDC")
 
 
 def read_versions():
@@ -77,12 +78,12 @@ def export_platform_zip(kconf_mod, stage_dir, platform, extra_syms, out_zip, pre
             cfg.syms[sym[:-2]].set_value("n")
         else:
             cfg.syms[sym].set_value("y")
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS):
+    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
         cfg.syms[name].set_value("y")
     kconf_mod.generate(cfg, cfg_dir)
     cfg_file = cfg_dir / ".config"
     cfg.write_config(str(cfg_file), save_old=False)
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS):
+    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
         if cfg.syms[name].str_value != "y":
             raise AssertionError(f"{platform}: failed to enable {name}")
 

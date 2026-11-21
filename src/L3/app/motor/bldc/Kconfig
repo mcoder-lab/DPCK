@@ -1,0 +1,14 @@
+menu "BLDC 六步方波驱动"
+
+config APP_MC_BLDC
+    bool "BLDC 六步方波驱动（霍尔有感 / 反电势过零 ZCD 无感）"
+    select MOD_PI
+    select MOD_RAMP
+    select MOD_TRANSFORM
+    select MOD_FAULT
+    help
+      支持三路霍尔正反转六步换相与反电势过零（ZCD）30° 延时无感换相，
+      内置预定位/开环强拖/闭环切入三段启动、消磁屏蔽、堵转超时与速度/母线电流双环。
+      硬件死区与逐波过流封波必须由外部驱动器与硬件独立保障。
+
+endmenu

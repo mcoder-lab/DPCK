@@ -1,3 +1,5 @@
+menu "PFC 功率因数校正（单相 / 三相三电平）"
+
 config APP_BOOST_PFC
     bool "单相桥式升压功率因数校正（Boost PFC）"
     select MOD_SOGI_PLL
@@ -30,3 +32,5 @@ config APP_VIENNA_PFC
       集成 SRF-PLL 锁相、总直流母线电压外环、分裂母线中点电位平衡 PI 零序注入、
       dq 解耦电流内环与三相双向开关占空比输出。
       预充继电器、硬件过流/过压封波及并网谐波认证必须由 BSP 与硬件保证。
+
+endmenu

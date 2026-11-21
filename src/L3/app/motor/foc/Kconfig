@@ -1,12 +1,19 @@
-menu "FOC 电流环与电机应用"
+menu "FOC 电流环与 PMSM 应用"
 
 config MOD_FOC_CURRENT
-    bool "d/q 电流闭环控制（FOC Current）"
+    bool "d/q 电流闭环控制内核（FOC Current）"
     select MOD_PI
     select MOD_SVPWM
     select MOD_DEADTIME_COMP
     help
       d/q PI、解耦、电压极限圆、SVPWM 和死区补偿。
+
+config CLA_MOD_FOC_CURRENT
+    bool "在 CLA 上构建 FOC 电流环"
+    depends on ENABLE_CLA && MOD_FOC_CURRENT
+    help
+      编译共享电流环的 CLA1 入口。CPU 校验和发布同拍角度、电流与母线量。
+      需要先在平台配置中开启 CLA，并启用 FOC Current。
 
 config APP_MC_FOC
     bool "编码器有感 PMSM FOC"
@@ -33,11 +40,33 @@ config APP_MC_SMO
     help
       对齐、I/f 加速、观测器闭环接管和估计故障锁存。
 
-config CLA_MOD_FOC_CURRENT
-    bool "在 CLA 上构建 FOC 电流环"
-    depends on ENABLE_CLA && MOD_FOC_CURRENT
+config APP_MC_MTPA_FW
+    bool "凸极 IPMSM MTPA + 电压圆弱磁扩速 + 过调制"
+    select MOD_PI
+    select MOD_TRANSFORM
+    select MOD_ANGLE
+    select MOD_FASTMATH
+    select MOD_SVPWM
+    select MOD_OVERMOD
+    select MOD_DEADTIME_COMP
+    select MOD_FAULT
     help
-      编译共享电流环的 CLA1 入口。CPU 校验和发布同拍角度、电流与母线量。
-      需要先在平台配置中开启 CLA，并启用 FOC Current。
+      面向新能源汽车主驱与高速压缩机的凸极永磁同步电机控制，
+      支持解析 MTPA 分配、闭环电压圆弱磁扩速、电流圆约束及 Holtz 双模过调制。
+      高速弱磁失控反电势保护（ASC）与硬件过流封波必须由硬件独立保障。
+
+config APP_MC_HFI
+    bool "高频脉振注入（HFI）零/低速无感 FOC 与 SMO 融合"
+    select MOD_PI
+    select MOD_TRANSFORM
+    select MOD_ANGLE
+    select MOD_ATO
+    select MOD_SMO
+    select MOD_SVPWM
+    select MOD_DEADTIME_COMP
+    select MOD_FAULT
+    help
+      估计 d 轴脉振方波高频注入提取零/低速转子位置、饱和脉冲 N/S 磁极极性辨识，
+      并与中高速 SMO 反电势观测器按转速滞回加权无缝融合切换，支持重载零速无感启动。
 
 endmenu

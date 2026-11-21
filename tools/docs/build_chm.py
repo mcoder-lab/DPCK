@@ -3,6 +3,7 @@
 
 import argparse
 import html
+import importlib.util
 from pathlib import Path
 import re
 import shutil
@@ -410,13 +411,130 @@ def parse_header_api(header_path):
     }
 
 
-def render_api_page(info):
+def load_kconfig_metadata():
+    """Map header filename (e.g. dpc_mppt_f32.h) -> Kconfig symbol, menu path, selects and help text."""
+    meta = {}
+    cli_path = ROOT / "tools/kconfig/dpc_kconfig.py"
+    if not cli_path.is_file():
+        return meta
+    try:
+        spec = importlib.util.spec_from_file_location("dpck_chm_kconf", cli_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        kconf = mod.new_config()
+    except Exception:
+        return meta
+
+    import kconfiglib as kcl
+
+    menu_paths = {}
+
+    def walk(node, ancestry=()):
+        while node is not None:
+            label = node.prompt[0] if node.prompt else None
+            if isinstance(node.item, kcl.Symbol) and label:
+                menu_paths[node.item.name] = " / ".join(ancestry)
+            if node.list:
+                walk(node.list, (*ancestry, label) if node.item is kcl.MENU and label else ancestry)
+            node = node.next
+
+    walk(kconf.top_node.list)
+
+    for sym in kconf.unique_defined_syms:
+        name = sym.name
+        if name.startswith(("MOD_", "APP_")):
+            base = name[4:].lower()
+            candidates = (f"dpc_{base}_f32.h", f"dpc_{base}.h")
+        elif name.startswith("CLA_MOD_"):
+            base = name.removeprefix("CLA_MOD_").lower()
+            candidates = (f"dpc_cla_{base}_f32.h",)
+        else:
+            continue
+        selects = []
+        for s_sym, _ in sym.selects:
+            if hasattr(s_sym, "name") and s_sym.name not in selects:
+                selects.append(s_sym.name)
+        prompt = ""
+        help_text = ""
+        for node in sym.nodes:
+            if node.prompt and not prompt:
+                prompt = node.prompt[0].strip()
+            if node.help and not help_text:
+                help_text = " ".join(line.strip() for line in node.help.strip().splitlines() if line.strip())
+        entry = {
+            "symbol": name,
+            "prompt": prompt,
+            "help": help_text,
+            "selects": selects,
+            "menu_path": menu_paths.get(name, ""),
+        }
+        for cand in candidates:
+            meta[cand] = entry
+    return meta
+
+
+def short_toc_title(info, kmeta):
+    """Build a clean, non-truncated CHM TOC title (never cutting English or Chinese words mid-way)."""
+    raw = (kmeta.get("prompt") if kmeta else "") or info["brief"]
+    raw = raw.strip().rstrip("。.")
+    # Prefer the concise main phrase before Chinese colon / comma / parenthesis if long.
+    for sep in ("：", ":", "，", ",", "；", ";"):
+        if sep in raw:
+            head = raw.split(sep, 1)[0].strip()
+            if len(head) >= 4:
+                raw = head
+                break
+    if len(raw) > 26 and "（" in raw:
+        head = raw.split("（", 1)[0].strip()
+        if len(head) >= 4:
+            raw = head
+    return f"{info['name']} - {raw}"
+
+
+def guide_link_for_header(rel, depth):
+    """Return (label, relative_href) to the detailed engineering reference chapter for a header."""
+    prefix = "../" * depth
+    if rel.startswith(("L1/", "L2/")):
+        return ("6. L1/L2 算法原理与工程整定详解", prefix + "md/docs/manual/06_l1_l2_algorithm_reference.html")
+    if rel.startswith("L3/app/common/"):
+        return ("7.1 L3 公共运行框架详解", prefix + "md/docs/manual/07_l3_application_reference.html")
+    if rel.startswith("L3/app/power/"):
+        return ("7.2–7.5 L3 数字电源与新能源应用详解", prefix + "md/docs/manual/07_l3_application_reference.html")
+    if rel.startswith("L3/app/motor/"):
+        return ("7.6 L3 电机控制与工业伺服应用详解", prefix + "md/docs/manual/07_l3_application_reference.html")
+    return ("1. 库架构与设计原则", prefix + "md/docs/manual/01_architecture.html")
+
+
+def render_api_page(info, kmeta=None, depth=1):
     parts = [f"<h1>{html.escape(info['name'])}</h1>"]
     badges = [f'<span class="badge">{html.escape(info["rel"])}</span>']
     if info["has_f64"]:
         badges.append('<span class="badge badge-green">自动生成 f64 镜像</span>')
+    if kmeta:
+        badges.append(f'<span class="badge">Kconfig: {html.escape(kmeta["symbol"])}</span>')
     parts.append("<p>" + "".join(badges) + "</p>")
-    parts.append(f"<p><strong>简介：</strong>{html.escape(info['brief'])}</p>")
+
+    # Rich overview & configuration box
+    guide_label, guide_href = guide_link_for_header(info["rel"], depth)
+    overview_rows = [
+        f"<tr><th style=\"width:18%\">功能摘要</th><td>{html.escape(info['brief'])}</td></tr>",
+    ]
+    if kmeta:
+        if kmeta.get("menu_path"):
+            overview_rows.append(
+                f"<tr><th>Kconfig 菜单路径</th><td>{html.escape(kmeta['menu_path'])} &raquo; "
+                f"<code>{html.escape(kmeta['symbol'])}</code></td></tr>"
+            )
+        if kmeta.get("help"):
+            overview_rows.append(f"<tr><th>详细工程说明</th><td>{html.escape(kmeta['help'])}</td></tr>")
+        if kmeta.get("selects"):
+            dep_html = " · ".join(f"<code>{html.escape(s)}</code>" for s in kmeta["selects"])
+            overview_rows.append(f"<tr><th>自动引入依赖</th><td>{dep_html}</td></tr>")
+    overview_rows.append(
+        f'<tr><th>原理与整定详解</th><td><a href="{html.escape(guide_href)}">{html.escape(guide_label)}</a></td></tr>'
+    )
+    parts.append("<h2>模块概览与配置裁剪</h2>")
+    parts.append("<table><tbody>" + "".join(overview_rows) + "</tbody></table>")
     parts.append(f'<pre><code>#include "{html.escape(info["rel"])}"</code></pre>')
 
     if info["defines"]:
@@ -446,12 +564,54 @@ def render_api_page(info):
         for fname, sig, doc_lines in info["funcs"]:
             parts.append(f'<div class="api-sig">{html.escape(sig)}</div>')
             if doc_lines:
-                formatted = []
+                brief_txt = []
+                params = []
+                ret_txt = []
+                note_txt = []
+                cur_bucket = brief_txt
                 for dl in doc_lines:
-                    dl_esc = html.escape(dl)
-                    dl_esc = re.sub(r"^@(brief|param(?:\[[^\]]+\])?|return|note|details)\s*", r"<strong>@\1</strong> ", dl_esc)
-                    formatted.append(dl_esc)
-                parts.append('<div class="api-doc">' + "<br>\n".join(formatted) + "</div>")
+                    pm = re.match(r"^@param(?:\[([^\]]+)\])?\s+(\S+)\s*(.*)$", dl)
+                    if pm:
+                        params.append((pm.group(1) or "-", pm.group(2), pm.group(3)))
+                        cur_bucket = None
+                    elif dl.startswith("@brief"):
+                        brief_txt.append(dl[6:].strip())
+                        cur_bucket = brief_txt
+                    elif dl.startswith("@return"):
+                        ret_txt.append(dl[7:].strip())
+                        cur_bucket = ret_txt
+                    elif dl.startswith("@note"):
+                        note_txt.append(dl[5:].strip())
+                        cur_bucket = note_txt
+                    elif dl.startswith("@details"):
+                        brief_txt.append(dl[8:].strip())
+                        cur_bucket = brief_txt
+                    else:
+                        if cur_bucket is not None:
+                            cur_bucket.append(dl)
+                        elif params:
+                            d_dir, d_name, d_desc = params[-1]
+                            params[-1] = (d_dir, d_name, (d_desc + " " + dl).strip())
+                doc_parts = []
+                if brief_txt:
+                    doc_parts.append(f"<p><strong>说明：</strong>{html.escape(' '.join(brief_txt))}</p>")
+                if params:
+                    doc_parts.append(
+                        "<table><thead><tr><th style=\"width:12%\">方向</th>"
+                        "<th style=\"width:20%\">参数名</th><th>含义与范围</th></tr></thead><tbody>"
+                    )
+                    for pdir, pname, pdesc in params:
+                        doc_parts.append(
+                            f"<tr><td><code>{html.escape(pdir)}</code></td>"
+                            f"<td><code>{html.escape(pname)}</code></td>"
+                            f"<td>{html.escape(pdesc)}</td></tr>"
+                        )
+                    doc_parts.append("</tbody></table>")
+                if ret_txt:
+                    doc_parts.append(f"<p><strong>返回值：</strong>{html.escape(' '.join(ret_txt))}</p>")
+                if note_txt:
+                    doc_parts.append(f"<blockquote><strong>注意事项：</strong>{html.escape(' '.join(note_txt))}</blockquote>")
+                parts.append('<div class="api-doc">' + "\n".join(doc_parts) + "</div>")
 
     return "\n".join(parts)
 
@@ -600,7 +760,15 @@ def main():
         ("docs/manual/03_configuration_and_integration.md", "3. 配置裁剪与工程集成"),
         ("docs/manual/04_usage_examples.md", "4. C 语言编程实战与示例"),
         ("docs/manual/05_examples_and_debug_tools.md", "5. 端到端示例工程（Vitis / CCS）与调试工具"),
-        ("docs/verification/design_and_bindings.md", "6. 离线补偿器设计与 Python 仿真"),
+        ("docs/manual/06_l1_l2_algorithm_reference.md", "6. L1/L2 核心算法原理与工程整定详解"),
+        ("docs/manual/07_l3_application_reference.md", "7. L3 公共框架与电源/新能源/电机应用详解"),
+        ("docs/verification/design_and_bindings.md", "8. 离线补偿器设计与 Python 仿真"),
+    ]
+    topic_guides = [
+        ("docs/algorithms/L3/app/common.md", "L3 公共运行框架专题设计"),
+        ("docs/algorithms/L3/app/power_ext.md", "L3 电源拓扑扩展专题（FSBB/交错/PSFB/逆变/VSG）"),
+        ("docs/algorithms/L3/app/energy_vienna.md", "L3 新能源与三电平 Vienna 整流专题"),
+        ("docs/algorithms/L3/app/motor_ext.md", "L3 高端电机与工业伺服专题（MTPA/伺服/HFI/BLDC）"),
     ]
     platform_guides = [
         ("docs/porting/zynq7000.md", "Xilinx Zynq-7000 移植与集成"),
@@ -613,8 +781,8 @@ def main():
         ("CHANGELOG.md", "更新日志（CHANGELOG）"),
     ]
 
-    curated_order = [rel for rel, _ in (*manual_guides, *platform_guides, *meta_guides)]
-    curated_titles = dict((*manual_guides, *platform_guides, *meta_guides))
+    curated_order = [rel for rel, _ in (*manual_guides, *topic_guides, *platform_guides, *meta_guides)]
+    curated_titles = dict((*manual_guides, *topic_guides, *platform_guides, *meta_guides))
 
     if args.include_internal:
         doc_mds = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md"))
@@ -653,71 +821,155 @@ def main():
         html_files.append(out_rel)
         index_entries.append((title, out_rel))
 
-    # Collect all public C headers (exclude generated *_f64.h mirrors)
-    api_groups = [
-        ("L0 核心与移植层", "include/L0/core"),
-        ("L1 基础数学（L1/math）", "include/L1/math"),
-        ("L1 数字信号处理（L1/dsp）", "include/L1/dsp"),
-        ("L2 控制器（L2/ctrl/controller）", "include/L2/ctrl/controller"),
-        ("L2 参考生成（L2/ctrl/ref）", "include/L2/ctrl/ref"),
-        ("L2 同步与观测器（L2/ctrl/observer）", "include/L2/ctrl/observer"),
-        ("L2 通用调制（L2/pe/modulation）", "include/L2/pe/modulation"),
-        ("L2 测量分析（L2/pe/measure）", "include/L2/pe/measure"),
-        ("L2 软件保护（L2/pe/protect）", "include/L2/pe/protect"),
-        ("L3 公共运行框架（L3/app/common）", "include/L3/app/common"),
-        ("L3 数字电源应用（L3/app/power）", "include/L3/app/power"),
-        ("L3 电机控制应用（L3/app/motor）", "include/L3/app/motor"),
-    ]
-    api_toc = []
-    api_count = 0
-    for group_title, rel_dir in api_groups:
-        folder = ROOT / rel_dir
-        if not folder.is_dir():
-            continue
-        children = []
-        headers = sorted(p for p in folder.rglob("*.h") if not p.name.endswith("_f64.h"))
+    # Collect all public C headers (exclude generated *_f64.h mirrors) with clean nested grouping
+    kconfig_meta = load_kconfig_metadata()
+
+    def build_hdr_nodes(headers, group_breadcrumb):
+        nonlocal api_count
+        nodes = []
         for hdr in headers:
+            if not hdr.is_file() or hdr.name.endswith("_f64.h"):
+                continue
             info = parse_header_api(hdr)
+            kmeta = kconfig_meta.get(info["name"])
             out_rel = "api/" + info["rel"].replace(".h", ".html")
             depth = len(Path(out_rel).parts) - 1
             rel_css = "../" * depth + "style.css"
-            body = render_api_page(info)
+            body = render_api_page(info, kmeta=kmeta, depth=depth)
             write_gb_html(
                 stage / out_rel,
                 f"{info['name']} - API 参考",
                 body,
                 rel_css=rel_css,
-                breadcrumb=f"DPCK v{version} API 参考 &raquo; {html.escape(group_title)} &raquo; {html.escape(info['name'])}",
+                breadcrumb=f"DPCK v{version} API 参考 &raquo; {html.escape(group_breadcrumb)} &raquo; {html.escape(info['name'])}",
             )
             html_files.append(out_rel)
-            children.append({"title": f"{info['name']} - {info['brief'][:28]}", "local": out_rel})
+            nodes.append({"title": short_toc_title(info, kmeta), "local": out_rel})
             index_entries.append((info["name"], out_rel))
+            if kmeta and kmeta.get("symbol"):
+                index_entries.append((kmeta["symbol"], out_rel))
             for sname, _, _ in info["structs"]:
                 index_entries.append((sname, out_rel))
             for fname, _, _ in info["funcs"]:
                 index_entries.append((fname, out_rel))
             api_count += 1
-        if children:
-            api_toc.append({"title": group_title, "children": children})
+        return nodes
 
-    # Build landing index.html focused on 4 core user questions
+    def dir_headers(rel_dir):
+        folder = ROOT / rel_dir
+        if not folder.is_dir():
+            return []
+        return sorted(p for p in folder.glob("*.h") if not p.name.endswith("_f64.h"))
+
+    def named_headers(rel_dir, names):
+        folder = ROOT / rel_dir
+        return [folder / n for n in names if (folder / n).is_file()]
+
+    api_count = 0
+    api_toc = []
+
+    simple_groups = [
+        ("L0 核心与移植层", "include/L0/core"),
+        ("L1 基础数学（L1/math）", "include/L1/math"),
+        ("L1 数字信号处理（L1/dsp）", "include/L1/dsp"),
+        ("L2 数字控制器（L2/ctrl/controller）", "include/L2/ctrl/controller"),
+        ("L2 参考波形生成（L2/ctrl/ref）", "include/L2/ctrl/ref"),
+    ]
+    for title, rel_dir in simple_groups:
+        children = build_hdr_nodes(dir_headers(rel_dir), title)
+        if children:
+            api_toc.append({"title": title, "children": children})
+
+    # L2 Observer cleanly sub-grouped into 3 functional categories matching Kconfig
+    obs_subgroups = [
+        ("电网锁相与测频（PLL / FLL / 测频）", [
+            "dpc_srf_pll_f32.h", "dpc_sogi_f32.h", "dpc_sogi_pll_f32.h",
+            "dpc_sogi_fll_f32.h", "dpc_dsogi_pll_f32.h", "dpc_ddsrf_pll_f32.h", "dpc_freqmeas_f32.h",
+        ]),
+        ("角度与电机/状态观测", [
+            "dpc_ato_f32.h", "dpc_smo_f32.h", "dpc_flux_f32.h",
+            "dpc_ekf_f32.h", "dpc_luenberger_f32.h", "dpc_dob_f32.h",
+        ]),
+        ("频率响应与自整定辨识（FRA / Relay）", [
+            "dpc_fra_f32.h", "dpc_relay_tune_f32.h",
+        ]),
+    ]
+    obs_children = []
+    for sub_title, names in obs_subgroups:
+        nodes = build_hdr_nodes(named_headers("include/L2/ctrl/observer", names), f"L2 同步与观测 / {sub_title}")
+        if nodes:
+            obs_children.append({"title": sub_title, "children": nodes})
+    if obs_children:
+        api_toc.append({"title": "L2 电网同步与状态观测（L2/ctrl/observer）", "children": obs_children})
+
+    for title, rel_dir in (
+        ("L2 通用调制（L2/pe/modulation）", "include/L2/pe/modulation"),
+        ("L2 测量分析（L2/pe/measure）", "include/L2/pe/measure"),
+        ("L2 软件保护（L2/pe/protect）", "include/L2/pe/protect"),
+        ("L3 公共运行框架（L3/app/common）", "include/L3/app/common"),
+    ):
+        children = build_hdr_nodes(dir_headers(rel_dir), title)
+        if children:
+            api_toc.append({"title": title, "children": children})
+
+    # L3 Power cleanly sub-grouped into 4 functional categories matching Kconfig
+    power_subgroups = [
+        ("DC-DC 变换器（非隔离 / 隔离 / 谐振）", "include/L3/app/power/dcdc"),
+        ("PFC 功率因数校正（单相 / 三相三电平）", "include/L3/app/power/pfc"),
+        ("DC-AC 逆变与并网 / 构网 PCS", "include/L3/app/power/dcac"),
+        ("新能源与电池管理（光伏 / 充电 / 双向储能）", "include/L3/app/power/energy"),
+    ]
+    power_children = []
+    for sub_title, rel_dir in power_subgroups:
+        nodes = build_hdr_nodes(dir_headers(rel_dir), f"L3 数字电源与新能源 / {sub_title}")
+        if nodes:
+            power_children.append({"title": sub_title, "children": nodes})
+    if power_children:
+        api_toc.append({"title": "L3 数字电源与新能源应用（L3/app/power）", "children": power_children})
+
+    # L3 Motor cleanly sub-grouped into 4 functional categories matching Kconfig
+    motor_subgroups = [
+        ("位置传感器与电流环内核", [
+            *dir_headers("include/L3/app/motor/sensor"),
+            *named_headers("include/L3/app/motor/foc", ["dpc_foc_current_f32.h", "dpc_cla_foc_current_f32.h"]),
+        ]),
+        ("PMSM FOC 完整应用", named_headers("include/L3/app/motor/foc", [
+            "dpc_mc_foc_f32.h", "dpc_mc_hall_f32.h", "dpc_mc_smo_f32.h",
+            "dpc_mc_mtpa_fw_f32.h", "dpc_mc_hfi_f32.h",
+        ])),
+        ("工业伺服与 BLDC 驱动", [
+            *dir_headers("include/L3/app/motor/servo"),
+            *dir_headers("include/L3/app/motor/bldc"),
+        ]),
+        ("电机参数辨识与整定", dir_headers("include/L3/app/motor/ident")),
+    ]
+    motor_children = []
+    for sub_title, hdrs in motor_subgroups:
+        nodes = build_hdr_nodes(hdrs, f"L3 电机控制与工业伺服 / {sub_title}")
+        if nodes:
+            motor_children.append({"title": sub_title, "children": nodes})
+    if motor_children:
+        api_toc.append({"title": "L3 电机控制与工业伺服应用（L3/app/motor）", "children": motor_children})
+
+    # Build landing index.html focused on core user questions
     hero = f"""
     <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 用户与 API 参考手册</h1>
-    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
+    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 伺服 / HFI / BLDC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
     <table class="hero-grid"><tr>
       <td><span class="hero-num">79</span>L1/L2 通用算法模块（f32/f64）</td>
-      <td><span class="hero-num">5 + 20</span>L3 公共框架与电源/新能源/电机应用</td>
+      <td><span class="hero-num">5 + 24</span>L3 公共框架与电源/新能源/电机应用</td>
       <td><span class="hero-num">{api_count}</span>C 头文件 API 参考页</td>
       <td><span class="hero-num">168/168</span>Zynq-7020 实板 PS-only 通过</td>
     </tr></table>
-    <h2>四步快速上手</h2>
+    <h2>快速上手与详细参考</h2>
     <table>
-      <tr><th style="width:26%">您想了解什么</th><th>直接阅读章节</th></tr>
+      <tr><th style="width:28%">您想了解什么</th><th>直接阅读章节</th></tr>
       <tr><td><strong>1. 这个库是什么架构？</strong></td><td><a href="md/docs/manual/01_architecture.html">1. 库架构与设计原则</a>（四层分层图、核心设计原则、目录结构与安全边界）</td></tr>
-      <tr><td><strong>2. 库里有哪些算法模块？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按工程功能速查全部 79 个算法、框架与电源/电机应用）</td></tr>
+      <tr><td><strong>2. 库里有哪些模块与开关？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按 Kconfig 分类速查全部 79 个基础模块与 24 个应用）</td></tr>
       <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（Kconfig 图形裁剪、一键导出至 TI CCS / Xilinx Vitis、CMake 集成）</td></tr>
-      <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整可编译范例）</td></tr>
+      <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整范例）</td></tr>
       <tr><td><strong>5. 有现成 IDE 工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（Vitis 2021.1 Zynq-7020 / CCS 12.8.0 F28377S / 示波与 Bode 绘图）</td></tr>
+      <tr><td><strong>6. 每个算法原理与参数怎么整定？</strong></td><td><a href="md/docs/manual/06_l1_l2_algorithm_reference.html">6. L1/L2 核心算法原理与整定详解</a> · <a href="md/docs/manual/07_l3_application_reference.html">7. L3 电源/新能源/电机应用控制详解</a></td></tr>
     </table>
     <h2>平台移植、工具链与实板证据</h2>
     <ul>
@@ -727,7 +979,7 @@ def main():
       <li><a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离声明</a> · <a href="md/changelog.html">v{html.escape(version)} 更新日志</a> · <a href="md/readme.html">项目总览</a></li>
     </ul>
     <blockquote>
-      提示：如需查询某个具体函数或结构体字段，直接展开左侧「<strong>三、C API 参考手册</strong>」，或切换到「<strong>索引 / 搜索</strong>」页输入 <code>dpc_*</code> 即可直达。
+      提示：如需查询具体函数、参数表、Kconfig 开关及依赖，直接展开左侧「<strong>四、C API 参考手册（按功能分层分类）</strong>」，或切换到「<strong>索引 / 搜索</strong>」页输入 <code>dpc_*</code> / <code>APP_*</code> / <code>MOD_*</code> 即可直达。
     </blockquote>
     """
     write_gb_html(stage / "index.html", f"DPCK v{version} 用户与 API 参考手册", hero, rel_css="style.css")
@@ -741,16 +993,17 @@ def main():
 
     toc = [
         {"title": f"手册首页（v{version}）", "local": "index.html"},
-        {"title": "一、快速入门与架构指南", "children": md_nodes([r for r, _ in manual_guides])},
-        {"title": "二、目标平台移植与实板验证", "children": md_nodes([r for r, _ in platform_guides])},
-        {"title": "三、C API 参考手册（L0-L3）", "children": api_toc},
-        {"title": "四、版本与项目总览", "children": md_nodes([r for r, _ in meta_guides])},
+        {"title": "一、用户手册与算法原理详解", "children": md_nodes([r for r, _ in manual_guides])},
+        {"title": "二、L3 专题控制设计文档", "children": md_nodes([r for r, _ in topic_guides])},
+        {"title": "三、目标平台移植与实板验证", "children": md_nodes([r for r, _ in platform_guides])},
+        {"title": "四、C API 参考手册（L0-L3）", "children": api_toc},
+        {"title": "五、版本与项目总览", "children": md_nodes([r for r, _ in meta_guides])},
     ]
 
     if args.include_internal:
         internal_mds = [m for m in all_mds if m not in set(curated_order)]
         if internal_mds:
-            toc.append({"title": "五、维护者内部规范与过程归档", "children": md_nodes(internal_mds)})
+            toc.append({"title": "六、维护者内部规范与过程归档", "children": md_nodes(internal_mds)})
 
     broken = verify_internal_links(stage, html_files)
     if broken:

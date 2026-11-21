@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define DPC_VERSION_MAJOR 1
-#define DPC_VERSION_MINOR 3
+#define DPC_VERSION_MINOR 4
 #define DPC_VERSION_PATCH 0
 
 /* 版本码布局：[31:24] 保留为 0；[23:16] 主版本，[15:8] 次版本，[7:0] 修订。

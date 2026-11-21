@@ -93,6 +93,10 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 
 ## 2.5 L2 电网同步、观测器与系统辨识（15 个模块，均支持 f32 / f64）
 
+> 详细原理与整定公式见 [6. L1 / L2 核心算法原理与工程整定详解](06_l1_l2_algorithm_reference.md#64-l2-电网同步状态观测与系统辨识15-个模块includel2ctrlobserver)。
+
+### 电网锁相与测频（7 个）
+
 | Kconfig 开关 | 头文件（`L2/ctrl/observer/`） | 核心功能说明 |
 |---|---|---|
 | `MOD_SRF_PLL` | `dpc_srf_pll_f32.h` | 三相同步旋转坐标系锁相环（SRF-PLL） |
@@ -102,12 +106,22 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 | `MOD_DSOGI_PLL` | `dpc_dsogi_pll_f32.h` | 三相双 SOGI 正负序分离锁相环（抗电网不平衡与谐波） |
 | `MOD_DDSRF_PLL` | `dpc_ddsrf_pll_f32.h` | 双同步参考系解耦锁相环（2θ 交叉耦合消除，强电网不平衡场景） |
 | `MOD_FREQMEAS` | `dpc_freqmeas_f32.h` | 带滞回与超时丢脉冲判定的过零周期频率计 |
+
+### 角度与电机/状态观测（6 个）
+
+| Kconfig 开关 | 头文件（`L2/ctrl/observer/`） | 核心功能说明 |
+|---|---|---|
 | `MOD_ATO` | `dpc_ato_f32.h` | 角度跟踪观测器（从正余弦或编码器/反电势角度平滑提取角度与转速） |
 | `MOD_SMO` | `dpc_smo_f32.h` | PMSM αβ 轴滑模反电势观测器（无感电机控制核心） |
 | `MOD_FLUX` | `dpc_flux_f32.h` | 中高速 PMSM 永磁磁链电压模型观测器 |
 | `MOD_EKF` | `dpc_ekf_f32.h` | 电角度/电角速度二状态扩展卡尔曼观测器（EKF） |
 | `MOD_LUENBERGER` | `dpc_luenberger_f32.h` | 二状态离散线性 Luenberger 状态观测器 |
 | `MOD_DOB` | `dpc_dob_f32.h` | 一阶离散对象输入端扰动观测器（负载扰动补偿） |
+
+### 频率响应与自整定辨识（2 个）
+
+| Kconfig 开关 | 头文件（`L2/ctrl/observer/`） | 核心功能说明 |
+|---|---|---|
 | `MOD_FRA` | `dpc_fra_f32.h` | 单频同步注入与锁相频率响应分析仪（在线扫 Bode 图） |
 | `MOD_RELAY_TUNE` | `dpc_relay_tune_f32.h` | 带滞回的继电反馈临界增益/周期辨识（PID 整定辅助） |
 
@@ -173,11 +187,11 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 
 ---
 
-## 2.9 L3 数字电源与电机参考应用
+## 2.9 L3 数字电源与新能源参考应用（16 个，`include/L3/app/power/`）
 
-勾选下列任一应用开关时，Kconfig 会自动启用其所需的 L1/L2 依赖模块：
+勾选下列任一应用开关时，Kconfig 会自动启用其所需的 L1/L2 依赖模块。各应用控制架构、参数整定与安全边界详解见 [7. L3 公共框架与电源/新能源/电机应用控制详解](07_l3_application_reference.md)。
 
-### 数字电源与新能源参考应用（16 个，`include/L3/app/power/`）
+### 2.9.1 DC-DC 变换器（7 个，`power/dcdc/`）
 
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
@@ -188,23 +202,57 @@ DPCK 采用模块化按需裁剪设计，当前 `v1.0.0` 版本完整包含：
 | `APP_DAB_SPS` | `power/dcdc/dpc_dab_sps_f32.h` | 隔离式双有源桥 DAB（单移相 SPS）：双向电压闭环、软启动与故障互锁 |
 | `APP_DAB_EPS` | `power/dcdc/dpc_dab_eps_f32.h` | 隔离式双有源桥 DAB（扩展移相 EPS）：保留 SPS 安全电压环，增加桥臂内移相自由度 |
 | `APP_LLC` | `power/dcdc/dpc_llc_f32.h` | 半桥 LLC 谐振变换器：高频安全软启动、PFM 电压闭环与轻载 Burst 切换 |
+
+### 2.9.2 PFC 功率因数校正（3 个，`power/pfc/`）
+
+| Kconfig 开关 | 头文件 | 拓扑与控制特性 |
+|---|---|---|
 | `APP_BOOST_PFC` | `power/pfc/dpc_boost_pfc_f32.h` | 单相桥式 Boost PFC：母线电压外环 + 电网同步平均电流内环 |
 | `APP_TOTEM_PFC` | `power/pfc/dpc_totem_pfc_f32.h` | 单相无桥图腾柱 PFC：过零工频桥臂换向状态机与安全互锁 |
 | `APP_VIENNA_PFC` | `power/pfc/dpc_vienna_pfc_f32.h` | 三相三电平 Vienna 整流器：SRF-PLL 锁相、总母线外环、分裂母线中点平衡零序注入与 dq 解耦电流内环 |
+
+### 2.9.3 DC-AC 逆变与并网 / 构网 PCS（3 个，`power/dcac/`）
+
+| Kconfig 开关 | 头文件 | 拓扑与控制特性 |
+|---|---|---|
 | `APP_INV_1PH` | `power/dcac/dpc_inv_1ph_f32.h` | 单相全桥逆变器：离网 PR 电压/电流双环 + 并网 SOGI-PLL 同步电流环（SPWM） |
 | `APP_GRID_TIE` | `power/dcac/dpc_grid_tie_f32.h` | 三相两电平并网逆变器：SRF-PLL、dq 解耦电流环、SVPWM 与 LCL 电容电流有源阻尼 |
 | `APP_VSG_PCS` | `power/dcac/dpc_vsg_pcs_f32.h` | 三相构网型逆变器 / 储能 PCS：VSG 摇摆方程、Q-V 下垂、虚拟阻抗、DSOGI-PLL 预同步与离并网切换 |
+
+### 2.9.4 新能源与电池管理（3 个，`power/energy/`）
+
+| Kconfig 开关 | 头文件 | 拓扑与控制特性 |
+|---|---|---|
 | `APP_MPPT` | `power/energy/dpc_mppt_f32.h` | 光伏 MPPT：P&O / 变步长电导增量（INC）、局部遮挡全局电压扫描与限功率回退模式 |
 | `APP_CHARGER` | `power/energy/dpc_charger_f32.h` | 多段电池充电器：Trickle→CC→CV→Float→Complete 状态机、温补、热降额与 Kahan Wh/Ah 累计 |
 | `APP_BIDIR_DCDC` | `power/energy/dpc_bidir_dcdc_f32.h` | 双向充放电同步 Buck/Boost DC-DC：单连续占空比过零无扰切换、恒流/高压稳压/低压恒压三模式与功率限幅 |
 
-### 电机控制参考应用与子模块（`include/L3/app/motor/`）
+---
+
+## 2.10 L3 电机控制与工业伺服（8 个应用 + 3 个基础模块，`include/L3/app/motor/`）
+
+### 2.10.1 位置传感器与电流环内核（`motor/sensor/` · `motor/foc/`）
+
+| Kconfig 开关 | 头文件 | 核心功能说明 |
+|---|---|---|
+| `MOD_ENC_INC` | `motor/sensor/dpc_enc_inc_f32.h` | 增量式编码器电角度与机械转速解算（支持计数器回绕与零位偏置） |
+| `MOD_HALL` | `motor/sensor/dpc_hall_f32.h` | 三路 120° 霍尔状态转换、双向边沿测速与扇区内角度插值 |
+| `MOD_FOC_CURRENT` | `motor/foc/dpc_foc_current_f32.h` | 可独立复用的 d/q 电流环内核（解耦、电压圆限幅、SVPWM、死区补偿；另有 `CLA_MOD_FOC_CURRENT`） |
+
+### 2.10.2 PMSM FOC 完整应用（5 个，`motor/foc/`）
 
 | Kconfig 开关 | 头文件 | 核心功能说明 |
 |---|---|---|
 | `APP_MC_FOC` | `motor/foc/dpc_mc_foc_f32.h` | 增量式编码器有感 PMSM FOC（慢速速度环 + 快速 d/q 电流环 + 保护） |
 | `APP_MC_HALL` | `motor/foc/dpc_mc_hall_f32.h` | 三路 120° 霍尔有感 PMSM FOC（边沿测速、扇区内角度插值 + 速度/电流双环） |
 | `APP_MC_SMO` | `motor/foc/dpc_mc_smo_f32.h` | 无感 PMSM FOC（预对齐 → I/f 开环加速 → SMO 反电势锁相平滑切入闭环） |
+| `APP_MC_MTPA_FW` | `motor/foc/dpc_mc_mtpa_fw_f32.h` | 凸极 IPMSM 解析 MTPA 分配、电压圆闭环弱磁扩速与 Holtz 双模过调制 |
+| `APP_MC_HFI` | `motor/foc/dpc_mc_hfi_f32.h` | 高频脉振方波注入（HFI）零/低速无感、磁路饱和极性辨识与中高速 SMO 平滑融合 |
+
+### 2.10.3 工业伺服、BLDC 与参数辨识（3 个，`servo/` · `bldc/` · `ident/`）
+
+| Kconfig 开关 | 头文件 | 核心功能说明 |
+|---|---|---|
+| `APP_MC_SERVO` | `motor/servo/dpc_mc_servo_f32.h` | 工业三环位置伺服：S 曲线规划、位置/速度/电流三环、速度/加速度前馈与双级机械谐振陷波 |
+| `APP_MC_BLDC` | `motor/bldc/dpc_mc_bldc_f32.h` | BLDC 六步方波驱动：霍尔正反转换相与反电势过零（ZCD）30° 延时无感换相 + 速度/电流双环 |
 | `APP_MOTOR_ID` | `motor/ident/dpc_motor_id_f32.h` | PMSM 参数分阶段自辨识（Rs、Ld、Lq、永磁磁链 ψf）与电流环 PI 自动整定 |
-| `MOD_FOC_CURRENT` | `motor/foc/dpc_foc_current_f32.h` | 可独立复用的 d/q 电流环内核（含电压圆限幅、解耦、SVPWM 与死区补偿；另有 `CLA_MOD_FOC_CURRENT`） |
-| `MOD_ENC_INC` / `MOD_HALL` | `motor/sensor/dpc_enc_inc_f32.h` · `dpc_hall_f32.h` | 增量式编码器与三路霍尔传感器电角度/机械转速解算模块 |

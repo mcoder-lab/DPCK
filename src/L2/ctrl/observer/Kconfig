@@ -1,4 +1,4 @@
-menu "电网锁相与同步（PLL）"
+menu "电网锁相与同步（PLL / FLL / 测频）"
 
 config MOD_SRF_PLL
     bool "同步旋转坐标系锁相环（SRF-PLL）"
@@ -7,15 +7,44 @@ config MOD_SRF_PLL
     help
       以归一化 αβ 输入进行 Park-q 锁相，PI 输出频率偏移；固定采样时间。
 
+config MOD_SOGI
+    bool "独立单路双线性 SOGI 正交信号发生器"
+    select MOD_TRANSFORM
+    help
+      固定中心频率双状态 SOGI；作为 DSOGI 基元独立裁剪。
+
 config MOD_SOGI_PLL
     bool "单相正交信号锁相环（SOGI-PLL）"
     select MOD_SRF_PLL
     help
       双线性 SOGI 以标称频率产生正交量，与 SRF-PLL 构成单相锁相环。
 
+config MOD_SOGI_FLL
+    bool "基于正交误差的 SOGI 频率锁定环（SOGI-FLL）"
+    help
+      Euler SOGI 加频率梯度，自适应频率限幅与失效复位。
+
+config MOD_DSOGI_PLL
+    bool "双 SOGI 正负序分离锁相环（DSOGI-PLL）"
+    select MOD_SOGI
+    select MOD_SRF_PLL
+    help
+      双路同步正交信号，经正负序分离再做 SRF，支持幅值/相位锁定资格。
+
+config MOD_DDSRF_PLL
+    bool "双同步参考系解耦锁相环（DDSRF-PLL）"
+    select MOD_SRF_PLL
+    help
+      2theta 交叉耦合补偿、正负序 dq 分离与有限锁定资格。
+
+config MOD_FREQMEAS
+    bool "滞回过零周期频率计（FreqMeas）"
+    help
+      上升沿完整周期、掉脉冲超时、限频和无效输入撤销资格。
+
 endmenu
 
-menu "角度与电机状态观测"
+menu "角度与电机/状态观测"
 
 config MOD_ATO
     bool "角度跟踪观测器（ATO）"
@@ -31,14 +60,30 @@ config MOD_SMO
       有界饱和注入、低通反电势和 SRF-PLL，速度升起后才有效。
 
 config MOD_FLUX
-    bool "中高速 PMSM 永磁磁链电压模型观测器"
+    bool "中高速 PMSM 永磁磁链电压模型观测器（Flux）"
     help
       使用 q 轴电压方程估计永磁磁链；仅在同步电角速度足够时有效，
       失效时撤销估计资格，不宣称零速磁链可观测。
 
+config MOD_EKF
+    bool "角度和速度二状态扩展卡尔曼观测器（EKF）"
+    select MOD_ANGLE
+    help
+      常速预测、周期角度测量与 2x2 协方差更新；慢环除法。
+
+config MOD_LUENBERGER
+    bool "二状态离散 Luenberger 状态观测器"
+    help
+      固定矩阵 A B C L，单输入单输出，两状态快速计算。
+
+config MOD_DOB
+    bool "一阶离散对象输入端扰动观测器（DOB）"
+    help
+      固定一阶模型与二状态估计，输出已施加量补偿，异常清状态。
+
 endmenu
 
-menu "频率响应分析（FRA）"
+menu "频率响应与自整定辨识（FRA / Relay）"
 
 config MOD_FRA
     bool "单频同步注入与增益测量（FRA）"
@@ -47,57 +92,8 @@ config MOD_FRA
       无动态存储的同步正弦注入和复数频响测量。
       被测量的同拍采样、稳定等待和自动扫描由 BSP/调度器保证。
 
-endmenu
-
-menu "B6 独立同步与信号观测"
-
-config MOD_SOGI
-    bool "独立单路双线性 SOGI 正交信号发生器"
-    select MOD_TRANSFORM
-    help
-      固定中心频率双状态 SOGI；作为 DSOGI 基元独立裁剪。
-
-config MOD_DSOGI_PLL
-    bool "双 SOGI 正负序分离与 SRF PLL"
-    select MOD_SOGI
-    select MOD_SRF_PLL
-    help
-      双路同步正交信号，经正负序分离再做 SRF，支持幅值/相位锁定资格。
-
-config MOD_FREQMEAS
-    bool "滞回过零周期频率计"
-    help
-      上升沿完整周期、掉脉冲超时、限频和无效输入撤销资格。
-
-config MOD_DOB
-    bool "一阶离散对象输入端扰动观测器"
-    help
-      固定一阶模型与二状态估计，输出已施加量补偿，异常清状态。
-
-config MOD_DDSRF_PLL
-    bool "双同步参考系解耦 DDSRF PLL"
-    select MOD_SRF_PLL
-    help
-      2theta 交叉耦合补偿、正负序 dq 分离与有限锁定资格。
-
-config MOD_SOGI_FLL
-    bool "基于正交误差的 SOGI 频率锁定环"
-    help
-      Euler SOGI 加频率梯度，自适应频率限幅与失效复位。
-
-config MOD_EKF
-    bool "角度和速度二状态扩展卡尔曼观测"
-    select MOD_ANGLE
-    help
-      常速预测、周期角度测量与 2x2 covariance；慢环除法。
-
-config MOD_LUENBERGER
-    bool "二状态离散 Luenberger 观测器"
-    help
-      固定矩阵 A B C L，单输入单输出，两状态快速计算。
-
 config MOD_RELAY_TUNE
-    bool "带滞回继电反馈临界增益辨识"
+    bool "带滞回继电反馈临界增益辨识（Relay Tune）"
     select MOD_CONST
     help
       固定时间、限幅的软注入与背景 Ku Tu 估计，必须由应用互锁授权。

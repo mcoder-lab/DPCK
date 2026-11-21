@@ -4,6 +4,34 @@
 
 ---
 
+## [1.4.0] - 2026-11-21
+
+L3 高端电机控制与工业伺服扩展 + 全库 Kconfig/文档/CHM 体系深度重构：新增 **4 个高端电机与伺服 L3 应用**（IPMSM MTPA+弱磁扩速+过调制、工业三环位置伺服、HFI 零低速无感+SMO 全速域融合、BLDC 霍尔/ZCD 无感六步驱动），使 L3 扩展至 **5 个公共框架 + 16 个电源/新能源应用 + 8 个电机/伺服应用**；同步重整 L2/L3 Kconfig 菜单层次并全面扩充 L1–L3 原理详解文档与离线 CHM API 手册。
+
+### 新增（Added）
+
+- **L3 高端电机与工业伺服应用（`include/L3/app/motor/{foc,servo,bldc}/` & `src/L3/app/motor/{foc,servo,bldc}/`）**
+  - `APP_MC_MTPA_FW`（`dpc_mc_mtpa_fw_f32`）：凸极 IPMSM 解析 MTPA 分配、电压极限圆闭环弱磁扩速（含定子电流圆约束）与 Holtz 双模过调制（`MOD_OVERMOD`）衔接。
+  - `APP_MC_SERVO`（`dpc_mc_servo_f32`）：工业三环位置伺服，集成 `MOD_SCURVE` 轨迹规划、位置/速度/电流三环串级、速度与加速度前馈、双级可配置 `MOD_NOTCH` 机械谐振陷波、位置/速度/转矩三模式无扰切换与跟随误差超限保护。
+  - `APP_MC_HFI`（`dpc_mc_hfi_f32`）：高频脉振方波注入（HFI）零/低速无感 FOC，采用三点二阶差分解调抑制基波斜率串扰、磁路饱和脉冲 N/S 极性辨识与 `±π` 翻转，并在 `[omega_blend_lo, omega_blend_hi]` 区间与 `MOD_SMO` 平滑加权融合同时撤出高频注入。
+  - `APP_MC_BLDC`（`dpc_mc_bldc_f32`）：BLDC 六步方波驱动，支持 120° 霍尔正反转换相与反电势过零（ZCD）无感 `ALIGN → RAMP → CLOSED` 30° 延时换相、消磁屏蔽、堵转超时与速度/母线电流双环。
+- **详细工程参考手册与专题设计文档**
+  - 新增 [docs/manual/06_l1_l2_algorithm_reference.md](docs/manual/06_l1_l2_algorithm_reference.md)（79 个 L1/L2 模块按功能详述原理公式、离散化边界与整定法则）。
+  - 新增 [docs/manual/07_l3_application_reference.md](docs/manual/07_l3_application_reference.md)（5 个框架 + 24 个电源/新能源/电机应用逐一详述控制闭环结构、调用时序与硬件边界）。
+  - 新增 [docs/algorithms/L3/app/motor_ext.md](docs/algorithms/L3/app/motor_ext.md) 与物理闭环 SIL 测试套件 `test/unit/L3/app/motor/test_dpc_motor_ext.c`（CTest `l3_motor_ext`）。
+
+### 优化与变更（Changed）
+
+- **Kconfig 分类彻底梳理**：
+  - 消除 `src/L2/ctrl/observer/Kconfig` 中遗留的内部批次菜单名 `"B6 独立同步与信号观测"`，按功能重整为“电网锁相与测频 / 角度与电机状态观测 / 频率响应与自整定”三大清晰子菜单。
+  - 将 `src/L3/app/power/` 下原先平铺及错位的配置项（如单相逆变位于三相并网菜单下）重整为 **DC-DC / PFC / DC-AC / 新能源与电池管理** 4 个独立子菜单，将 `src/L3/app/motor/` 重整为 **传感器 / FOC / 工业伺服 / BLDC / 参数辨识** 5 个清晰子菜单。
+- **CHM 离线手册全面升级（`tools/docs/build_chm.py`）**：
+  - 按功能子目录分层展示 L2 观测器、L3 电源（4 子目录）与 L3 电机（4 子目录），彻底消除平铺杂乱与 28 字符硬截断断词问题；
+  - 每个 C API 页面自动融合 Kconfig 开关、菜单路径、自动依赖、完整多行工程说明、结构化参数表（方向/参数名/含义）与直达第 6/7 章原理详解的跳转链接。
+- 版本号升级至 `1.4.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`；`dpc_version_get() == 0x00010400`），保持 `1.x` 公开 C API 向后兼容。
+
+---
+
 ## [1.3.0] - 2026-11-21
 
 L3 新能源、电池管理与三相三电平整流扩展：新增 **4 个新能源与大功率充电桩核心应用模块**（光伏 MPPT、多段电池充电器、双向充放电同步 Buck/Boost DC-DC、三相三电平 Vienna 整流器），使 L3 电源与新能源参考应用扩充至 **16 个**（总 L3 应用达 **20 个**，加上 5 个 L3 公共框架组件），全部独立 Kconfig 可裁剪并通过物理平均模型闭环 SIL 与四平台交叉回归。

@@ -1,0 +1,295 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpc_mc_servo_f32.c
+ *  @brief 工业三环位置伺服实现：S 曲线规划、三环串级、前馈、双机械谐振陷波与无扰模式切换。
+ */
+#include "L3/app/motor/servo/dpc_mc_servo_f32.h"
+#include "L0/core/dpc_finite.h"
+#include <stddef.h>
+
+static dpc_f32_t dpc_priv_sv_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
+{
+    if (val < lo)
+    {
+        return lo;
+    }
+    if (val > hi)
+    {
+        return hi;
+    }
+    return val;
+}
+
+static dpc_f32_t dpc_priv_sv_abs(dpc_f32_t x)
+{
+    return (x < 0.0f) ? -x : x;
+}
+
+static uint32_t dpc_priv_sv_cfg_finite(const dpc_mc_servo_cfg_f32_t *cfg)
+{
+    return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->kp_pos) && dpc_isfinite_f32(cfg->kff_vel) &&
+                      dpc_isfinite_f32(cfg->kff_acc) && dpc_isfinite_f32(cfg->vel_limit) &&
+                      dpc_isfinite_f32(cfg->vel_trip) && dpc_isfinite_f32(cfg->pos_err_trip) &&
+                      dpc_isfinite_f32(cfg->i_limit) && dpc_isfinite_f32(cfg->i_trip) &&
+                      dpc_isfinite_f32(cfg->bus_min) && dpc_isfinite_f32(cfg->bus_max));
+}
+
+static void dpc_priv_sv_reset(dpc_mc_servo_f32_t *servo, dpc_f32_t pos_preset)
+{
+    dpc_pi_reset_f32(&servo->current.d, 0.0f);
+    dpc_pi_reset_f32(&servo->current.q, 0.0f);
+    dpc_pi_reset_f32(&servo->vel_pi, 0.0f);
+    dpc_scurve_reset_f32(&servo->traj, pos_preset);
+    if (servo->notch1_en != 0u)
+    {
+        dpc_notch_reset_f32(&servo->notch1);
+    }
+    if (servo->notch2_en != 0u)
+    {
+        dpc_notch_reset_f32(&servo->notch2);
+    }
+    servo->last_iq_ref = 0.0f;
+}
+
+dpc_status_t dpc_mc_servo_init_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_cfg_f32_t *cfg)
+{
+    static const dpc_mc_servo_f32_t empty = {0};
+    if (servo == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *servo = empty;
+    if ((cfg == NULL) || !dpc_priv_sv_cfg_finite(cfg))
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((cfg->ts < 1.0e-6f) || (cfg->ts > 1.0e-3f) || (cfg->notch1_enable > 1u) || (cfg->notch2_enable > 1u) ||
+        (cfg->pole_pairs < 1u) || (cfg->pole_pairs > 128u) || (cfg->kp_pos <= 0.0f) || (cfg->kp_pos > 1.0e4f) ||
+        (cfg->kff_vel < 0.0f) || (cfg->kff_vel > 1.5f) || (cfg->kff_acc < 0.0f) || (cfg->kff_acc > 100.0f) ||
+        (cfg->vel_limit <= 0.0f) || (cfg->vel_trip <= cfg->vel_limit) || (cfg->vel_trip > 1.0e5f) ||
+        (cfg->pos_err_trip <= 0.0f) || (cfg->pos_err_trip > 1.0e6f) || (cfg->i_limit <= 0.0f) ||
+        (cfg->i_trip <= cfg->i_limit) || (cfg->i_trip > 1.0e4f) || (cfg->bus_min <= 0.0f) ||
+        (cfg->bus_max <= cfg->bus_min) || (cfg->bus_max > 3000.0f) || (cfg->traj.ts < cfg->ts) ||
+        (cfg->traj.ts > cfg->ts) || (cfg->vel_pi.ts < cfg->ts) || (cfg->vel_pi.ts > cfg->ts) ||
+        (cfg->current.d.ts < cfg->ts) || (cfg->current.d.ts > cfg->ts) || (cfg->current.q.ts < cfg->ts) ||
+        (cfg->current.q.ts > cfg->ts) || (dpc_foc_current_init_f32(&servo->current, &cfg->current) != DPC_OK) ||
+        (dpc_scurve_init_f32(&servo->traj, &cfg->traj) != DPC_OK) ||
+        (dpc_pi_init_f32(&servo->vel_pi, &cfg->vel_pi) != DPC_OK))
+    {
+        *servo = empty;
+        return DPC_ERR_RANGE;
+    }
+    if ((cfg->notch1_enable != 0u) && (dpc_notch_init_f32(&servo->notch1, &cfg->notch1) != DPC_OK))
+    {
+        *servo = empty;
+        return DPC_ERR_RANGE;
+    }
+    if ((cfg->notch2_enable != 0u) && (dpc_notch_init_f32(&servo->notch2, &cfg->notch2) != DPC_OK))
+    {
+        *servo = empty;
+        return DPC_ERR_RANGE;
+    }
+
+    servo->kp_pos       = cfg->kp_pos;
+    servo->kff_vel      = cfg->kff_vel;
+    servo->kff_acc      = cfg->kff_acc;
+    servo->vel_limit    = cfg->vel_limit;
+    servo->vel_trip     = cfg->vel_trip;
+    servo->pos_err_trip = cfg->pos_err_trip;
+    servo->i_limit      = cfg->i_limit;
+    servo->i_trip       = cfg->i_trip;
+    servo->bus_min      = cfg->bus_min;
+    servo->bus_max      = cfg->bus_max;
+    servo->notch1_en    = cfg->notch1_enable;
+    servo->notch2_en    = cfg->notch2_enable;
+    servo->pole_pairs   = cfg->pole_pairs;
+    servo->last_mode    = DPC_SERVO_MODE_POSITION;
+    dpc_priv_sv_reset(servo, 0.0f);
+    servo->ready = 1u;
+    return DPC_OK;
+}
+
+static uint32_t dpc_priv_sv_check(const dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in_f32_t *in)
+{
+    if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_SERVO_MODE_TORQUE) ||
+        !dpc_isfinite_f32(in->currents.a) || !dpc_isfinite_f32(in->currents.b) || !dpc_isfinite_f32(in->currents.c) ||
+        !dpc_isfinite_f32(in->pos_fb) || !dpc_isfinite_f32(in->vel_fb) || !dpc_isfinite_f32(in->theta_e) ||
+        !dpc_isfinite_f32(in->vdc) || !dpc_isfinite_f32(in->pos_cmd) || !dpc_isfinite_f32(in->vel_cmd) ||
+        !dpc_isfinite_f32(in->iq_cmd))
+    {
+        return DPC_FAULT_INPUT;
+    }
+    if ((in->vdc < servo->bus_min) || (in->vdc >= servo->bus_max))
+    {
+        return (in->vdc >= servo->bus_max) ? DPC_FAULT_OVERVOLTAGE : DPC_FAULT_BUS;
+    }
+    if ((in->currents.a >= servo->i_trip) || (in->currents.a <= -servo->i_trip) ||
+        (in->currents.b >= servo->i_trip) || (in->currents.b <= -servo->i_trip) ||
+        (in->currents.c >= servo->i_trip) || (in->currents.c <= -servo->i_trip))
+    {
+        return DPC_FAULT_OVERCURRENT;
+    }
+    if (dpc_priv_sv_abs(in->vel_fb) >= servo->vel_trip)
+    {
+        return DPC_FAULT_ENCODER;
+    }
+    return 0u;
+}
+
+void dpc_mc_servo_fast_step_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in_f32_t *in, dpc_mc_servo_out_f32_t *out)
+{
+    static const dpc_mc_servo_out_f32_t off = {0};
+    if (out == NULL)
+    {
+        return;
+    }
+    *out = off;
+    if ((servo == NULL) || (servo->ready == 0u))
+    {
+        out->faults = DPC_FAULT_INPUT;
+        return;
+    }
+    if ((in == NULL) || (in->enable > 1u))
+    {
+        servo->armed = 1u;
+        dpc_fault_set(&servo->fault, DPC_FAULT_INPUT);
+        out->faults = servo->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
+        const dpc_f32_t pos_init = dpc_isfinite_f32(in->pos_fb) ? dpc_priv_sv_clamp(in->pos_fb, -1.0e6f, 1.0e6f) : 0.0f;
+        dpc_priv_sv_reset(servo, pos_init);
+        servo->armed = 0u;
+        out->faults  = servo->fault.active;
+        return;
+    }
+
+    const uint32_t was_armed = servo->armed;
+    servo->armed             = 1u;
+    dpc_fault_set(&servo->fault, dpc_priv_sv_check(servo, in));
+    if (servo->fault.active != 0u)
+    {
+        out->faults = servo->fault.active;
+        return;
+    }
+
+    if (was_armed == 0u)
+    {
+        dpc_priv_sv_reset(servo, dpc_priv_sv_clamp(in->pos_fb, -1.0e6f, 1.0e6f));
+        servo->last_mode = in->mode;
+    }
+    else if (in->mode != servo->last_mode)
+    {
+        dpc_scurve_reset_f32(&servo->traj, dpc_priv_sv_clamp(in->pos_fb, -1.0e6f, 1.0e6f));
+        dpc_pi_reset_f32(&servo->vel_pi, servo->last_iq_ref);
+        servo->last_mode = in->mode;
+    }
+
+    dpc_f32_t pos_ref = in->pos_fb;
+    dpc_f32_t pos_err = 0.0f;
+    dpc_f32_t vel_ref = in->vel_fb;
+    dpc_f32_t acc_ff  = 0.0f;
+    dpc_f32_t iq_raw  = 0.0f;
+    uint32_t  in_pos  = 0u;
+
+    if (in->mode == DPC_SERVO_MODE_POSITION)
+    {
+        pos_ref = dpc_scurve_run_f32(&servo->traj, dpc_priv_sv_clamp(in->pos_cmd, -1.0e6f, 1.0e6f));
+        pos_err = pos_ref - in->pos_fb;
+        if (dpc_priv_sv_abs(pos_err) >= servo->pos_err_trip)
+        {
+            dpc_fault_set(&servo->fault, DPC_FAULT_ENCODER);
+            *out        = off;
+            out->faults = servo->fault.active;
+            return;
+        }
+        vel_ref = dpc_priv_sv_clamp(servo->kp_pos * pos_err + servo->kff_vel * servo->traj.velocity, -servo->vel_limit,
+                                    servo->vel_limit);
+        acc_ff  = servo->traj.accel;
+        if ((dpc_priv_sv_abs(in->pos_cmd - pos_ref) < 1.0e-3f) && (dpc_priv_sv_abs(pos_err) < 0.02f) &&
+            (dpc_priv_sv_abs(in->vel_fb) < 0.2f))
+        {
+            in_pos = 1u;
+        }
+    }
+    else if (in->mode == DPC_SERVO_MODE_VELOCITY)
+    {
+        vel_ref = dpc_priv_sv_clamp(in->vel_cmd, -servo->vel_limit, servo->vel_limit);
+    }
+
+    if (in->mode == DPC_SERVO_MODE_TORQUE)
+    {
+        iq_raw = dpc_priv_sv_clamp(in->iq_cmd, -servo->i_limit, servo->i_limit);
+    }
+    else
+    {
+        const dpc_f32_t err_v = vel_ref - in->vel_fb;
+        const dpc_f32_t old_i = servo->vel_pi.integ;
+        iq_raw                = dpc_pi_run_f32(&servo->vel_pi, err_v) + servo->kff_acc * acc_ff;
+        if ((iq_raw > servo->i_limit) && (err_v > 0.0f))
+        {
+            servo->vel_pi.integ = old_i;
+            iq_raw              = servo->i_limit;
+        }
+        else if ((iq_raw < -servo->i_limit) && (err_v < 0.0f))
+        {
+            servo->vel_pi.integ = old_i;
+            iq_raw              = -servo->i_limit;
+        }
+        else
+        {
+            iq_raw = dpc_priv_sv_clamp(iq_raw, -servo->i_limit, servo->i_limit);
+        }
+    }
+
+    /* 串联机械谐振陷波器（抑制联轴器/负载双惯量谐振峰）。 */
+    dpc_f32_t iq_filt = iq_raw;
+    if (servo->notch1_en != 0u)
+    {
+        iq_filt = dpc_notch_run_f32(&servo->notch1, iq_filt);
+    }
+    if (servo->notch2_en != 0u)
+    {
+        iq_filt = dpc_notch_run_f32(&servo->notch2, iq_filt);
+    }
+    const dpc_f32_t iq_ref = dpc_priv_sv_clamp(iq_filt, -servo->i_limit, servo->i_limit);
+    servo->last_iq_ref     = iq_ref;
+
+    dpc_foc_current_in_f32_t foc_in;
+    foc_in.i       = in->currents;
+    foc_in.ref.d   = 0.0f;
+    foc_in.ref.q   = iq_ref;
+    foc_in.theta_e = dpc_angle_wrap_0_2pi_f32(in->theta_e);
+    foc_in.omega_e = in->vel_fb * (dpc_f32_t)servo->pole_pairs;
+    foc_in.vdc     = in->vdc;
+    foc_in.inv_vdc = 1.0f / in->vdc;
+    dpc_foc_current_run_f32(&servo->current, &foc_in, &out->control);
+
+    if (!dpc_isfinite_f32(out->control.duty.a) || !dpc_isfinite_f32(out->control.duty.b) ||
+        !dpc_isfinite_f32(out->control.duty.c) || !dpc_isfinite_f32(iq_ref))
+    {
+        dpc_fault_set(&servo->fault, DPC_FAULT_NUMERIC);
+        *out        = off;
+        out->faults = servo->fault.active;
+        return;
+    }
+
+    out->pos_ref     = pos_ref;
+    out->pos_err     = pos_err;
+    out->vel_ref     = vel_ref;
+    out->iq_ref      = iq_ref;
+    out->in_position = in_pos;
+    out->pwm_enable  = 1u;
+    out->faults      = 0u;
+}
+
+dpc_status_t dpc_mc_servo_clear_f32(dpc_mc_servo_f32_t *servo)
+{
+    if ((servo == NULL) || (servo->ready == 0u) || (servo->armed != 0u))
+    {
+        return DPC_ERR_STATE;
+    }
+    dpc_priv_sv_reset(servo, 0.0f);
+    dpc_fault_clear(&servo->fault, UINT32_MAX);
+    return DPC_OK;
+}

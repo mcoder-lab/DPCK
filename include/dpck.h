@@ -518,6 +518,18 @@
 #if DPC_CFG_APP_MC_SMO
 #include "L3/app/motor/foc/dpc_mc_smo_f32.h"
 #endif
+#if DPC_CFG_APP_MC_MTPA_FW
+#include "L3/app/motor/foc/dpc_mc_mtpa_fw_f32.h"
+#endif
+#if DPC_CFG_APP_MC_HFI
+#include "L3/app/motor/foc/dpc_mc_hfi_f32.h"
+#endif
+#if DPC_CFG_APP_MC_SERVO
+#include "L3/app/motor/servo/dpc_mc_servo_f32.h"
+#endif
+#if DPC_CFG_APP_MC_BLDC
+#include "L3/app/motor/bldc/dpc_mc_bldc_f32.h"
+#endif
 #if DPC_CFG_APP_BOOST_PFC
 #include "L3/app/power/pfc/dpc_boost_pfc_f32.h"
 #endif
