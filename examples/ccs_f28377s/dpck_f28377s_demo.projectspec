@@ -1,0 +1,44 @@
+<projectSpec>
+  <project
+        name="dpck_f28377s_demo"
+        device="TMS320F28377S"
+        outputFormat="ELF"
+        launchWizard="False"
+        linkerCommandFile=""
+        >
+    <configuration name="CPU1_RAM_Debug" compilerBuildOptions="--opt_level=off -g -v28 -ml -mt --abi=eabi --c99 --fp_mode=strict --cla_support=cla1 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcu2 --gen_func_subsections=on --define=CPU1 --diag_warning=225 --display_error_number -I${PROJECT_ROOT}/src -I${PROJECT_ROOT}/generated -I${DPCK_ROOT}/include -I${DPCK_ROOT}/examples/common" linkerBuildOptions="--rom_model --entry_point=_c_int00 --stack_size=0x300 --warn_sections" />
+    <configuration name="CPU1_RAM_Release" compilerBuildOptions="--opt_level=3 --opt_for_speed=4 -v28 -ml -mt --abi=eabi --c99 --fp_mode=strict --cla_support=cla1 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcu2 --gen_func_subsections=on --define=CPU1 --diag_warning=225 --display_error_number -I${PROJECT_ROOT}/src -I${PROJECT_ROOT}/generated -I${DPCK_ROOT}/include -I${DPCK_ROOT}/examples/common" linkerBuildOptions="--rom_model --entry_point=_c_int00 --stack_size=0x300 --warn_sections" />
+
+    <pathVariable name="DPCK_ROOT" path="../.." scope="project" />
+
+    <file action="copy" path="src/main.c" targetDirectory="src" />
+    <file action="copy" path="src/dpck_cla_shared.h" targetDirectory="src" />
+    <file action="copy" path="src/dpck_cla_tasks.cla" targetDirectory="src" />
+    <file action="copy" path="generated/L0/core/dpc_autoconf.h" targetDirectory="generated/L0/core" />
+    <file action="copy" path="cmd/dpck_f28377s_ram.cmd" targetDirectory="cmd" />
+    <file action="copy" path="targetConfigs/TMS320F28377S.ccxml" targetDirectory="targetConfigs" />
+    <file action="link" path="../../src/L0/core/dpc_version.c" targetDirectory="dpck/src/L0/core" />
+    <file action="link" path="../../port/c28x/dpc_barrier.c" targetDirectory="dpck/port/c28x" />
+    <file action="link" path="../../port/c28x/dpc_math_f32.c" targetDirectory="dpck/port/c28x" />
+    <file action="link" path="../../src/L1/math/dpc_basic_f32.c" targetDirectory="dpck/src/L1/math" />
+    <file action="link" path="../../src/L1/math/dpc_trig_f32.c" targetDirectory="dpck/src/L1/math" />
+    <file action="link" path="../../src/L1/dsp/dpc_lpf1_f32.c" targetDirectory="dpck/src/L1/dsp" />
+    <file action="link" path="../../src/L2/ctrl/controller/dpc_pi_f32.c" targetDirectory="dpck/src/L2/ctrl/controller" />
+    <file action="link" path="../../src/L2/ctrl/controller/dpc_2p2z_f32.c" targetDirectory="dpck/src/L2/ctrl/controller" />
+    <file action="link" path="../../src/L2/ctrl/ref/dpc_ramp_f32.c" targetDirectory="dpck/src/L2/ctrl/ref" />
+    <file action="link" path="../../src/L2/ctrl/ref/dpc_softstart_f32.c" targetDirectory="dpck/src/L2/ctrl/ref" />
+    <file action="link" path="../../src/L2/pe/modulation/dpc_svpwm_f32.c" targetDirectory="dpck/src/L2/pe/modulation" />
+    <file action="link" path="../../src/L2/pe/modulation/dpc_deadtime_comp_f32.c" targetDirectory="dpck/src/L2/pe/modulation" />
+    <file action="link" path="../../src/L2/pe/protect/dpc_fault.c" targetDirectory="dpck/src/L2/pe/protect" />
+    <file action="link" path="../../src/L3/app/common/dpc_fsm.c" targetDirectory="dpck/src/L3/app/common" />
+    <file action="link" path="../../src/L3/app/common/dpc_ratediv.c" targetDirectory="dpck/src/L3/app/common" />
+    <file action="link" path="../../src/L3/app/common/dpc_param_shadow.c" targetDirectory="dpck/src/L3/app/common" />
+    <file action="link" path="../../src/L3/app/common/dpc_scope_f32.c" targetDirectory="dpck/src/L3/app/common" />
+    <file action="link" path="../../src/L3/app/motor/sensor/dpc_enc_inc_f32.c" targetDirectory="dpck/src/L3/app/motor/sensor" />
+    <file action="link" path="../../src/L3/app/motor/foc/dpc_foc_current_f32.c" targetDirectory="dpck/src/L3/app/motor/foc" />
+    <file action="link" path="../../src/L3/app/motor/foc/dpc_mc_foc_f32.c" targetDirectory="dpck/src/L3/app/motor/foc" />
+    <file action="link" path="../../src/L3/app/power/dcdc/dpc_buck_f32.c" targetDirectory="dpck/src/L3/app/power/dcdc" />
+    <file action="link" path="../../src/L2/ctrl/controller/dpc_cla_pi_f32.cla" targetDirectory="dpck/src/L2/ctrl/controller" />
+    <file action="link" path="../../src/L3/app/motor/foc/dpc_cla_foc_current_f32.cla" targetDirectory="dpck/src/L3/app/motor/foc" />
+  </project>
+</projectSpec>

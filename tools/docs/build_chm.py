@@ -599,7 +599,8 @@ def main():
         ("docs/manual/02_modules_catalog.md", "2. 模块功能全览（L0-L3）"),
         ("docs/manual/03_configuration_and_integration.md", "3. 配置裁剪与工程集成"),
         ("docs/manual/04_usage_examples.md", "4. C 语言编程实战与示例"),
-        ("docs/verification/design_and_bindings.md", "5. 离线补偿器设计与 Python 仿真"),
+        ("docs/manual/05_examples_and_debug_tools.md", "5. 端到端示例工程（Vitis / CCS）与调试工具"),
+        ("docs/verification/design_and_bindings.md", "6. 离线补偿器设计与 Python 仿真"),
     ]
     platform_guides = [
         ("docs/porting/zynq7000.md", "Xilinx Zynq-7000 移植与集成"),
@@ -716,6 +717,7 @@ def main():
       <tr><td><strong>2. 库里有哪些算法模块？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按工程功能速查全部 79 个算法、框架与电源/电机应用）</td></tr>
       <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（Kconfig 图形裁剪、一键导出至 TI CCS / Xilinx Vitis、CMake 集成）</td></tr>
       <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整可编译范例）</td></tr>
+      <tr><td><strong>5. 有现成 IDE 工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（Vitis 2021.1 Zynq-7020 / CCS 12.8.0 F28377S / 示波与 Bode 绘图）</td></tr>
     </table>
     <h2>平台移植、工具链与实板证据</h2>
     <ul>

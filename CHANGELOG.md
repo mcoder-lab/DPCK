@@ -4,6 +4,29 @@
 
 ---
 
+## [1.1.0] - 2026-11-21
+
+聚焦工程落地与调试效率：交付面向 **Xilinx Vitis 2021.1**（基于 `fpga/test_002.xsa`）与 **TI Code Composer Studio 12.8.0**（C28x + CLA1）的原生可打开示例工程、两套 Host 端到端 CMake 闭环示例、跨平台轻量调试帧协议与 Python 示波/扫频/调参上位机工具链，并将示例与 `cppcheck` 静态分析接入 CI。
+
+### 新增（Added）
+
+- **端到端示例工程（`examples/`）**
+  - [examples/vitis_zynq7020/](examples/vitis_zynq7020/README.md)：基于 `fpga/test_002.xsa`（`XC7Z020CLG400-2`）的 **Xilinx Vitis 2021.1** 原生工程生成器（`build_vitis_project.py` + `create_vitis_workspace.tcl`），实测由 Vitis 2021.1 `xsct` 一次生成完整 Standalone 平台并编译出 `dpck_zynq7020_demo.elf`（20 kHz `XScuTimer` 中断 + Buck 闭环 + FSM/RateDiv/ParamShadow/Scope + XSCT 录波导出）。
+  - [examples/ccs_f28377s/](examples/ccs_f28377s/README.md)：面向 **TI Code Composer Studio 12.8.0** 的零外部 SDK 依赖官方 `.projectspec` 工程（`dpck_f28377s_demo.projectspec` + `cmd/dpck_f28377s_ram.cmd` + `TMS320F28377S.ccxml`），含 C28x 主环与 `Cla1Task1`（CLA PI + FOC 电流环），已通过 TI `cl2000 --emit_warnings_as_errors` 实测编译链接产出 `dpck_f28377s_demo.out`。
+  - [examples/host_buck_sim/](examples/host_buck_sim/README.md) 与 [examples/host_foc_dual_loop/](examples/host_foc_dual_loop/README.md)：基于外部 `find_package(dpck CONFIG REQUIRED)` 的同步 Buck（含 8 频点 FRA 扫频）与编码器 PMSM FOC 双环 + L3 公共框架完整示例。
+- **跨平台轻量调试帧协议与 Python 上位机工具（`dpck_tools.debug`）**
+  - [examples/common/dpc_dbg_proto.h](examples/common/dpc_dbg_proto.h)：32 位定宽字封装、CRC-16/CCITT 校验，兼容 Host / ARM Cortex-A9 / TI C28x（16 位字寻址），统一承载 `SCOPE` / `FRA` / `PARAM` 三类调试帧。
+  - `python -m dpck_tools.debug {scope,fra,param}`：零依赖离线交互式 SVG/HTML 波形图与 Bode 图生成器、自动穿越频率/相位裕度/增益裕度插值、直接联动 `dpck_tools.design` 输出 C99 2P2Z/3P3Z 补偿器代码，以及面向 `dpc_param_shadow` 的参数帧编解码与串口发送支持。
+- **手册与自动化门禁升级**
+  - 新增用户手册第 5 章 [docs/manual/05_examples_and_debug_tools.md](docs/manual/05_examples_and_debug_tools.md) 并同步收录进 `dpck_v1.1.0_manual.chm`。
+  - 新增 `tools/ci/test_debug_tools.py`（5 项单测）与 `tools/ci/check_examples.py` 端到端回归脚本，并在 `.github/workflows/m0.yml` 接入 `check_examples.py` 与 `cppcheck` 静态检查。
+
+### 变更（Changed）
+
+- 版本号升级至 `1.1.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`；`dpc_version_get() == 0x00010100`），保持 `v1.0.0` 全部公开 C API 完全向后兼容。
+
+---
+
 ## [1.0.0] - 2026-11-20
 
 DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可独立裁剪模块，支持 f32 主源与自动生成 f64 镜像）、L3 公共运行框架（5 个模块）与 11 个电源/电机参考应用、离线补偿器设计工具链、Python `ctypes` 联合仿真绑定、离线 CHM 用户与 API 手册，以及 Host（MinGW GCC / MSVC）/ Zynq-7000（QEMU + **XC7Z020 真实开发板 PS-only 168/168 全通过**）/ TI F28377S（C28x + CLA1）跨平台验证闭环。

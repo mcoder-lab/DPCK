@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpck_cla_tasks.cla
+ *  @brief TI F28377S CLA1 实时任务示例：调用 DPCK CLA 加速版 PI 与 FOC 电流环。
+ */
+#include "dpck_cla_shared.h"
+#include "L2/ctrl/controller/dpc_cla_pi_f32.h"
+#include "L3/app/motor/foc/dpc_cla_foc_current_f32.h"
+
+#pragma DATA_SECTION(s_cla_pi, "Cla1Data")
+static dpc_pi_f32_t s_cla_pi;
+
+#pragma DATA_SECTION(s_cla_foc, "Cla1Data")
+static dpc_foc_current_f32_t s_cla_foc;
+
+static void cla_copy_pi(dpc_pi_f32_t *dst, const volatile dpc_pi_f32_t *src)
+{
+    dst->kp           = src->kp;
+    dst->ki_ts        = src->ki_ts;
+    dst->out_min      = src->out_min;
+    dst->out_max      = src->out_max;
+    dst->integ        = src->integ;
+    dst->out          = src->out;
+    dst->is_saturated = src->is_saturated;
+}
+
+#pragma CODE_SECTION(Cla1Task1, "Cla1Prog")
+__interrupt void Cla1Task1(void)
+{
+    /* 设置与 C28x 一致的单精度就近舍入模式。 */
+    __msetflg(0x0080u, 0x0080u);
+
+    const uint32_t cmd = g_cpu_to_cla.command;
+    if (cmd == DPCK_CLA_CMD_LOAD_PI)
+    {
+        cla_copy_pi(&s_cla_pi, &g_cpu_to_cla.pi_init);
+    }
+    else if (cmd == DPCK_CLA_CMD_RUN_PI)
+    {
+        g_cla_to_cpu.pi_out = dpc_cla_pi_run_f32(&s_cla_pi, g_cpu_to_cla.pi_error);
+    }
+    else if (cmd == DPCK_CLA_CMD_LOAD_FOC)
+    {
+        cla_copy_pi(&s_cla_foc.d, &g_cpu_to_cla.foc_init.d);
+        cla_copy_pi(&s_cla_foc.q, &g_cpu_to_cla.foc_init.q);
+        s_cla_foc.ld                = g_cpu_to_cla.foc_init.ld;
+        s_cla_foc.lq                = g_cpu_to_cla.foc_init.lq;
+        s_cla_foc.flux              = g_cpu_to_cla.foc_init.flux;
+        s_cla_foc.guard             = g_cpu_to_cla.foc_init.guard;
+        s_cla_foc.radius_ratio      = g_cpu_to_cla.foc_init.radius_ratio;
+        s_cla_foc.deadtime.amount   = g_cpu_to_cla.foc_init.deadtime.amount;
+        s_cla_foc.deadtime.inv_band = g_cpu_to_cla.foc_init.deadtime.inv_band;
+    }
+    else if (cmd == DPCK_CLA_CMD_RUN_FOC)
+    {
+        dpc_foc_current_in_f32_t  in;
+        dpc_foc_current_out_f32_t out;
+        in.i.a     = g_cpu_to_cla.foc_in.i.a;
+        in.i.b     = g_cpu_to_cla.foc_in.i.b;
+        in.i.c     = g_cpu_to_cla.foc_in.i.c;
+        in.ref.d   = g_cpu_to_cla.foc_in.ref.d;
+        in.ref.q   = g_cpu_to_cla.foc_in.ref.q;
+        in.theta_e = g_cpu_to_cla.foc_in.theta_e;
+        in.omega_e = g_cpu_to_cla.foc_in.omega_e;
+        in.vdc     = g_cpu_to_cla.foc_in.vdc;
+        in.inv_vdc = g_cpu_to_cla.foc_in.inv_vdc;
+
+        dpc_cla_foc_current_run_f32(&s_cla_foc, &in, &out);
+
+        g_cla_to_cpu.foc_out.duty.a    = out.duty.a;
+        g_cla_to_cpu.foc_out.duty.b    = out.duty.b;
+        g_cla_to_cpu.foc_out.duty.c    = out.duty.c;
+        g_cla_to_cpu.foc_out.current.d = out.current.d;
+        g_cla_to_cpu.foc_out.current.q = out.current.q;
+        g_cla_to_cpu.foc_out.voltage.d = out.voltage.d;
+        g_cla_to_cpu.foc_out.voltage.q = out.voltage.q;
+        g_cla_to_cpu.foc_out.saturated = out.saturated;
+    }
+    else
+    {
+        /* 未知命令保持当前控制器状态。 */
+    }
+
+    g_cla_to_cpu.sequence = g_cpu_to_cla.sequence;
+}

@@ -1,14 +1,15 @@
-# DPCK（Digital Power Conversion Kit）v1.0.0
+# DPCK（Digital Power Conversion Kit）v1.1.0
 
-> **版本**：`v1.0.0` · **许可证**：Apache-2.0 · **标准**：C99（目标兼容 MISRA C:2012）
+> **版本**：`v1.1.0` · **许可证**：Apache-2.0 · **标准**：C99（目标兼容 MISRA C:2012）
 
 **DPCK** 是面向数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）的跨平台 **C99 实时算法库**。全库零动态内存分配、面向硬实时中断确定性设计、单一 Kconfig 配置源驱动按需裁剪，并提供 `f32` 主源与自动生成的 `f64` 镜像。
 
-> **四步用户手册**：
+> **五步用户手册**：
 > [1. 库架构与设计原则](docs/manual/01_architecture.md) ·
 > [2. 模块功能全览](docs/manual/02_modules_catalog.md) ·
 > [3. 配置裁剪与工程集成](docs/manual/03_configuration_and_integration.md) ·
-> [4. C 语言编程实战](docs/manual/04_usage_examples.md)
+> [4. C 语言编程实战](docs/manual/04_usage_examples.md) ·
+> [5. 示例工程（Vitis / CCS）与调试工具](docs/manual/05_examples_and_debug_tools.md)
 >
 > **更多入口**：[文档总导航](docs/INDEX.md) · [更新日志](CHANGELOG.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与仿真](docs/verification/design_and_bindings.md)
 
@@ -26,7 +27,7 @@
 
 ---
 
-## 目标平台与验证矩阵（v1.0.0）
+## 目标平台与验证矩阵（v1.1.0）
 
 | 目标平台 | 工具链 / 环境 | 验证状态 | 关键证据 |
 |---|---|---|---|

@@ -63,8 +63,11 @@ jobs:
           GATE: ${{ matrix.gate }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build
+          sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build cppcheck
           if [ "$GATE" = coverage ]; then
+            cppcheck --enable=warning,performance,portability --std=c99 --error-exitcode=1 \
+              --suppress=missingIncludeSystem --inline-suppr -I include src port
+            python tools/ci/check_examples.py --generator Ninja
             python tools/ci/check_l0_matrix.py --generator Ninja
             python tools/ci/check_b2_matrix.py --generator Ninja
             python tools/ci/check_b2_longrun.py --generator Ninja

@@ -1,6 +1,6 @@
-# DPCK 文档总导航（v1.0.0）
+# DPCK 文档总导航（v1.1.0）
 
-本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.0.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部 111 个头文件 C API 参考，不包含内部过程归档。
+本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.1.0_manual.chm`）默认仅收录用户手册、平台移植、实板报告与全部 111 个头文件 C API 参考，不包含内部过程归档。
 
 ---
 
@@ -12,7 +12,8 @@
 | 2 | [2. 模块功能全览（L0–L3）](manual/02_modules_catalog.md) | 库里有什么？79 个 L1/L2 模块、5 个公共框架、11 个电源/电机应用功能速查表 |
 | 3 | [3. 配置裁剪与工程集成](manual/03_configuration_and_integration.md) | 怎么配置和集成？Kconfig 裁剪、一键导出接入 TI CCS / Xilinx Vitis、CMake 集成 |
 | 4 | [4. C 语言编程实战与示例](manual/04_usage_examples.md) | 怎么写代码调用？PI、同步 Buck、编码器 FOC、无锁调参+触发录波完整可编译示例 |
-| 5 | [离线补偿器设计与 Python 仿真](verification/design_and_bindings.md) | 如何用纯 Python 算好 Type II/III/PI 参数并先在 PC 上联合仿真？ |
+| 5 | [5. 端到端示例工程与调试工具](manual/05_examples_and_debug_tools.md) | 如何在 Vitis 2021.1 / CCS 12.8.0 直接打开示例工程并用 `dpck_tools.debug` 看波形/扫 Bode？ |
+| 6 | [6. 离线补偿器设计与 Python 仿真](verification/design_and_bindings.md) | 如何用纯 Python 算好 Type II/III/PI 参数并先在 PC 上联合仿真？ |
 
 ### 目标平台移植、实板验证与合规声明
 
