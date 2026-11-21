@@ -1,6 +1,6 @@
-# DPCK 文档总导航（v1.4.0）
+# DPCK 文档总导航（v1.5.0）
 
-本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.4.0_manual.chm`）默认收录用户手册、L1–L3 算法原理与整定详解、L3 专题控制设计、平台移植、实板报告与按功能分层分类的全部头文件 C API 参考，不包含内部批次过程归档。
+本页将文档明确分为**用户手册（推荐所有使用者阅读）**与**维护者内部档案（仅库开发与审计人员查阅）**。打包生成的 Windows 离线 CHM 手册（`build/docs/dpck_v1.5.0_manual.chm`）默认收录用户手册、L1–L3 算法原理与整定详解、性能基准、L3 专题控制设计、平台移植、实板报告与按功能分层分类的全部头文件 C API 参考，不包含内部批次过程归档。
 
 ---
 
@@ -26,7 +26,7 @@
 | **TI F28377S 移植** | [f2837xs.md](porting/f2837xs.md) | C28x EABI + FPU32 + TMU0 + CLA1、RAMFUNC 与 CCS 集成要点 |
 | **Zynq-7020 实板报告** | [zynq7020_ps_board.md](verification/zynq7020_ps_board.md) | `XC7Z020` 真实开发板 168/168 主用例、100 万中断长跑、双核竞争与安全边界 |
 | **MISRA 偏离声明** | [misra_deviations.md](verification/misra_deviations.md) | MISRA C:2012 偏离项清单（DEV-01..DEV-05）与缓解措施 |
-| **版本与首页** | [README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md) | 项目首页与 `v1.4.0` 变更记录 |
+| **版本与首页** | [README.md](../README.md) · [CHANGELOG.md](../CHANGELOG.md) | 项目首页与 `v1.5.0` 变更记录 |
 
 ---
 

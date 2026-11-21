@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE")
+APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE", "MOD_APP_COMMON")
 APP_POWER_EXT_MODS = ("APP_FSBB", "APP_BUCK_IL", "APP_PSFB", "APP_INV_1PH", "APP_VSG_PCS")
 APP_ENERGY_VIENNA_MODS = ("APP_MPPT", "APP_CHARGER", "APP_BIDIR_DCDC", "APP_VIENNA_PFC")
 APP_MOTOR_EXT_MODS = ("APP_MC_MTPA_FW", "APP_MC_SERVO", "APP_MC_HFI", "APP_MC_BLDC")
@@ -129,6 +129,7 @@ def main():
             [sys.executable, "-B", ROOT / "tools/ci/check_tree.py"],
             [sys.executable, "-B", ROOT / "tools/ci/check_code_style.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/codegen/gen_precision.py", "--check"],
+            [sys.executable, "-B", ROOT / "tools/meta/sync_modules.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/ci/check_development_plan.py"],
         ):
             run_checked(script_cmd)

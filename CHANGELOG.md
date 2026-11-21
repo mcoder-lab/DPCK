@@ -4,6 +4,34 @@
 
 ---
 
+## [1.5.0] - 2026-11-21
+
+核心实时性能优化、无扰在线调参、Q15/Q31 定点核落地与工程化体系升级：完成 **8 项深度架构与验证增强**（内联数学后端与原生 `sincos` 加速、L1/L2 核心控制器无扰在线改参、高压/高速工程参数边界放宽、Q15/Q31 定点核心核、L3 统一生命周期状态与故障契约、SSOT 模块元数据单点真相源、跨平台 23 模块性能基准报告、非理想硬件效应高保真 SIL 鲁棒性套件），同时将 TI CCS 12.8.0 与 Xilinx Vitis 2021.1 示例工程升级为 100% 自包含可移植形态。
+
+### 新增（Added）
+
+- **Q15/Q31 零浮点定点核心套件（L1/L2）**
+  - `MOD_QMATH`（`include/L1/math/dpc_qmath.h`）：饱和 Q15/Q31 算术、65 点四分之一波查表插值 `dpc_trig_sincos_q15`、Q15 Clarke/Park/反 Park 变换与标幺浮点互转。
+  - `MOD_PI_Q31`（`include/L2/ctrl/controller/dpc_pi_q31.h`）：64 位累加、支持 `shift` 增益缩放、条件积分抗饱和与无扰改参的 Q31 并联 PI。
+  - `MOD_SVPWM_Q15`（`include/L2/pe/modulation/dpc_svpwm_q15.h`）：零浮点、零除法 Q15 极值零序注入三相两电平 SVPWM。
+- **L1/L2 无扰在线改参接口（`update_cfg`）**
+  - 为 `PI`、`PI_ADV`、`2DOF PID`、`PR`、`2P2Z`、`3P3Z`、`Notch`、`Biquad`、`LPF1`（BE + Tustin）共 9 个核心控制器/滤波器新增 `dpc_*_update_cfg_f32` 及自动镜像的 `_f64` 接口，校验通过后仅更新离散系数与限幅而保留积分/延时状态，非法参数自动回滚，可与 `dpc_param_shadow` 无缝配合实现在线增益调度。
+- **L3 统一生命周期与标准故障契约（`MOD_APP_COMMON`）**
+  - 新增 `include/L3/app/common/dpc_app_common.h`：提供标准 `IDLE / INIT / SOFTSTART / RUN / STOPPING / FAULT` 状态机、低 7 位对齐 `DPC_FAULT_*` 的跨拓扑统一故障掩码与安全复归仲裁，并在 L1/L2 内联热路径全面扩充 `DPC_ASSERT` 指针契约。
+- **SSOT 模块元数据系统、性能基准与非理想硬件 SIL 套件**
+  - 新增 `modules.json` 与 `tools/meta/sync_modules.py`（自动生成与校验 `include/dpck.h` 及 117 个模块元数据一致）。
+  - 新增 `benchmark/bench_all_modules.c`、`tools/bench/run_benchmarks.py` 与手册第 9 章 `docs/manual/08_performance_benchmarks.md`（23 个 L1/L2/L3 与定点热路径 `libm` vs 内联 `POLY` 实测耗时与周期对比）。
+  - 新增 `test/unit/L2/test_dpc_opt_suite.c`（CTest `opt_core_enhancements`）与 `test/unit/L3/app/test_dpc_nonideal_sil.c`（CTest `l3_nonideal_sil`，覆盖 1.5 拍延迟、12-bit ADC 量化/噪声、死区压降、±30% 参数失配、LVRT 与负载阶跃）。
+
+### 优化与变更（Changed）
+
+- **内联数学后端与原生 `sincos`（#2）**：`dpc_math_backend.h` 新增 `dpc_port_sincos_fast_f32` / `dpc_port_cos_fast_f32` / `dpc_port_sqrt_fast_f32`，C28x TMU 直接内联 `__sinpuf32` + `__cospuf32` + `__sqrt`，多项式/CLA 单次象限反射联合计算（Host 实测 `dpc_trig_sincos_f32` 提速 **27.5×**，`SRF-PLL` **10×**，`SOGI-PLL` **16.2×**，`PMSM FOC` **2.9×**，`Vienna PFC` **4.4×**）。
+- **高压/高速工程参数边界放宽（#4）**：放宽 `PID`、`PR`、`Notch`、`ADRC`、`GainSched`、`FF`、`SMC`、`Deadbeat`、`Repetitive`、`ATO`、`EKF`、`FIR`、`Goertzel`、`SDFT`、`Poly` 原先过窄的 `1000/2000/400` 硬上限至高压/高速工程量程（同时保留 Nyquist 与有限性保护）。
+- **IDE 示例自包含化**：`examples/ccs_f28377s/dpck_f28377s_demo.projectspec` 改为 100% `action="copy"` 零外链自包含工程（新增独立便携导出 `--export-standalone` 与纯 C 看门狗关闭、GS11 勘误对齐）；`examples/vitis_zynq7020/scripts/create_vitis_workspace.tcl` 改为工作空间相对包含路径并同时配置 Debug/Release。
+- 版本号升级至 `1.5.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`；`dpc_version_get() == 0x00010500`），保持 `1.x` 公开 C API 向后兼容。
+
+---
+
 ## [1.4.0] - 2026-11-21
 
 L3 高端电机控制与工业伺服扩展 + 全库 Kconfig/文档/CHM 体系深度重构：新增 **4 个高端电机与伺服 L3 应用**（IPMSM MTPA+弱磁扩速+过调制、工业三环位置伺服、HFI 零低速无感+SMO 全速域融合、BLDC 霍尔/ZCD 无感六步驱动），使 L3 扩展至 **5 个公共框架 + 16 个电源/新能源应用 + 8 个电机/伺服应用**；同步重整 L2/L3 Kconfig 菜单层次并全面扩充 L1–L3 原理详解文档与离线 CHM API 手册。

@@ -100,7 +100,7 @@ build/export-xxx/
    - **Xilinx Vitis（Zynq-7000）**：开启 C99（`-std=c99`）与硬浮点（`-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard`）。详细步骤见「三、目标平台移植与实板验证 → Xilinx Zynq-7000 移植与集成」。
    - **TI CCS（F28377S）**：使用 EABI、开启 `--float_support=fpu32 --tmu_support=tmu0`；若启用 CLA，将 `dpc_sources_cla.txt` 列出的 `.cla` 文件加入 CLA1 编译配置，并在 `.cmd` 链接脚本中分配 `.TI.ramfunc`。详细步骤见「三、目标平台移植与实板验证 → TI TMS320F28377S 移植与集成」。
 
-> **小技巧**：官方发布包中已经预打包了全量导出压缩包 `dpck-v1.4.0-export-zynq7000.zip` 和 `dpck-v1.4.0-export-f2837xs.zip`，可直接解压接入 Vitis/CCS 试用。
+> **小技巧**：官方发布包中已经预打包了全量导出压缩包 `dpck-v1.5.0-export-zynq7000.zip` 和 `dpck-v1.5.0-export-f2837xs.zip`，可直接解压接入 Vitis/CCS 试用。
 
 ---
 
