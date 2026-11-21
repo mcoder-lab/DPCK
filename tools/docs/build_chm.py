@@ -571,6 +571,11 @@ def main():
         help="Output CHM path (default: build/docs/dpck_v<version>_manual.chm)",
     )
     parser.add_argument("--hhc", default=str(DEFAULT_HHC), help="Path to HTML Help Workshop hhc.exe")
+    parser.add_argument(
+        "--include-internal",
+        action="store_true",
+        help="Also include internal spec/B0-B8/M0-M3 archive docs (excluded from user manual by default)",
+    )
     args = parser.parse_args()
 
     hhc_exe = Path(args.hhc)
@@ -588,13 +593,33 @@ def main():
     stage.mkdir(parents=True, exist_ok=True)
     (stage / "style.css").write_text(CSS, encoding="utf-8")
 
-    # Collect all markdown files
-    top_mds = [
-        "README.md",
-        "CHANGELOG.md",
+    # User-facing manual documents (curated, clean, zero internal batch jargon)
+    manual_guides = [
+        ("docs/manual/01_architecture.md", "1. 库架构与设计原则"),
+        ("docs/manual/02_modules_catalog.md", "2. 模块功能全览（L0-L3）"),
+        ("docs/manual/03_configuration_and_integration.md", "3. 配置裁剪与工程集成"),
+        ("docs/manual/04_usage_examples.md", "4. C 语言编程实战与示例"),
+        ("docs/verification/design_and_bindings.md", "5. 离线补偿器设计与 Python 仿真"),
     ]
-    doc_mds = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md"))
-    all_mds = [m for m in top_mds if (ROOT / m).is_file()] + doc_mds
+    platform_guides = [
+        ("docs/porting/zynq7000.md", "Xilinx Zynq-7000 移植与集成"),
+        ("docs/porting/f2837xs.md", "TI TMS320F28377S (C28x/CLA1) 移植与集成"),
+        ("docs/verification/zynq7020_ps_board.md", "Zynq-7020 真实开发板综合测试报告（PS-only）"),
+        ("docs/verification/misra_deviations.md", "MISRA C:2012 偏离声明"),
+    ]
+    meta_guides = [
+        ("README.md", "项目总览（README）"),
+        ("CHANGELOG.md", "更新日志（CHANGELOG）"),
+    ]
+
+    curated_order = [rel for rel, _ in (*manual_guides, *platform_guides, *meta_guides)]
+    curated_titles = dict((*manual_guides, *platform_guides, *meta_guides))
+
+    if args.include_internal:
+        doc_mds = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md"))
+        all_mds = list(dict.fromkeys([*curated_order, *doc_mds]))
+    else:
+        all_mds = [m for m in curated_order if (ROOT / m).is_file()]
 
     doc_map = {}
     for rel in all_mds:
@@ -606,12 +631,12 @@ def main():
             doc_map[rel] = "md/" + rel.replace(".md", ".html")
 
     html_files = ["index.html"]
-    index_entries = [(f"DPCK v{version} 首页总览", "index.html")]
+    index_entries = [(f"DPCK v{version} 用户手册首页", "index.html")]
     md_titles = {}
 
     for rel in all_mds:
         raw = (ROOT / rel).read_text(encoding="utf-8")
-        title = first_heading(raw, Path(rel).stem)
+        title = curated_titles.get(rel) or first_heading(raw, Path(rel).stem)
         md_titles[rel] = title
         out_rel = doc_map[rel]
         depth = len(Path(out_rel).parts) - 1
@@ -622,7 +647,7 @@ def main():
             title,
             body,
             rel_css=rel_css,
-            breadcrumb=f"DPCK v{version} 手册 &raquo; {html.escape(rel)}",
+            breadcrumb=f"DPCK v{version} 用户手册 &raquo; {html.escape(title)}",
         )
         html_files.append(out_rel)
         index_entries.append((title, out_rel))
@@ -639,8 +664,8 @@ def main():
         ("L2 测量分析（L2/pe/measure）", "include/L2/pe/measure"),
         ("L2 软件保护（L2/pe/protect）", "include/L2/pe/protect"),
         ("L3 公共运行框架（L3/app/common）", "include/L3/app/common"),
-        ("L3 电源应用（L3/app/power）", "include/L3/app/power"),
-        ("L3 电机应用（L3/app/motor）", "include/L3/app/motor"),
+        ("L3 数字电源应用（L3/app/power）", "include/L3/app/power"),
+        ("L3 电机控制应用（L3/app/motor）", "include/L3/app/motor"),
     ]
     api_toc = []
     api_count = 0
@@ -674,86 +699,56 @@ def main():
         if children:
             api_toc.append({"title": group_title, "children": children})
 
-    # Build landing index.html
+    # Build landing index.html focused on 4 core user questions
     hero = f"""
-    <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 技术参考手册</h1>
-    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）C99 实时算法库完整离线手册。</p>
+    <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 用户与 API 参考手册</h1>
+    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
     <table class="hero-grid"><tr>
-      <td><span class="hero-num">79</span>L1/L2 独立算法模块</td>
-      <td><span class="hero-num">5 + 15</span>L3 公共框架与应用</td>
-      <td><span class="hero-num">{len(all_mds)}</span>用户/算法/验收文档</td>
-      <td><span class="hero-num">{api_count}</span>C API 参考页</td>
+      <td><span class="hero-num">79</span>L1/L2 通用算法模块（f32/f64）</td>
+      <td><span class="hero-num">5 + 11</span>L3 公共框架与电源/电机应用</td>
+      <td><span class="hero-num">{api_count}</span>C 头文件 API 参考页</td>
+      <td><span class="hero-num">168/168</span>Zynq-7020 实板 PS-only 通过</td>
     </tr></table>
-    <h2>快速导航</h2>
+    <h2>四步快速上手</h2>
+    <table>
+      <tr><th style="width:26%">您想了解什么</th><th>直接阅读章节</th></tr>
+      <tr><td><strong>1. 这个库是什么架构？</strong></td><td><a href="md/docs/manual/01_architecture.html">1. 库架构与设计原则</a>（四层分层图、核心设计原则、目录结构与安全边界）</td></tr>
+      <tr><td><strong>2. 库里有哪些算法模块？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按工程功能速查全部 79 个算法、框架与电源/电机应用）</td></tr>
+      <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（Kconfig 图形裁剪、一键导出至 TI CCS / Xilinx Vitis、CMake 集成）</td></tr>
+      <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整可编译范例）</td></tr>
+    </table>
+    <h2>平台移植、工具链与实板证据</h2>
     <ul>
-      <li><a href="md/readme.html">项目总览与快速开始（README）</a> · <a href="md/docs/INDEX.html">文档总导航（INDEX）</a> · <a href="md/changelog.html">更新日志（CHANGELOG）</a></li>
-      <li><a href="md/docs/verification/zynq7020_ps_board.html"><strong>Zynq-7020 真实开发板综合测试报告（PS-only 168/168 PASS）</strong></a></li>
-      <li><a href="md/docs/porting/zynq7000.html">Zynq-7000 移植与 PIL</a> · <a href="md/docs/porting/f2837xs.html">TI F28377S C28x/CLA 移植与 PIL</a> · <a href="md/docs/spec/DPCK_Kconfig.html">Kconfig 配置体系</a></li>
-      <li><a href="md/docs/algorithms/L3/app/common.html">L3 公共运行框架（FSM / RateDiv / ParamShadow / Seq / Scope）</a></li>
-      <li><a href="md/docs/verification/design_and_bindings.html">离线补偿器设计工具与 Python ctypes 联合仿真</a></li>
-      <li><a href="md/docs/spec/DPCK_Architecture_Plan.html">总体架构规划</a> · <a href="md/docs/spec/DPCK_Decisions.html">设计决策 D1-D13</a> · <a href="md/docs/spec/DPCK_Coding_Standard.html">编码规范</a> · <a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离台账</a></li>
-      <li><a href="md/docs/development/l0_l2_roadmap.html">B0-B8 开发路线</a> · <a href="md/docs/development/l0_l2_module_inventory.html">L0-L2 模块台账</a> · <a href="md/docs/development/b8_acceptance.html">B8 全量跨平台验收报告</a></li>
+      <li><a href="md/docs/verification/design_and_bindings.html">离线补偿器设计工具（PI / Type II / Type III / PR / Notch）与 Python 联合仿真</a></li>
+      <li><a href="md/docs/porting/zynq7000.html">Xilinx Zynq-7000（ARM Cortex-A9）移植与集成</a> · <a href="md/docs/porting/f2837xs.html">TI TMS320F28377S（C28x + CLA1）移植与集成</a></li>
+      <li><a href="md/docs/verification/zynq7020_ps_board.html"><strong>Zynq-7020 真实开发板综合测试报告（PS-only 168/168 PASS，PI 39.09 ns / FOC 540.71 ns）</strong></a></li>
+      <li><a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离声明</a> · <a href="md/changelog.html">v{html.escape(version)} 更新日志</a> · <a href="md/readme.html">项目总览</a></li>
     </ul>
     <blockquote>
-      提示：左侧目录树优先呈现用户指南、实板报告与 C API 手册；切换到「索引」或「搜索」页可直接检索任意 <code>dpc_*</code> 函数名、结构体或算法关键词。
+      提示：如需查询某个具体函数或结构体字段，直接展开左侧「<strong>三、C API 参考手册</strong>」，或切换到「<strong>索引 / 搜索</strong>」页输入 <code>dpc_*</code> 即可直达。
     </blockquote>
     """
-    write_gb_html(stage / "index.html", f"DPCK v{version} 技术参考手册", hero, rel_css="style.css")
+    write_gb_html(stage / "index.html", f"DPCK v{version} 用户与 API 参考手册", hero, rel_css="style.css")
 
-    def md_nodes(prefix_list):
+    def md_nodes(rel_list):
         items = []
-        for rel in prefix_list:
+        for rel in rel_list:
             if rel in doc_map:
                 items.append({"title": md_titles[rel], "local": doc_map[rel]})
         return items
 
-    user_guides = [
-        "docs/verification/zynq7020_ps_board.md",
-        "docs/porting/zynq7000.md",
-        "docs/porting/f2837xs.md",
-        "docs/spec/DPCK_Kconfig.md",
-        "docs/algorithms/L3/app/common.md",
-        "docs/verification/design_and_bindings.md",
-    ]
-    spec_docs = [
-        "docs/spec/DPCK_Architecture_Plan.md",
-        "docs/spec/DPCK_Decisions.md",
-        "docs/spec/DPCK_Coding_Standard.md",
-        "docs/spec/DPCK_Kconfig.md",
-        "docs/verification/misra_deviations.md",
-    ]
-    dev_order = [
-        "docs/development/l0_l2_roadmap.md",
-        "docs/development/l0_l2_module_inventory.md",
-        "docs/development/development_checklist.md",
-        "docs/development/module_delivery_template.md",
-        *(f"docs/development/b{k}_acceptance.md" for k in range(9)),
-    ]
-    alg_mds = [m for m in doc_mds if m.startswith("docs/algorithms/")]
-    milestone_ver_mds = [
-        m for m in doc_mds
-        if m.startswith("docs/verification/")
-        and m not in {
-            "docs/verification/zynq7020_ps_board.md",
-            "docs/verification/design_and_bindings.md",
-            "docs/verification/misra_deviations.md",
-        }
-    ]
-
     toc = [
         {"title": f"手册首页（v{version}）", "local": "index.html"},
-        {"title": "项目总览（README）", "local": doc_map["README.md"]},
-        {"title": "文档总导航（INDEX）", "local": doc_map["docs/INDEX.md"]},
-        {"title": "更新日志（CHANGELOG）", "local": doc_map["CHANGELOG.md"]},
-        {"title": "一、用户指南与实板验证", "children": md_nodes(user_guides)},
-        {"title": "二、C API 参考手册（L0-L3）", "children": api_toc},
-        {"title": "三、算法与参考应用设计", "children": md_nodes(alg_mds)},
-        {"title": "四、工程规范与 MISRA 台账", "children": md_nodes(spec_docs)},
-        {
-            "title": "五、开发路线与历史阶段验收归档",
-            "children": md_nodes(dev_order + milestone_ver_mds),
-        },
+        {"title": "一、快速入门与架构指南", "children": md_nodes([r for r, _ in manual_guides])},
+        {"title": "二、目标平台移植与实板验证", "children": md_nodes([r for r, _ in platform_guides])},
+        {"title": "三、C API 参考手册（L0-L3）", "children": api_toc},
+        {"title": "四、版本与项目总览", "children": md_nodes([r for r, _ in meta_guides])},
     ]
+
+    if args.include_internal:
+        internal_mds = [m for m in all_mds if m not in set(curated_order)]
+        if internal_mds:
+            toc.append({"title": "五、维护者内部规范与过程归档", "children": md_nodes(internal_mds)})
 
     broken = verify_internal_links(stage, html_files)
     if broken:

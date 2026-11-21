@@ -4,7 +4,13 @@
 
 **DPCK** 是面向数字电源（DC-DC / AC-DC / DC-AC）与电机控制（PMSM FOC）的跨平台 **C99 实时算法库**。全库零动态内存分配、面向硬实时中断确定性设计、单一 Kconfig 配置源驱动按需裁剪，并提供 `f32` 主源与自动生成的 `f64` 镜像。
 
-> **文档入口**：[文档总导航](docs/INDEX.md) · [更新日志](CHANGELOG.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [Kconfig 配置指南](docs/spec/DPCK_Kconfig.md) · [B0–B8 开发路线](docs/development/l0_l2_roadmap.md)
+> **四步用户手册**：
+> [1. 库架构与设计原则](docs/manual/01_architecture.md) ·
+> [2. 模块功能全览](docs/manual/02_modules_catalog.md) ·
+> [3. 配置裁剪与工程集成](docs/manual/03_configuration_and_integration.md) ·
+> [4. C 语言编程实战](docs/manual/04_usage_examples.md)
+>
+> **更多入口**：[文档总导航](docs/INDEX.md) · [更新日志](CHANGELOG.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与仿真](docs/verification/design_and_bindings.md)
 
 ---
 
@@ -13,9 +19,9 @@
 | 层级 | 目录 | 内容概览 |
 |---|---|---|
 | **L0 核心与移植层** | `include/L0/core` · `src/L0/core` · `port/` | ABI、非有限值/次正规数数值保护、数学后端（`libm` / 多项式 / VFPv3 / TMU0）、内存屏障、版本与配置 SHA-256 哈希 |
-| **L1 基础算法（23 模块）** | `include/L1/{math,dsp}` · `src/L1/` | 数学/三角/查表/矩阵/Welford 统计；Clarke/Park、LPF1、Biquad/SOS、FIR、SOGI、Notch、SDFT |
-| **L2 通用控制与电力电子（56 模块）** | `include/L2/{ctrl,pe}` · `src/L2/` | PI/PID/2DOF/2P2Z/3P3Z/PR/SMC/MPC；SOGI/SRF/DDSRF-PLL、ATO/SMO/Flux/EKF/FRA；SVPWM/SPWM/DPWM/THI/过调制/SPS/EPS/PFM/交错/Burst/Dither；ADC/RMS/功率/THD/软件保护 |
-| **L3 公共框架与应用（5 + 15）** | `include/L3/app/` · `src/L3/app/` | 公共运行框架（FSM、RateDiv、ParamShadow、Seq、Scope）；Buck、Boost/图腾柱 PFC、DAB SPS/EPS、LLC、三相并网、有感/无感 FOC 与电机参数自整定 |
+| **L1 基础算法（23 模块）** | `include/L1/{math,dsp}` · `src/L1/` | 数学/三角/查表/多项式/矩阵/Welford 统计；Clarke/Park、LPF1/HPF1、Biquad、FIR、滑动平均、中值、Goertzel/SDFT、对称分量 |
+| **L2 通用控制与电力电子（56 模块）** | `include/L2/{ctrl,pe}` · `src/L2/` | PI/2DOF PID/2P2Z/3P3Z/PR/Notch/重复/ADRC/SMC/无差拍/斜坡/S曲线/软启动；SOGI/SRF/DSOGI/DDSRF-PLL、ATO/SMO/Flux/EKF/DOB/FRA；SVPWM/SPWM/DPWM/THI/过调制/死区/SPS/EPS/PFM/交错/Burst/Dither；ADC/RMS/功率/电能/THD/NTC/I²t/故障锁存 |
+| **L3 公共框架与应用（5 + 11）** | `include/L3/app/` · `src/L3/app/` | 公共运行框架（FSM、RateDiv、ParamShadow、Seq、Scope）；7 个电源应用（Buck、Boost/图腾柱 PFC、DAB SPS/EPS、LLC、三相并网）与 4 个电机应用（编码器/Hall/SMO FOC 与参数自辨识） |
 | **离线工具与绑定** | `tools/` · `bindings/python/` | Kconfig 配置与 CCS/Vitis 源码导出、纯 Python 补偿器综合（`dpck_tools.design`）、Python `ctypes` 实时联合仿真、CHM 手册与发布打包 |
 
 ---
@@ -122,4 +128,4 @@ python -B tools/ci/check_development_plan.py       # 79 模块台账与 B0-B8 �
 python -B -m unittest discover -s tools/ci -p "test_*.py"
 ```
 
-更多规范与架构说明请参阅 [文档总导航](docs/INDEX.md)、[工程规范目录](docs/spec/DPCK_Decisions.md) 与 [MISRA C:2012 偏离台账](docs/verification/misra_deviations.md)。
+更多文档与维护者开发规范请参阅 [文档总导航](docs/INDEX.md)、[工程规范](docs/spec/DPCK_Decisions.md)、[开发路线归档](docs/development/l0_l2_roadmap.md) 与 [MISRA C:2012 偏离台账](docs/verification/misra_deviations.md)。

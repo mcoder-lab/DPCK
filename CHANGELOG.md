@@ -6,7 +6,7 @@
 
 ## [1.0.0] - 2026-11-20
 
-DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可独立裁剪模块，支持 f32 主源与自动生成 f64 镜像）、L3 公共运行框架（5 个模块）与 15 个电源/电机参考应用、离线补偿器设计工具链、Python `ctypes` 联合仿真绑定、离线 CHM 技术手册，以及 Host（MinGW GCC / MSVC）/ Zynq-7000（QEMU + **XC7Z020 真实开发板 PS-only 168/168 全通过**）/ TI F28377S（C28x + CLA1）跨平台验证闭环。
+DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可独立裁剪模块，支持 f32 主源与自动生成 f64 镜像）、L3 公共运行框架（5 个模块）与 11 个电源/电机参考应用、离线补偿器设计工具链、Python `ctypes` 联合仿真绑定、离线 CHM 用户与 API 手册，以及 Host（MinGW GCC / MSVC）/ Zynq-7000（QEMU + **XC7Z020 真实开发板 PS-only 168/168 全通过**）/ TI F28377S（C28x + CLA1）跨平台验证闭环。
 
 ### 新增（Added）
 
@@ -14,21 +14,22 @@ DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可
   - 统一 ABI、状态码、非有限值检测（`dpc_isfinite_*`）、次正规数冲零策略（`dpc_flush_tiny_*`）、编译器与内存屏障抽象、调试断言分级、语义化版本与配置 SHA-256 哈希（`dpc_version_get()`、`dpc_config_hash()`）。
   - 跨平台数学后端：`libm`、通用多项式、Zynq ARM VFPv3、TI F28377S TMU0/FPU32。
 - **L1 基础数学与 DSP 算法（23 个独立可裁剪模块，含 f32/f64）**
-  - `L1/math`（10 个）：限幅与死区、三角与反三角、开方/倒数开方、线性/双线性查表插值、定点数辅助、复数运算、2×2/3×3 矩阵、在线统计（Welford）、滞回比较与窗口检测。
-  - `L1/dsp`（13 个）：Clarke/Park 坐标变换、一阶低通、通用 Biquad（DF2T）、多级 SOS 级联、FIR、滑动平均、中值滤波、SOGI、陷波器、二阶带通、一阶高通、SDFT 单点频谱、微积分与滞后补偿。
+  - `L1/math`（10 个）：常量、限幅/死区、角度回绕、三角/反三角、开方/倒数开方、1D/2D 查表插值、Horner 多项式、2×2/3×3/4×4 矩阵、在线统计（Welford）。
+  - `L1/dsp`（13 个）：Clarke/Park 坐标变换、LPF1/HPF1、Biquad（DF2T）、FIR、滑动平均、3/5 点中值、平滑微分、积分器、一维卡尔曼、Goertzel、SDFT 单频滑动 DFT、三相对称分量。
 - **L2 通用控制、观测、调制、测量与保护（56 个独立可裁剪模块，含 f32/f64）**
-  - 控制器与参考（12 个）：抗饱和 PI/PID、2DOF PID、2P2Z、3P3Z、PR、谐波重复控制、SMC、MPC 标量、斜坡限速、软启动、轨迹/前馈整形。
-  - 测量与保护（13 个）：ADC 标定、真有效值 RMS、单相/三相功率、过零检测、THD、阈值告警、故障锁存与分级保护状态机、温度/NTC 换算等。
-  - 同步与观测器（18 个）：单相 SOGI-PLL、三相 SRF-PLL、DDSRF-PLL、ATO 角度跟踪观测器、SMO 滑模观测器、磁链观测器、扩展卡尔曼 EKF、单频锁相扫频 FRA 等。
-  - 通用调制（13 个）：SVPWM、SPWM、最小脉宽限制、死区补偿、DPWM（60°/30°/MIN/MAX）、三次谐波注入 THI、Holtz 过调制、SPS/EPS 移相、PFM、交错并联、Burst 迟滞门控、随机/伪随机频率抖动 Dither。
+  - 控制器与参考（16 个）：抗饱和 PI/高级 PI、2DOF PID、2P2Z、3P3Z、PR、Notch 陷波、周期重复控制、ADRC、SMC、无差拍、线性前馈、增益调度；斜坡、软启动、S 曲线、连续正弦发生器。
+  - 同步与观测器（15 个）：SRF-PLL、SOGI、SOGI-PLL、SOGI-FLL、DSOGI-PLL、DDSRF-PLL、周期频率计、ATO、SMO、磁链观测器、EKF、Luenberger、DOB、FRA 扫频、继电反馈辨识。
+  - 通用调制（13 个）：SVPWM、SPWM、最小脉宽限制、死区补偿、DPWM、三次谐波注入 THI、Holtz 过调制、SPS/EPS 移相、PFM、交错并联、Burst 迟滞门控、展频抖动 Dither。
+  - 测量与保护（12 个）：ADC 标定、RMS、有功功率/PF、Kahan 电能累积、过零检测、THD、NTC 温度标定；故障锁存、滞回阈值、I²t 热积累、温度降额、传感器合理性检查。
 - **L3 公共运行框架与电源/电机控制应用**
-  - `L3/app/common`（5 个独立模块）：控制运行状态机（`MOD_FSM`）、多速率分频调度（`MOD_RATEDIV`）、双缓冲无锁参数影子提交（`MOD_PARAM_SHADOW`）、多步上电/下电时序器（`MOD_SEQ`）、环形触发示波录波器（`MOD_SCOPE`）。
-  - `L3/app/power` 与 `L3/app/motor`（15 个参考软件应用）：Buck（电压/电流双模式）、桥式 Boost PFC、无桥图腾柱 PFC、DAB SPS/EPS、LLC（变频软启动 + Burst）、三相并网电流环、有感（编码器/Hall）与无感（SMO/I/f）PMSM FOC、电机参数自辨识与 PI 自整定。
-- **配置、导出、离线设计与文档工具链**
+  - `L3/app/common`（5 个独立模块）：表驱动有限状态机（`MOD_FSM`）、多速率分频调度（`MOD_RATEDIV`）、双缓冲无锁参数影子提交（`MOD_PARAM_SHADOW`）、多步上电/下电时序器（`MOD_SEQ`）、4 通道环形触发示波录波器（`MOD_SCOPE`）。
+  - `L3/app/power` 与 `L3/app/motor`（11 个参考软件应用 + 3 个可复用电机子模块）：Buck（电压/电流双模式）、桥式 Boost PFC、无桥图腾柱 PFC、DAB SPS/EPS、LLC（变频软启动 + Burst）、三相并网电流环、编码器/Hall/SMO 无感 PMSM FOC、电机参数自辨识与 PI 自整定。
+- **面向使用者的完整手册与工具链**
+  - 新增 4 篇零内部黑话的用户手册（[docs/manual/](docs/manual/01_architecture.md)：架构与设计原则、模块功能全览、配置裁剪与工程集成、经编译验证的 C 实战范例）。
   - 基于 Kconfig 的唯一配置源（`menuconfig` / `guiconfig` / `exportdefconfig` / `savedefconfig`）与 `tools/export/dpc_export.py`（CCS/Vitis 源码一键导出）。
   - 纯 Python 离线补偿器综合工具 `python -m dpck_tools.design`（PI、K-factor 预畸变 Tustin Type II / 2P2Z、Type III / 3P3Z、PR、Notch 及 C99 结构体代码生成）。
   - Python `ctypes` 动态库实时闭环联合仿真绑定（`bindings/python/dpck_ctypes.py` + `dpc_py_shim.c`）。
-  - Windows 离线 CHM 技术参考手册构建器（`tools/docs/build_chm.py`）与一键发布打包脚本（`tools/release/make_release.py`）。
+  - Windows 离线 CHM 用户与 API 参考手册构建器（`tools/docs/build_chm.py`）与一键发布打包脚本（`tools/release/make_release.py`）。
 
 ### 验证摘要（Verification）
 
