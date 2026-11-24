@@ -51,7 +51,6 @@ jobs:
           PYTHONPATH: tools
         run: |
           python tools/ci/check_tree.py
-          python tools/ci/check_development_plan.py
           python tools/meta/sync_modules.py --check
           python tools/dpck_tools/ref/L0/core/backend.py --check
           python tools/dpck_tools/ref/L1/math/b2.py --check

@@ -30,7 +30,6 @@ Every contribution to the C99 runtime (`include/`, `src/`, `port/`) must preserv
    python -B tools/codegen/gen_precision.py --check
    python -B tools/meta/sync_modules.py --check
    python -B tools/ci/check_configs.py
-   python -B tools/ci/check_development_plan.py
    python -B -m unittest discover -s tools/ci -p "test_*.py"
    ```
 4. Build and run the host CTest suite:

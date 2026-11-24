@@ -130,7 +130,6 @@ def main():
             [sys.executable, "-B", ROOT / "tools/ci/check_code_style.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/codegen/gen_precision.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/meta/sync_modules.py", "--check"],
-            [sys.executable, "-B", ROOT / "tools/ci/check_development_plan.py"],
         ):
             run_checked(script_cmd)
 

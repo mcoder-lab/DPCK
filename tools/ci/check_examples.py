@@ -30,7 +30,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--generator", default="MinGW Makefiles", help="CMake generator for host examples")
     parser.add_argument("--cgt", type=Path, help="Optional TI C2000 CGT root to build examples/ccs_f28377s")
-    parser.add_argument("--xsct", type=Path, help="Optional Vitis 2021.1 xsct to build examples/vitis_zynq7020")
+    parser.add_argument("--xsct", type=Path, help="Optional Vitis xsct to build examples/vitis_zynq7020")
+    parser.add_argument("--xsa", type=Path, help="Optional Zynq-7000 .xsa hardware file (required with --xsct)")
     args = parser.parse_args()
 
     # 1. Host install + build/run host_buck_sim & host_foc_dual_loop + dpck_tools.debug end-to-end
@@ -108,12 +109,12 @@ def main():
     else:
         print("PASS CCS 12.8.0 projectspec XML valid (pass --cgt to also compile .out)", flush=True)
 
-    # 3. Optionally build Vitis 2021.1 workspace against fpga/test_002.xsa
-    if args.xsct:
+    # 3. Optionally build Vitis workspace against a user-supplied Zynq-7000 .xsa
+    if args.xsct and args.xsa:
         with tempfile.TemporaryDirectory(prefix="dpck-vitis-ci-", ignore_cleanup_errors=True) as tmp_v:
             out_v = run([
                 sys.executable, "-B", ROOT / "examples/vitis_zynq7020/build_vitis_project.py",
-                "--ws", Path(tmp_v) / "ws", "--xsct", args.xsct,
+                "--ws", Path(tmp_v) / "ws", "--xsa", args.xsa, "--xsct", args.xsct,
             ])
             print(out_v.splitlines()[-3:], flush=True)
 
