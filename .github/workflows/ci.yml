@@ -79,8 +79,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build cppcheck
           if [ "$GATE" = coverage ]; then
+            python tools/kconfig/dpc_kconfig.py defconfig configs/host_m3_defconfig -o build/cppcheck-cfg
             cppcheck --enable=warning,performance,portability --std=c99 --error-exitcode=1 \
-              --suppress=missingIncludeSystem --inline-suppr -I include src port
+              --suppress=missingIncludeSystem --inline-suppr \
+              -I include -I build/cppcheck-cfg/generated src port
             python tools/ci/check_examples.py --generator Ninja
             python tools/ci/check_l0_matrix.py --generator Ninja
             python tools/ci/check_b2_matrix.py --generator Ninja
