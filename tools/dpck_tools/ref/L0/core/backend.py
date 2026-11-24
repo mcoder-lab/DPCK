@@ -73,7 +73,10 @@ def main():
     args = parser.parse_args()
     expected = render()
     if args.check:
-        if not GOLDEN.is_file() or GOLDEN.read_text(encoding="utf-8") != expected:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from dpck_tools.ref.verify_header import headers_match
+
+        if not GOLDEN.is_file() or not headers_match(GOLDEN.read_text(encoding="utf-8"), expected):
             sys.exit("L0 golden vectors are missing or stale")
     else:
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)

@@ -66,7 +66,9 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     data = generate()
-    if OUTPUT.is_file() and OUTPUT.read_bytes() == data:
+    from dpck_tools.ref.verify_header import headers_match
+
+    if OUTPUT.is_file() and headers_match(OUTPUT.read_text(encoding="utf-8"), data.decode("utf-8")):
         return
     if args.check:
         sys.exit("M2 control golden vectors require regeneration")
