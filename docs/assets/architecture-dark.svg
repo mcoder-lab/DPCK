@@ -82,11 +82,11 @@
   <!-- Tooling Card 2 -->
   <rect x="936" y="274" width="222" height="136" rx="9" fill="#161B22" stroke="#92400E" stroke-width="1"/>
   <text x="950" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">DPCK Studio (GUI)</text>
-  <text x="950" y="319" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• One-click guiconfig launcher</text>
-  <text x="950" y="338" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Turnkey TI CCS .projectspec</text>
-  <text x="950" y="357" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Turnkey Xilinx Vitis Workspace</text>
-  <text x="950" y="376" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Default UTF-8 IDE prefs</text>
-  <text x="950" y="395" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Optional cl2000/XSCT verify</text>
+  <text x="950" y="319" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• One-click guiconfig &amp; switches</text>
+  <text x="950" y="338" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• TI CCS 12.x .projectspec</text>
+  <text x="950" y="357" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Xilinx Vitis Workspace (.xsa)</text>
+  <text x="950" y="376" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• STM32 CubeIDE/CMake/Keil</text>
+  <text x="950" y="395" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Default UTF-8 + build verify</text>
 
   <!-- Tooling Card 3 -->
   <rect x="936" y="426" width="222" height="150" rx="9" fill="#161B22" stroke="#92400E" stroke-width="1"/>
@@ -107,15 +107,19 @@
   <rect x="28" y="616" width="1144" height="88" rx="12" fill="#1C2330" stroke="#30363D" stroke-width="1.2"/>
   <text x="46" y="638" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.5" fill="#8B949E">VERIFIED TARGET PLATFORMS &amp; IDE INTEGRATION</text>
 
-  <rect x="44" y="648" width="356" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
-  <text x="60" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">TI TMS320F2837x (CCS 12.x)</text>
-  <text x="60" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="10.5" fill="#9CA3AF">C28x EABI · FPU32 · TMU0 · CLA1 · 2 CLA kernels</text>
+  <rect x="44" y="648" width="268" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="58" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">TI TMS320F2837x (CCS 12.x)</text>
+  <text x="58" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">C28x EABI · FPU32 · TMU0 · CLA1</text>
 
-  <rect x="416" y="648" width="368" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
-  <text x="432" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Xilinx Zynq-7000 (Vitis / Bare-Metal)</text>
-  <text x="432" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="10.5" fill="#9CA3AF">ARM Cortex-A9 · VFPv3 · CPU0/CPU1 · 168/168 Board PASS</text>
+  <rect x="324" y="648" width="278" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="338" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">Xilinx Zynq-7000 (Vitis)</text>
+  <text x="338" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">Cortex-A9 · VFPv3 · 168/168 Board</text>
 
-  <rect x="800" y="648" width="356" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
-  <text x="816" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">PC Host &amp; Co-Simulation</text>
-  <text x="816" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="10.5" fill="#9CA3AF">GCC 13 · Clang 18 · MSVC 2022 · Python ctypes SIL</text>
+  <rect x="614" y="648" width="278" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="628" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">ARM Cortex-M (STM32)</text>
+  <text x="628" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">G4/F4 M4F · H7 M7F DP · .RamFunc</text>
+
+  <rect x="904" y="648" width="252" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="918" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">PC Host &amp; Co-Simulation</text>
+  <text x="918" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">GCC 13 · Clang 18 · MSVC · Python</text>
 </svg>

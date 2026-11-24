@@ -1,29 +1,27 @@
-# DPCK Kconfig 配置体系规划
+# DPCK Kconfig 配置体系规范
 
-> 版本：v1.0 日期：2026-11-18
-> 对应决策：`DPCK_Decisions.md` D10。本文取代架构规划早期版本中"手工复制 `dpc_config_template.h`"的方案。
+> 版本：v1.5.0
+> 对应决策：`DPCK_Decisions.md` D10。
 
 ---
 
-## 现行配置菜单（2026-11-19）
+## 现行配置菜单（v1.5.0）
 
-本节描述已经实现且通过自动测试的配置界面；文档下方保留的 v1.0 菜单规划含未实现的未来模块，不应当当成当前可选项。具体可选符号与依赖以 `Kconfig` 及各模块同目录 `Kconfig` 为准。
+本节描述当前 `v1.5.0` 已实现并通过 CI 自动测试的配置界面；具体可选符号与依赖以根目录 `Kconfig` 及各模块同目录 `Kconfig` 为准。推荐使用根目录 **`DPCK_Studio.bat`** 图形化向导调用 `guiconfig` 并一键导出目标 IDE 工程。
 
 | 主菜单 | 可配置项目 |
 |---|---|
-| 平台与硬件后端 | 主机/Zynq/F28377S、CPU0/CPU1、trig backend、CLA、RAMFUNC/FASTDATA |
-| L0 核心 | f64 CPU 精度（独立开关）、断言 |
-| L1 基础算法 | 数学/三角/插值、LPF1/Biquad/Clarke/Park |
-| L2 控制与观测 | PI/2P2Z/3P3Z/PR/Notch、SRF/SOGI PLL、ATO/SMO/Flux、FRA、Ramp/Softstart |
-| L2 电力电子基础 | SVPWM/SPS/EPS/PFM/Burst/Interleave/死区、ADC/RMS/功率/ZCD、Threshold/Fault |
-| L3 控制应用 | 有感及无感 FOC、Motor ID、Buck/桥式 Boost/图腾柱 PFC、DAB SPS/EPS、LLC、三相并网逆变；旧兼容预设（折叠） |
-| 主机验证 | Unity、PI SIL 和 PI Benchmark（仅 Host 目标可见） |
+| 平台与硬件后端 | 主机 / Zynq-7000 (CPU0/CPU1) / TI F28377S (C28x+CLA1) / ARM Cortex-M (STM32G4/F4 M4F, STM32H7 M7F DP, F7 M7F SP)、三角后端、CLA、RAMFUNC/FASTDATA |
+| L0 核心：数值精度与调试 | f64 CPU 双精度（独立开关）、非正规数冲零（`SAFE_DENORMAL`）、断言级别 |
+| L1 基础算法 | 数学/三角/插值/矩阵/统计/Q15-Q31 定点（`MOD_QMATH`）、LPF1/HPF1/Biquad/FIR/Goertzel/SDFT/Clarke/Park/对称分量 |
+| L2 控制与观测 | PI/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC/重复/无差拍/Q31 PI、SRF/SOGI/DSOGI/DDSRF PLL、ATO/SMO/Flux/EKF/FRA、Ramp/Softstart/S-Curve |
+| L2 电力电子基础 | SVPWM/Q15 SVPWM/SPWM/DPWM/THI/过调制/SPS/EPS/PFM/Burst/Interleave/死区/抖动、ADC/RMS/功率/电能/THD/NTC、Threshold/I²t/Derate/Fault |
+| L3 控制应用 | 6 个公共运行框架 + 16 个数字电源与新能源应用 + 8 个电机与工业伺服应用 + 3 个电机传感/公共子模块；历史兼容预设折叠项 |
+| 主机测试、仿真与性能基准 | Unity 单元测试、闭环 SIL 与性能基准（仅 Host 目标可见） |
 
-**不再有顶层快速构建方案，也不为主菜单编序号。** 新工程直接在 L1/L2/L3 选择所需算法与应用，例如 `APP_BOOST_PFC=y` 仅自动选择其依赖。旧 M1/M2/M3 阶段标志集中在「L3 控制应用 → 旧配置兼容」折叠项，供历史 defconfig 和测试使用：例如 `M2_PFC=y` 仍累计包含 M1、M2.1、M2.2。现有 `DPC_CFG_*` 配置符号及默认值保持兼容。
-M3.1 新模块均独立可选：`APP_DAB_SPS` 自动启用 PI、SPS、Softstart、Fault，但不会选择 M1/M2 累计阶段；`MOD_FRA`、`MOD_PFM`、`MOD_BURST` 和 `MOD_INTERLEAVE` 可按需要单独勾选。完整集成/独立裁剪示例见 `configs/host_m3_dab_defconfig`、`configs/host_m3_dab_only_defconfig`。
-M3.2 已追加独立应用 `APP_DAB_EPS`（仅自动选择 SPS 与 EPS 调制）、`APP_LLC`、`APP_TOTEM_PFC`（仅自动选择所需 Boost PFC 核）、`APP_GRID_TIE`、`APP_MOTOR_ID`，并独立提供 `MOD_FLUX`。完整 M0–M3 兼容回归的 `M3=y` 配置见 `configs/host_m3_defconfig`，对应两核 Zynq 与 F28377S 配置均有 `*_m3_defconfig`。菜单保持分类显示，不增加顶层快速方案或数字序号。
+**配置菜单按功能分组，无顶层序号或强制捆绑方案。** 新工程直接在 L1/L2/L3 按需勾选算法与应用，例如启用 `APP_BOOST_PFC=y`、`APP_DAB_SPS=y` 或 `APP_MC_FOC=y` 时仅自动拉起其直接依赖。`configs/` 中为四大平台均提供了开箱即用的精简、专项及全量 `*_defconfig` 预设。
 
-保存界面将修改当前构建目录的 `.config`。用 `cmake --build <构建目录> --target exportdefconfig` 可安全输出到该目录的 `exported_defconfig`，不修改仓库内的 `configs/*_defconfig`；`savedefconfig` 会直接回写所选择的种子。最小配置按稳定分组排序，与菜单显示位置无关。有关操作、测试和平台限制见 [README 配置章节](../../README.md#配置与源码导出)。
+保存配置界面将更新当前构建目录的 `.config`。使用 `cmake --build <构建目录> --target exportdefconfig`（或在 **DPCK Studio** 中点击「另存为 defconfig...」）可安全导出最小化配置文件，不修改仓库自带预设。最小配置按稳定功能分组排序，与菜单显示位置无关。
 
 ---
 
@@ -118,21 +116,18 @@ DPCK 配置
 ├── 1 平台
 │   ├── 目标平台（单选）
 │   │   ├── 主机（x86-64 / ARM64；测试、仿真、工具绑定）
-│   │   ├── Xilinx Zynq-7000（Cortex-A9）
-│   │   ├── TI F2837xS（C28x 单核：F28377S 等）                ← 首批平台
-│   │   ├── TI F2837xD（C28x 双核：F28377D / F28379D 等）       ← 第二梯队
-│   │   └── ……（第二梯队平台，后续加入）
+│   │   ├── Xilinx Zynq-7000（Cortex-A9：CPU0 / CPU1）
+│   │   ├── TI F28377S（C28x + FPU32 + TMU0 + CLA1）
+│   │   └── ARM Cortex-M（STM32G4 / F4 M4F、STM32H7 M7F DP、STM32F7 M7F SP）
 │   ├── [Zynq-7000] 运行核（单选）：CPU0 / CPU1
-│   ├── [Zynq-7000] 运行环境（单选）：裸机或 FreeRTOS / Linux 用户态（仅慢速环和工具）
-│   ├── [F2837xD]   运行核（单选）：CPU1 / CPU2（F2837xS 只有一个核，没有这一项）
-│   ├── [F2837x]    启用 CLA 子集
+│   ├── [Cortex-M]  内核与 FPU 规格（单选）：M4F / M7F DP / M7F SP
+│   ├── [F28377S]   启用 CLA1 子集
 │   └── （隐藏）ARCH_*、HW_HAS_*：由所选平台自动设置
 │
 ├── 2 数值精度
 │   ├── f32（固定启用，不可关闭）
-│   ├── f64（Zynq 默认开启；F2837x 默认关闭，开启时提示"软件模拟，禁止在中断中使用"）
-│   ├── q31（M4 阶段开放）
-│   └── q15（M4 阶段开放）
+│   ├── f64（Zynq 与 Cortex-M7F DP 默认开启；F28377S / M4F 默认关闭）
+│   └── q15 / q31 定点核心（在 L1/L2 中独立勾选 `MOD_QMATH` / `MOD_PI_Q31` / `MOD_SVPWM_Q15`）
 │
 ├── 3 数学后端
 │   ├── 三角函数后端（单选）：通用多项式 / 查表插值 / TMU [需 HW_HAS_TMU] / libm [仅主机]

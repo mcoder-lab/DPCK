@@ -8,10 +8,11 @@
 <br/>
 
 [![CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml/badge.svg)](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-009688.svg)](https://mcoder-lab.github.io/DPCK/)
 [![Release](https://img.shields.io/github/v/release/mcoder-lab/DPCK?include_prereleases&sort=semver)](https://github.com/mcoder-lab/DPCK/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Standard](https://img.shields.io/badge/C-99%20%7C%20MISRA%20C%3A2012%20target-00599C.svg)](docs/verification/misra_deviations.md)
-[![Targets](https://img.shields.io/badge/targets-TI%20F2837x%20%7C%20Zynq--7000%20%7C%20Host-2ea44f.svg)](#verified-performance--target-platforms)
+[![Targets](https://img.shields.io/badge/targets-F2837x%20%7C%20Zynq--7000%20%7C%20STM32%20Cortex--M%20%7C%20Host-2ea44f.svg)](#verified-performance--target-platforms)
 
 <br/>
 
@@ -25,7 +26,7 @@
 
 Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor drives (PMSM FOC, industrial servo, BLDC) share the same core control mathematics — discrete compensators, grid PLLs, sliding-mode/flux observers, space-vector modulators, and fault latches — yet firmware teams repeatedly rewrite them when moving across MCUs, DSPs, and SoCs.
 
-**DPCK** packages verified power-conversion and motor-control algorithms into **hardware-independent, zero-allocation C99 source code** that builds identically across **PC simulation**, **Xilinx Zynq-7000 (ARM Cortex-A9)**, and **TI TMS320F2837x (C28x + TMU0 + CLA1)** — trimmed to the exact modules your firmware needs from a single Kconfig source of truth.
+**DPCK** packages verified power-conversion and motor-control algorithms into **hardware-independent, zero-allocation C99 source code** that builds identically across **PC simulation**, **TI TMS320F2837x (C28x + TMU0 + CLA1)**, **Xilinx Zynq-7000 (ARM Cortex-A9)**, and **ARM Cortex-M (STM32G4 / F4 / H7)** — trimmed to the exact modules your firmware needs from a single Kconfig source of truth.
 
 | Capability | DPCK | Vendor SDKs *(TI / ST / NXP)* | Generic DSP Libs *(CMSIS-DSP)* |
 |---|---|---|---|
@@ -33,7 +34,7 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 | **Domain Coverage** | **16 power/energy + 8 motor/servo apps + 82 L1/L2 blocks** | Split across separate SDKs per domain | Math/DSP primitives only |
 | **Real-Time Contract** | Zero `malloc`, fixed-size reentrant structs, init/ISR split | Varies across reference demos | Low-level operators |
 | **Precision & Math** | `f32` primary, 78 mirrored `f64`, Q15/Q31 cores, inline `POLY` / `TMU0` | Target-specific IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
-| **Visual Config & Export** | Kconfig SSOT + **DPCK Studio** → CCS / Vitis / CMake (UTF-8) | Vendor IDE / SysConfig only | Manual file selection |
+| **Visual Config & Export** | Kconfig SSOT + **DPCK Studio** → CCS / Vitis / STM32 / CMake (UTF-8) | Vendor IDE / SysConfig only | Manual file selection |
 
 ---
 
@@ -65,7 +66,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-No long CMake flags or manual source-file wrangling required. **DPCK Studio** wraps Kconfig `guiconfig` and turnkey IDE exporters into a three-step desktop workflow with **UTF-8 project encoding configured by default** for both TI CCS and Xilinx Vitis.
+No long CMake flags or manual source-file wrangling required. **DPCK Studio** wraps Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), toolchain detection, and turnkey IDE exporters into a three-step desktop workflow with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
 
 <p align="center">
   <picture>
@@ -106,6 +107,7 @@ No long CMake flags or manual source-file wrangling required. **DPCK Studio** wr
 | **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | **CI PASS** | Full 117-module matrix, non-ideal SIL, `f64` mirror & random Kconfig fuzzing |
 | **Windows Host (GCC & MSVC 2022)** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | Zero-warning strict C99/C11 build + full host CTest |
 | **Zynq-7000 Bare-Metal (QEMU)** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 static archives (`data=0, bss=0`) + QEMU PIL suites |
+| **ARM Cortex-M (STM32G4/F4/H7)** | `arm-none-eabi-gcc` (M4F FPv4-SP & M7F FPv5-D16) | **CI PASS** | Full 117-module M4F (`f32`) & M7F (`f32+f64`) archives + Studio STM32 export verify |
 | **TI TMS320F28377S (C28x + CLA1)** | TI C2000 CGT `25.11.1.LTS` (`--emit_warnings_as_errors`) | **CI PASS** | CPU + CLA1 archives, RAM PIL & self-contained CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]
@@ -130,7 +132,7 @@ python -m pip install -r tools/requirements.txt
   PYTHONPATH=tools python -m dpck_tools.studio
   ```
 
-Export directly to a self-contained **TI CCS 12.x `.projectspec`**, a ready-to-open **Xilinx Vitis Workspace** (with `open_in_vitis.bat`), a **standalone CMake project**, or a cropped generic library bundle.
+Export directly to a self-contained **TI CCS 12.x `.projectspec`**, a ready-to-open **Xilinx Vitis Workspace** (with `open_in_vitis.bat`), an **ARM Cortex-M / STM32 package** (CubeIDE / CMake / Keil / IAR), a **standalone Host CMake project**, or a cropped generic library bundle.
 
 ### 2. Build & Test via CMake
 
@@ -141,6 +143,12 @@ Requires **CMake 3.20+** and a C99 compiler:
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
+
+# Cross-compile for ARM Cortex-M4F (STM32G4 / F4) or Cortex-M7F (STM32H7)
+cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
+  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
+cmake --build build/stm32g4
 
 # Cross-compile for Xilinx Zynq-7000 (Cortex-A9 + QEMU PIL)
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
@@ -193,9 +201,9 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 
 ## Documentation
 
-- **Documentation Hub**: [docs/INDEX.md](docs/INDEX.md)
+- **Online Documentation Site**: [https://mcoder-lab.github.io/DPCK/](https://mcoder-lab.github.io/DPCK/) · [Local Index](docs/index.md)
 - **User Manual**: [Architecture](docs/manual/01_architecture.md) · [Module Catalog](docs/manual/02_modules_catalog.md) · [Configuration & Integration](docs/manual/03_configuration_and_integration.md) · [C Examples](docs/manual/04_usage_examples.md) · [IDE Examples & Debug Tools](docs/manual/05_examples_and_debug_tools.md) · [L1/L2 Reference](docs/manual/06_l1_l2_algorithm_reference.md) · [L3 Applications](docs/manual/07_l3_application_reference.md) · [Benchmarks](docs/manual/08_performance_benchmarks.md)
-- **Porting & Verification**: [Zynq-7000 Porting](docs/porting/zynq7000.md) · [TI F28377S Porting](docs/porting/f2837xs.md) · [Zynq-7020 Board Report](docs/verification/zynq7020_ps_board.md) · [Offline Design & Python Bindings](docs/verification/design_and_bindings.md) · [MISRA Deviations](docs/verification/misra_deviations.md)
+- **Porting & Verification**: [ARM Cortex-M (STM32) Porting](docs/porting/cortex_m.md) · [Zynq-7000 Porting](docs/porting/zynq7000.md) · [TI F28377S Porting](docs/porting/f2837xs.md) · [Zynq-7020 Board Report](docs/verification/zynq7020_ps_board.md) · [Offline Design & Python Bindings](docs/verification/design_and_bindings.md) · [MISRA Deviations](docs/verification/misra_deviations.md)
 - **Engineering Specs & Policy**: [Engineering Decisions](docs/spec/DPCK_Decisions.md) · [Coding Standard](docs/spec/DPCK_Coding_Standard.md) · [Kconfig Design](docs/spec/DPCK_Kconfig.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ---

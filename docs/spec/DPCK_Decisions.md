@@ -188,11 +188,11 @@ TMU、CORDIC 这些硬件加速只支持单精度，f64 版本的三角函数、
 | **第一梯队** | 主机 x86-64（Linux、Windows） | 每次提交：编译 + 全部测试 + 仿真回归 |
 | | ARM Cortex-M4F（STM32G474） | 每次提交：编译；每次发版：上板测试 + 周期数基准 |
 | | TI C2000 C28x + FPU32 + TMU（F280039C），**含 CLA 子集** | 同上 |
-| **第二梯队** | Cortex-M0+（STM32G071）：从 M4 定点阶段开始 | 每次提交编译；里程碑上板 |
+| **第二梯队** | Cortex-M0+（STM32G071，纯定点 Q15/Q31 路径） | 每次提交编译；按需上板 |
 | | RISC-V RV32IMAFC（CH32V307） | 同上 |
-| | Cortex-M7（STM32H743）：测试硬件 f64 | 同上 |
+| | Cortex-M7（STM32H743，已在 `v1.5.0` 进入 CI 交叉编译门禁） | 每次提交交叉编译；支持硬件 f64 |
 | | C2000 FPU64（F28P65x） | 同上 |
-| **第三梯队** | IAR、Keil（armclang）、Cortex-M33/M55、AURIX、Renesas RA/RX | 只做编译检查（有授权后加入 CI） |
+| **第三梯队** | IAR、Keil（armclang）、Cortex-M33/M55、AURIX、Renesas RA/RX | 兼容编译检查 |
 
 ### D4.2 参考板
 
@@ -204,7 +204,7 @@ TMU、CORDIC 这些硬件加速只支持单精度，f64 版本的三角函数、
 | 第二梯队 | NUCLEO-G071RB、CH32V307 评估板、NUCLEO-H743ZI2、LAUNCHXL-F28P65X | 复用上面的功率板（通过转接板） |
 
 - 采购前请核对型号的当前供货情况。
-- PFC、LLC、DAB、并网逆变这些**高压**应用（M2 阶段起），功率板到时再选（厂商参考设计或自研）。**高压调试必须有隔离电源、差分探头和安全规程**，在 M2 开始前单独做一次评估。
+- PFC、LLC、DAB、并网逆变等**高压**应用的功率板应单独选型；**高压调试必须配备隔离电源、差分探头与独立硬件保护联锁**，在上电前单独完成电气安全评估。
 
 ### D4.3 工具链
 
@@ -338,12 +338,11 @@ TMU、CORDIC 这些硬件加速只支持单精度，f64 版本的三角函数、
 
 ### D9.3 参考硬件
 
-- **以你们现有的 Zynq 板和 F28377D 板为主**，M1 的验收就在这两块板上做。
-- 如果需要评估板做对照：
-  - Zynq-7000：ZedBoard、PYNQ-Z2，或者国内常见的 Zynq-7020 开发板（例如 ALINX AX7020）；
-  - F2837xD：LAUNCHXL-F28379D（F28379D 和 F28377D 同属 F2837xD 系列，内核和外设相同），电机方面可配 BoosterPack 形式的驱动板（例如 BOOSTXL-DRV8323RS，兼容性以 TI 官方说明为准）。
-- 电机仍然按 D4.2：低压 PMSM，同时带增量编码器和霍尔。
-- 高压应用的硬件和安全评估仍按 D4.2，在 M2 开始前单独进行。
+- 以 **Zynq-7000 开发板** 与 **F28377S 控制板** 为主要验证载体：
+  - Zynq-7000：ZedBoard、PYNQ-Z2 或 Zynq-7020 开发板（如 ALINX AX7020）；
+  - F2837x：LAUNCHXL-F28377S / LAUNCHXL-F28379D；
+  - ARM Cortex-M：NUCLEO-G474RE / NUCLEO-F446RE / NUCLEO-H743ZI2。
+- 低压电机测试可配 24/48 V PMSM（同时带增量编码器和霍尔）；高压应用的电气与保护安全评估按 D4.2 单独进行。
 
 ### D9.4 工具链
 
@@ -361,7 +360,7 @@ Zynq 库代码统一用 `-mfpu=vfpv3` 编译，**不启用 NEON**：NEON 的浮�
 
 | 平台特性 | 结论 |
 |---------|------|
-| Zynq Cortex-A9 有硬件双精度（VFPv3） | f64 在 Zynq 上可以用于快速环路。**D3.1 的 f64 开放时间从 M3 提前到 M2**（L1/L2）；Zynq 的 defconfig 默认打开 f64 |
+| Zynq Cortex-A9 有硬件双精度（VFPv3） | f64 在 Zynq 上可以用于快速环路，Zynq 的 defconfig 默认打开 f64 |
 | F2837x 只有 FPU32 | f64 是软件模拟；F2837x 的 defconfig 默认关闭 f64，开启时 Kconfig 提示禁止在中断中使用 |
 | F2837x 有 TMU | F2837x 默认三角函数、开方、除法后端为 TMU |
 | Cortex-A9 弱序内存、双核 | 新增 `DPC_MEM_BARRIER()`；参数影子机制必须使用；**库实例不跨 CPU 核共享**（核间通信属于 BSP） |
@@ -433,15 +432,20 @@ Zynq 库代码统一用 `-mfpu=vfpv3` 编译，**不启用 NEON**：NEON 的浮�
 **对设计的影响**
 
 - "库实例不跨 CPU 核共享"这条规则仍然保留，但目前只和 Zynq 的双核有关。
-- F28377S 上的并行处理只有"C28x + CLA"这一种：典型做法是把电流环这类快速环路放在 CLA 上，C28x 处理慢速环和状态机。所以 **CLA 安全子集**（PI、2P2Z/3P3Z、一阶滤波、Clarke/Park、SVPWM、sincos 等）在 M1 阶段就要同时提供并验证，不能往后推。
-- F28377S 的 RAM 不算大（具体容量以数据手册为准）：查表大小、数据记录器深度等容量参数在 `f2837xs_defconfig` 里取保守值。
+- F28377S 上的并行处理采用"C28x + CLA1"架构：典型做法是把电流环这类快速环路放在 CLA 上，C28x 处理慢速环和状态机。因此提供独立编译的 **CLA1 安全子集**（PI、FOC 电流环及配套内联滤波/补偿器）。
+- F28377S 的 RAM 容量有限（具体容量以数据手册为准）：查表大小、数据记录器深度等容量参数在 `f2837xs_defconfig` 中取保守值。
 
 ---
 
 ## D13 公共头文件路径与分层目录（修改 D11）
 
-> 日期：2026-11-19。按用户对 M0 工程的目录要求调整，也适用于 D1、D3 和 D10 中引用的头文件与源文件路径。
-
-1. 公共头文件从 `include/` 直接展开。总头文件为 `include/dpck.h`，模块头示例为 `include/L2/ctrl/controller/dpc_pi.h`。以 `include/` 为包含根，写作 `#include "dpck.h"` 或 `#include "L2/ctrl/controller/dpc_pi.h"`。
-2. 分层目录统一使用大写 `L0`、`L1`、`L2`、`L3`。同一模块在源码、公共头文件、测试、基准、Python 参考实现及算法文档中的相对路径一致。PI 模块的相对目录为 `L2/ctrl/controller/`。
+1. 公共头文件从 `include/` 直接展开。总头文件为 `include/dpck.h`，模块头示例为 `include/L2/ctrl/controller/dpc_pi_f32.h`。以 `include/` 为包含根，写作 `#include "dpck.h"` 或 `#include "L2/ctrl/controller/dpc_pi_f32.h"`。
+2. 分层目录统一使用大写 `L0`、`L1`、`L2`、`L3`。同一模块在源码、公共头文件、测试、基准、Python 参考实现及算法文档中的相对路径一致。
 3. 构建生成的配置头位于 `generated/L0/core/dpc_autoconf.h`，由 `L0/core/dpc_config.h` 包含。安装和源码导出将配置头放入 `include/L0/core/`。
+
+---
+
+## D14 ARM Cortex-M 移植与 DPCK Studio 交付（v1.5.0）
+
+1. 新增 `PLATFORM_CORTEX_M`（`ARCH_ARMV7M`，后端位于 `port/cortex_m/`），支持 `CORTEX_M_M4F`（STM32G4 / F4 单精度 FPv4-SP）、`CORTEX_M_M7F_DP`（STM32H7 硬件双精度 FPv5-D16）与 `CORTEX_M_M7F_SP`，默认采用内联多项式三角后端与 `.RamFunc` 快速代码段。
+2. 提供零命令行桌面向导 **DPCK Studio**（`DPCK_Studio.bat`），面向 TI CCS 12.x、Xilinx Vitis、STM32CubeIDE / CMake / Keil / IAR 与 PC Host 一键导出 100% 自包含、默认 UTF-8 编码的工程包。

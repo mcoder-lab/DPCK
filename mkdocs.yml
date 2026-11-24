@@ -15,24 +15,27 @@ theme:
       accent: teal
       toggle:
         icon: material/brightness-7
-        name: Switch to dark mode
+        name: 切换深色模式
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: indigo
       accent: teal
       toggle:
         icon: material/brightness-4
-        name: Switch to light mode
+        name: 切换浅色模式
   features:
     - navigation.tabs
     - navigation.sections
     - navigation.top
+    - navigation.indexes
     - search.suggest
     - search.highlight
     - content.code.copy
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight:
@@ -42,7 +45,7 @@ markdown_extensions:
       permalink: true
 
 nav:
-  - 首页导航: INDEX.md
+  - 首页导航: index.md
   - 用户手册:
       - 1. 架构与设计原则: manual/01_architecture.md
       - 2. 模块功能全览 (L0-L3): manual/02_modules_catalog.md
@@ -60,11 +63,12 @@ nav:
       - 电机与工业伺服: algorithms/L3/app/motor_ext.md
       - 并联 PI 控制: algorithms/L2/ctrl/controller/pi.md
   - 移植与验证:
+      - ARM Cortex-M (STM32) 移植: porting/cortex_m.md
       - Zynq-7000 移植指南: porting/zynq7000.md
       - TI F28377S 移植指南: porting/f2837xs.md
       - Zynq-7020 实板报告: verification/zynq7020_ps_board.md
       - MISRA C:2012 偏离声明: verification/misra_deviations.md
   - 工程规范:
-      - 设计决策 D1-D13: spec/DPCK_Decisions.md
+      - 设计决策 D1-D14: spec/DPCK_Decisions.md
       - C99 编码规范: spec/DPCK_Coding_Standard.md
       - Kconfig 体系规范: spec/DPCK_Kconfig.md

@@ -8,10 +8,11 @@
 <br/>
 
 [![CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml/badge.svg)](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-在线文档站-009688.svg)](https://mcoder-lab.github.io/DPCK/)
 [![Release](https://img.shields.io/github/v/release/mcoder-lab/DPCK?include_prereleases&sort=semver)](https://github.com/mcoder-lab/DPCK/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Standard](https://img.shields.io/badge/C-99%20%7C%20MISRA%20C%3A2012%20target-00599C.svg)](docs/verification/misra_deviations.md)
-[![Targets](https://img.shields.io/badge/targets-TI%20F2837x%20%7C%20Zynq--7000%20%7C%20Host-2ea44f.svg)](#实测性能与跨平台验证)
+[![Targets](https://img.shields.io/badge/targets-F2837x%20%7C%20Zynq--7000%20%7C%20STM32%20Cortex--M%20%7C%20Host-2ea44f.svg)](#实测性能与跨平台验证)
 
 <br/>
 
@@ -25,7 +26,7 @@
 
 数字电源（DC-DC、PFC、并网逆变、构网型 PCS）与电机伺服（PMSM FOC、工业三环伺服、BLDC）共享相同的核心控制算法——离散补偿器、锁相环、滑模/磁链观测器、空间矢量调制与故障锁存，但工程团队每次切换 MCU、DSP 或 SoC 时都不得不推倒重写。
 
-**DPCK** 将经过严格数值验证的电力电子与电机控制算法沉淀为**芯片无关、零动态内存分配的纯 C99 源码**，通过单一 Kconfig 配置源按需裁剪，同一套代码直接跑在 **PC 闭环仿真**、**Xilinx Zynq-7000（ARM Cortex-A9）** 与 **TI TMS320F2837x（C28x + TMU0 + CLA1）** 上。
+**DPCK** 将经过严格数值验证的电力电子与电机控制算法沉淀为**芯片无关、零动态内存分配的纯 C99 源码**，通过单一 Kconfig 配置源按需裁剪，同一套代码直接跑在 **PC 闭环仿真**、**TI TMS320F2837x（C28x + TMU0 + CLA1）**、**Xilinx Zynq-7000（ARM Cortex-A9）** 与 **ARM Cortex-M（STM32G4 / F4 / H7）** 上。
 
 | 维度 | DPCK | 芯片厂商 SDK *(TI / ST / NXP)* | 通用 DSP 库 *(CMSIS-DSP)* |
 |---|---|---|---|
@@ -33,7 +34,7 @@
 | **领域覆盖** | **16 个电源/新能源 + 8 个电机伺服应用 + 82 个 L1/L2 模块** | 按电源/电机拆分为多套独立 SDK | 仅含底层数学与滤波原语 |
 | **实时与内存契约** | 零 `malloc`、定长可重入结构体、初始化与快环严格分离 | 各参考例程风格不一 | 仅底层算子 |
 | **精度与加速后端** | `f32` 主源、78 模块自动镜像 `f64`、Q15/Q31 定点核、内联 `POLY`/`TMU0` | 绑定厂商 IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
-| **可视化配置导出** | Kconfig 单一事实源 + **DPCK Studio** → CCS / Vitis / CMake（默认 UTF-8） | 依赖厂商 IDE / SysConfig | 手工挑选源文件 |
+| **可视化配置导出** | Kconfig 单一事实源 + **DPCK Studio** → CCS / Vitis / STM32 / CMake（默认 UTF-8） | 依赖厂商 IDE / SysConfig | 手工挑选源文件 |
 
 ---
 
@@ -65,7 +66,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪与多平台工程导出整合为三步向导，导出的 **TI CCS** 与 **Xilinx Vitis** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
+告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪、常用参数快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、本机工具链检测与多平台工程导出整合为三步向导，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
 
 <p align="center">
   <picture>
@@ -106,11 +107,12 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 | **Linux 主机（GCC 13 / Clang 18）** | `-Werror`、`cppcheck`、`gcov` 覆盖率、ASan/UBSan、浮点陷阱 | **CI PASS** | 全量 117 模块矩阵、非理想效应 SIL、`f64` 镜像与随机 Kconfig 回归 |
 | **Windows 主机（GCC & MSVC 2022）** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | 零警告严格 C99/C11 编译与全量单元测试 |
 | **Zynq-7000 裸机（QEMU）** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 静态库（`data=0, bss=0`）与 QEMU 回归 |
+| **ARM Cortex-M（STM32G4/F4/H7）** | `arm-none-eabi-gcc`（M4F FPv4-SP 与 M7F FPv5-D16） | **CI PASS** | 全量 117 模块 M4F（`f32`）与 M7F（`f32+f64`）静态库 + Studio STM32 导出实编 |
 | **TI TMS320F28377S（C28x + CLA1）** | TI C2000 CGT `25.11.1.LTS`（`--emit_warnings_as_errors`） | **CI PASS** | 全量 CPU + CLA1 静态库、RAM PIL 与自包含 CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]
 > **工程安全声明**
-> DPCK 仅计算控制命令与软件级 `pwm_enable` / 故障锁存位。上述 Zynq-7020 实板测试属于 **PS-only 软件上板验收**（真实 Cortex-A9、DDR/Cache、PS 硬件定时中断与软件合成对象），**未驱动真实 ADC/PL/PWM 外设、电机本体或高压功率板**。严禁仅凭软件/SIL/PS-only 结果直接接入高压功率级；硬件过流/过压比较器（Trip Zone）、门极死区、电气隔离、并网认证、形式化 WCET 及 MISRA 外部签收必须独立完成。
+> DPCK 仅计算控制命令与软件级 `pwm_enable` / 故障锁存位。上述 Zynq-7020 实板测试属于 **PS-only 软件实板验证**（真实 Cortex-A9、DDR/Cache、PS 硬件定时中断与软件合成对象），**未驱动真实 ADC/PL/PWM 外设、电机本体或高压功率板**。严禁仅凭软件/SIL/PS-only 结果直接接入高压功率级；硬件过流/过压比较器（Trip Zone）、门极死区、电气隔离、并网认证、形式化 WCET 及 MISRA 外部签收必须独立完成。
 
 ---
 
@@ -130,7 +132,7 @@ python -m pip install -r tools/requirements.txt
   $env:PYTHONPATH="tools"; python -m dpck_tools.studio
   ```
 
-导出即可获得 100% 自包含 **TI CCS 12.x `.projectspec`**、开箱即用的 **Xilinx Vitis 工作空间**（附一键启动 `open_in_vitis.bat`）、**PC 独立 CMake 工程**或通用裁剪源码包。
+导出即可获得 100% 自包含 **TI CCS 12.x `.projectspec`**、开箱即用的 **Xilinx Vitis 工作空间**（附一键启动 `open_in_vitis.bat`）、**ARM Cortex-M / STM32 工程包**（CubeIDE / CMake / Keil / IAR）、**PC 独立 CMake 工程**或通用裁剪源码包。
 
 ### 2. CMake 命令行构建与测试
 
@@ -141,6 +143,12 @@ python -m pip install -r tools/requirements.txt
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
+
+# ARM Cortex-M4F (STM32G4 / F4) 或 Cortex-M7F (STM32H7) 交叉编译
+cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
+  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
+cmake --build build/stm32g4
 
 # Zynq-7000 裸机交叉编译 + QEMU 验证
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
@@ -193,10 +201,10 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 
 ## 文档导航
 
-- **文档总入口**：[docs/INDEX.md](docs/INDEX.md)
+- **在线文档站**：[https://mcoder-lab.github.io/DPCK/](https://mcoder-lab.github.io/DPCK/) · [本地文档总入口](docs/index.md)
 - **用户手册**：[架构原则](docs/manual/01_architecture.md) · [模块全览](docs/manual/02_modules_catalog.md) · [配置与集成](docs/manual/03_configuration_and_integration.md) · [C 编程实战](docs/manual/04_usage_examples.md) · [示例与调试](docs/manual/05_examples_and_debug_tools.md) · [L1/L2 算法详解](docs/manual/06_l1_l2_algorithm_reference.md) · [L3 应用详解](docs/manual/07_l3_application_reference.md) · [性能基准](docs/manual/08_performance_benchmarks.md)
-- **平台移植与验证**：[Zynq-7000 移植](docs/porting/zynq7000.md) · [F28377S 移植](docs/porting/f2837xs.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与 Python 仿真](docs/verification/design_and_bindings.md) · [MISRA 偏离台账](docs/verification/misra_deviations.md)
-- **工程规范与策略**：[设计决策 D1–D13](docs/spec/DPCK_Decisions.md) · [C99 编码规范](docs/spec/DPCK_Coding_Standard.md) · [Kconfig 体系规范](docs/spec/DPCK_Kconfig.md) · [安全策略](SECURITY.md) · [更新日志](CHANGELOG.md)
+- **平台移植与验证**：[ARM Cortex-M (STM32) 移植](docs/porting/cortex_m.md) · [Zynq-7000 移植](docs/porting/zynq7000.md) · [F28377S 移植](docs/porting/f2837xs.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与 Python 仿真](docs/verification/design_and_bindings.md) · [MISRA 偏离台账](docs/verification/misra_deviations.md)
+- **工程规范与策略**：[设计决策 D1–D14](docs/spec/DPCK_Decisions.md) · [C99 编码规范](docs/spec/DPCK_Coding_Standard.md) · [Kconfig 体系规范](docs/spec/DPCK_Kconfig.md) · [安全策略](SECURITY.md) · [更新日志](CHANGELOG.md)
 
 ---
 

@@ -15,7 +15,7 @@
   <text x="58" y="117" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">1</text>
   <text x="82" y="117" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Pick Target &amp; Preset</text>
   <rect x="48" y="138" width="236" height="32" rx="7" fill="#111E34" stroke="#1D4ED8" stroke-width="1"/>
-  <text x="166" y="158" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#60A5FA">TI F28377S · Zynq-7000 · Host</text>
+  <text x="166" y="158" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="600" fill="#60A5FA">F28377S · Zynq · STM32 · Host</text>
   <text x="48" y="194" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Curated platform presets</text>
   <text x="48" y="216" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Import existing .config</text>
   <text x="48" y="238" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Isolated session (never</text>
@@ -51,8 +51,8 @@
   <text x="738" y="173" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#60A5FA">Xilinx Vitis Workspace (.xsa → Platform + BSP + ELF)</text>
   <text x="738" y="193" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">Auto XSCT build · UTF-8 workspace/project · One-click open_in_vitis.bat</text>
 
-  <!-- Output C: Host CMake / Generic -->
+  <!-- Output C: ARM Cortex-M / Host CMake -->
   <rect x="722" y="218" width="446" height="60" rx="10" fill="#271E0B" stroke="#92400E" stroke-width="1.5"/>
-  <text x="738" y="242" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FBBF24">PC CMake Project / Generic Source Bundle</text>
-  <text x="738" y="262" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">Standalone CMakeLists.txt + starter main.c, or clean cropped library tree</text>
+  <text x="738" y="242" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FBBF24">STM32 Cortex-M (CubeIDE/CMake/Keil) &amp; PC Host</text>
+  <text x="738" y="262" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">M4F/M7F toolchain + UTF-8 prefs + Keil/IAR list, or Host CMake project</text>
 </svg>
