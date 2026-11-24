@@ -35,11 +35,22 @@ config PLATFORM_F2837XS
     help
       使用 C28x EABI、FPU32 和 TMU。安全子集可在 CLA1 执行。后端位于 port/c28x。
 
+config PLATFORM_CORTEX_M
+    bool "ARM Cortex-M (STM32G4 / F4 / H7)"
+    select ARCH_ARMV7M
+    select HW_HAS_FPU32
+    select HW_WEAK_MEM_ORDER
+    help
+      使用 ARM Cortex-M4F / Cortex-M7F 硬浮点 ABI（支持 STM32G4 / F4 / H7 等主流 MCU）。
+      后端位于 port/cortex_m。
+
 endchoice
 
 config ARCH_HOST
     bool
 config ARCH_ARMV7A
+    bool
+config ARCH_ARMV7M
     bool
 config ARCH_C28X
     bool
@@ -75,6 +86,35 @@ config CORE_CPU1
 
 endchoice
 
+choice CORTEX_M_CORE
+    prompt "Cortex-M 内核与 FPU 规格"
+    depends on PLATFORM_CORTEX_M
+    default CORTEX_M_M4F
+    help
+      根据目标 MCU 内核选择硬浮点规格。STM32G4 / STM32F4 选 Cortex-M4F，
+      STM32H7 选 Cortex-M7F 双精度 FPU。
+
+config CORTEX_M_M4F
+    bool "Cortex-M4F (STM32G4 / F4，FPv4-SP 单精度)"
+    help
+      对应 -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard。
+      适用 STM32G474 / STM32F407 / STM32F446 等数字电源与电机控制 MCU。
+
+config CORTEX_M_M7F_DP
+    bool "Cortex-M7F 双精度 FPU (STM32H7，FPv5-D16)"
+    select HW_HAS_FPU64
+    help
+      对应 -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard。
+      适用 STM32H743 / STM32H723 等具备硬件双精度 FPU 的高性能 MCU。
+
+config CORTEX_M_M7F_SP
+    bool "Cortex-M7F 单精度 FPU (STM32F7，FPv5-SP)"
+    help
+      对应 -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard。
+      适用仅具备单精度 FPU 的 Cortex-M7 芯片。
+
+endchoice
+
 endmenu
 
 menu "数值运算后端"
@@ -82,7 +122,7 @@ menu "数值运算后端"
 choice BACKEND_TRIG
     prompt "单精度三角函数后端"
     default BACKEND_TRIG_TMU if HW_HAS_TMU
-    default BACKEND_TRIG_POLY if PLATFORM_ZYNQ7000
+    default BACKEND_TRIG_POLY if PLATFORM_ZYNQ7000 || PLATFORM_CORTEX_M
     default BACKEND_TRIG_LIBM
     help
       根据目标平台选择 libm、多项式或 C28x TMU。
@@ -126,9 +166,11 @@ config SECT_RAMFUNC_NAME
     string "快速代码段名"
     depends on SECT_RAMFUNC_ENABLE
     default ".TI.ramfunc" if PLATFORM_F2837XS
+    default ".RamFunc" if PLATFORM_CORTEX_M
     default ".dpc_fast_text"
     help
       由 dpc_compiler.h 使用；段的复制与装载由应用负责。
+      STM32CubeIDE 默认链接脚本直接识别 .RamFunc（也可改为 .ccmram / .itcmram）。
 
 config SECT_FASTDATA_ENABLE
     bool "标记可放入快速数据段的数据"

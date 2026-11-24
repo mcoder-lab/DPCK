@@ -8,7 +8,7 @@
 #include "L0/core/dpc_config.h"
 #include <limits.h>
 
-#if (DPC_CFG_PLATFORM_HOST + DPC_CFG_PLATFORM_ZYNQ7000 + DPC_CFG_PLATFORM_F2837XS) != 1
+#if (DPC_CFG_PLATFORM_HOST + DPC_CFG_PLATFORM_ZYNQ7000 + DPC_CFG_PLATFORM_F2837XS + DPC_CFG_PLATFORM_CORTEX_M) != 1
 #error "Select exactly one DPCK platform"
 #endif
 #if (DPC_CFG_BACKEND_TRIG_LIBM + DPC_CFG_BACKEND_TRIG_POLY + DPC_CFG_BACKEND_TRIG_TMU) != 1
@@ -54,7 +54,17 @@
 #if !defined(__ARM_ARCH_7A__) || !defined(__ARM_PCS_VFP)
 #error "Zynq-7000 requires ARMv7-A hardware floating-point ABI"
 #endif
-#elif defined(__TMS320C2000__) || defined(__ARM_ARCH_7A__)
+#elif DPC_CFG_PLATFORM_CORTEX_M
+#if !defined(__ARM_ARCH_7EM__) && !defined(__ARM_ARCH_7M__) && !defined(__ARM_ARCH_8M_MAIN__)
+#error "Cortex-M platform requires ARMv7-M, ARMv7E-M, or ARMv8-M compiler target"
+#endif
+#if !defined(__ARM_PCS_VFP) && !defined(__VFP_FP__) && !defined(__ARMVFP__)
+#error "Cortex-M platform requires hardware FPU hard-float ABI (-mfloat-abi=hard)"
+#endif
+#if DPC_CFG_CORTEX_M_M7F_DP && defined(__ARM_FP) && ((__ARM_FP & 8) == 0)
+#error "Cortex-M7F DP requires double-precision FPU (-mfpu=fpv5-d16)"
+#endif
+#elif defined(__TMS320C2000__) || defined(__ARM_ARCH_7A__) || defined(__ARM_ARCH_7EM__) || defined(__ARM_ARCH_7M__)
 #error "The compiler target does not match the DPCK host configuration"
 #endif
 

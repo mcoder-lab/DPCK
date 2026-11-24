@@ -32,6 +32,11 @@
 #define DPC_SECTION(name) __attribute__((section(name)))
 #define DPC_ALIGN(n) __attribute__((aligned(n)))
 #define DPC_RESTRICT __restrict
+#elif defined(__ICCARM__)
+#define DPC_FORCE_INLINE static inline
+#define DPC_SECTION(name) __attribute__((section(name)))
+#define DPC_ALIGN(n) __attribute__((aligned(n)))
+#define DPC_RESTRICT restrict
 #elif defined(_MSC_VER)
 #define DPC_FORCE_INLINE static __forceinline
 #define DPC_SECTION(name)

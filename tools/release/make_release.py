@@ -162,6 +162,22 @@ def main():
             out_dir / f"dpck-v{ver}-export-f2837xs.zip",
             f"dpck-v{ver}-export-f2837xs",
         )
+        export_platform_zip(
+            kconf_mod,
+            stage,
+            "PLATFORM_CORTEX_M",
+            ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "M3", "ENABLE_F64=n"),
+            out_dir / f"dpck-v{ver}-export-cortex-m4f.zip",
+            f"dpck-v{ver}-export-cortex-m4f",
+        )
+        export_platform_zip(
+            kconf_mod,
+            stage,
+            "PLATFORM_CORTEX_M",
+            ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "M3", "ENABLE_F64"),
+            out_dir / f"dpck-v{ver}-export-cortex-m7f.zip",
+            f"dpck-v{ver}-export-cortex-m7f",
+        )
 
         # 4. Windows CHM manual (built in temp dir so chm_stage does not pollute out_dir)
         chm_name = f"dpck-v{ver}-manual.chm"

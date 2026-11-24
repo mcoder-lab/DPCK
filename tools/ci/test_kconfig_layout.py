@@ -75,6 +75,26 @@ class KconfigNavigationTests(unittest.TestCase):
         self.assertEqual(kcl.expr_value(node.dep), 0)
         kconf.syms["PLATFORM_F2837XS"].set_value("y")
         self.assertEqual(kcl.expr_value(node.dep), 0)
+        kconf.syms["PLATFORM_CORTEX_M"].set_value("y")
+        self.assertEqual(kcl.expr_value(node.dep), 0)
+
+    def test_cortex_m_defaults_and_fpu_capabilities(self):
+        kconf = self.cli.new_config()
+        kconf.syms["PLATFORM_CORTEX_M"].set_value("y")
+        kconf.syms["SECT_RAMFUNC_ENABLE"].set_value("y")
+        self.cli.verify(kconf)
+        self.assertEqual(kconf.syms["ARCH_ARMV7M"].str_value, "y")
+        self.assertEqual(kconf.syms["CORTEX_M_M4F"].str_value, "y")
+        self.assertEqual(kconf.syms["BACKEND_TRIG_POLY"].str_value, "y")
+        self.assertEqual(kconf.syms["ENABLE_F64"].str_value, "n")
+        self.assertEqual(kconf.syms["SECT_RAMFUNC_NAME"].str_value, ".RamFunc")
+
+        h7 = self.cli.new_config()
+        h7.syms["PLATFORM_CORTEX_M"].set_value("y")
+        h7.syms["CORTEX_M_M7F_DP"].set_value("y")
+        self.cli.verify(h7)
+        self.assertEqual(h7.syms["HW_HAS_FPU64"].str_value, "y")
+        self.assertEqual(h7.syms["ENABLE_F64"].str_value, "y")
 
     def test_modules_have_correct_navigation_categories(self):
         _, paths = menus_and_symbols(self.cli.new_config())

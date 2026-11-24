@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PORT_SOURCES = {
     "ARCH_HOST": "port/host/dpc_barrier.c",
     "ARCH_ARMV7A": "port/armv7a/dpc_barrier.c",
+    "ARCH_ARMV7M": "port/cortex_m/dpc_barrier.c",
     "ARCH_C28X": "port/c28x/dpc_barrier.c",
 }
 HEADER_ONLY = {"MOD_CONST", "MOD_ANGLE", "MOD_TRANSFORM"}
@@ -174,6 +175,8 @@ def stable_defconfig_order(contents):
             return (0, 0)
         if symbol.startswith("CORE_"):
             return (1, 0)
+        if symbol.startswith("CORTEX_M_"):
+            return (1, 1)
         if symbol.startswith("BACKEND_"):
             return (2, 0)
         if symbol == "ENABLE_CLA":
