@@ -438,7 +438,7 @@ class StudioSession:
                 continue
             meta = catalog.get(sym)
             if meta is not None:
-                layer = str(meta.get("layer", "L2"))
+                layer = "CLA" if sym.startswith("CLA_MOD_") else str(meta.get("layer", "L2"))
                 entry = ModuleEntry(
                     symbol=sym,
                     layer=layer,

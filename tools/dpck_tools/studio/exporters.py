@@ -15,6 +15,8 @@ import xml.etree.ElementTree as ET
 
 from dpck_tools.studio.session import ConfigSummary, ROOT, StudioSession
 from dpck_tools.studio.templates import (
+    ECLIPSE_UTF8_PROJECT_PREFS,
+    ECLIPSE_UTF8_WORKSPACE_PREFS,
     render_ccs_cla_shared_h,
     render_ccs_cla_tasks_cla,
     render_ccs_main_c,
@@ -450,6 +452,7 @@ def _export_ccs(
     with tempfile.TemporaryDirectory(prefix=".dpck-ccs-", dir=dest.parent) as tmp:
         stage = Path(tmp) / "proj"
         headers = _copy_dpck_subset(session, summary, stage / "dpck")
+        _write_utf8(stage / ".settings" / "org.eclipse.core.resources.prefs", ECLIPSE_UTF8_PROJECT_PREFS)
         _copy_file(CCS_CMD_TEMPLATE, stage / "cmd" / "dpck_f28377s_ram.cmd")
         _copy_file(CCS_CCXML_TEMPLATE, stage / "targetConfigs" / "TMS320F28377S.ccxml")
 
@@ -562,6 +565,14 @@ def _export_vitis_workspace(
     vitis_name = "vitis.bat" if sys.platform == "win32" else "vitis"
     vitis_cand = xsct.resolve().parent / vitis_name
     vitis_exe = vitis_cand if vitis_cand.is_file() else None
+    _write_utf8(
+        dest / ".metadata" / ".plugins" / "org.eclipse.core.runtime" / ".settings" / "org.eclipse.core.resources.prefs",
+        ECLIPSE_UTF8_WORKSPACE_PREFS,
+    )
+    _write_utf8(
+        dest / project_name / ".settings" / "org.eclipse.core.resources.prefs",
+        ECLIPSE_UTF8_PROJECT_PREFS,
+    )
     _write_utf8(dest / "open_in_vitis.bat", render_open_vitis_bat(vitis_exe), newline="\r\n")
 
     guide_text = render_open_guide_zh("vitis_ws", project_name, summary, dest, verify_detail)

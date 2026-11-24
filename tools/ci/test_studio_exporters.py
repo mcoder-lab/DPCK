@@ -66,6 +66,9 @@ class StudioExporterTests(unittest.TestCase):
             self.assertTrue((out_dir / "如何打开本工程.txt").is_file())
             self.assertTrue((out_dir / "src" / "main.c").is_file())
             self.assertTrue((out_dir / "src" / "dpck_cla_tasks.cla").is_file())
+            ccs_prefs = out_dir / ".settings" / "org.eclipse.core.resources.prefs"
+            self.assertTrue(ccs_prefs.is_file())
+            self.assertIn("encoding/<project>=UTF-8", ccs_prefs.read_text(encoding="utf-8"))
 
             spec = out_dir / "test_f28377s_app.projectspec"
             self.assertTrue(spec.is_file())
@@ -116,6 +119,7 @@ class StudioExporterTests(unittest.TestCase):
             tcl_text = (out_dir / "create_vitis_workspace.tcl").read_text(encoding="utf-8")
             self.assertIn('set proc_name "ps7_cortexa9_1"', tcl_text)
             self.assertIn('set app_name  "my_zynq_cpu1"', tcl_text)
+            self.assertNotIn("-out $ws_dir", tcl_text)
             self.assertTrue((out_dir / "src" / "main.c").is_file())
             self.assertTrue((out_dir / "src" / "dpck" / "include" / "L0" / "core" / "dpc_autoconf.h").is_file())
             self.assertTrue((out_dir / "一键生成Vitis工程.bat").is_file())
@@ -165,6 +169,10 @@ class StudioExporterTests(unittest.TestCase):
             self.assertEqual(Path(captured_cmd[0]), fake_xsct)
             self.assertTrue((ws_dir / "如何打开本工程.txt").is_file())
             self.assertTrue((ws_dir / "open_in_vitis.bat").is_file())
+            ws_prefs = ws_dir / ".metadata" / ".plugins" / "org.eclipse.core.runtime" / ".settings" / "org.eclipse.core.resources.prefs"
+            app_prefs = ws_dir / "my_zynq_app" / ".settings" / "org.eclipse.core.resources.prefs"
+            self.assertIn("encoding=UTF-8", ws_prefs.read_text(encoding="utf-8"))
+            self.assertIn("encoding/<project>=UTF-8", app_prefs.read_text(encoding="utf-8"))
 
     def test_host_cmake_export_and_real_compile_run(self):
         with tempfile.TemporaryDirectory() as tmp:

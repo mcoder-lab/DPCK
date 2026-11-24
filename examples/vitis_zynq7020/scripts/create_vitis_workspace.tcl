@@ -23,7 +23,8 @@ puts "App Src   : $app_src_dir"
 file mkdir $ws_dir
 setws $ws_dir
 
-platform create -name $plat_name -hw $xsa_file -proc ps7_cortexa9_0 -os standalone -out $ws_dir
+# Do NOT pass -out when workspace is set; XSCT docs state -out prevents platform usage in Vitis IDE.
+platform create -name $plat_name -hw $xsa_file -proc ps7_cortexa9_0 -os standalone
 platform active $plat_name
 platform generate
 
@@ -37,6 +38,20 @@ foreach cfg {debug release} {
     app config -name $app_name -add libraries "m"
 }
 app config -name $app_name build-config debug
+
+set ws_prefs_dir "${ws_dir}/.metadata/.plugins/org.eclipse.core.runtime/.settings"
+file mkdir $ws_prefs_dir
+set fp [open "${ws_prefs_dir}/org.eclipse.core.resources.prefs" "w"]
+puts $fp "eclipse.preferences.version=1"
+puts $fp "encoding=UTF-8"
+close $fp
+
+set app_prefs_dir "${ws_dir}/${app_name}/.settings"
+file mkdir $app_prefs_dir
+set fp [open "${app_prefs_dir}/org.eclipse.core.resources.prefs" "w"]
+puts $fp "eclipse.preferences.version=1"
+puts $fp "encoding/<project>=UTF-8"
+close $fp
 
 app build -name $app_name
 

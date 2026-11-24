@@ -125,13 +125,14 @@ class DPCKStudioApp:
     def _setup_window(self) -> None:
         self.root.title(f"DPCK Studio v{STUDIO_VERSION} — 可视化配置与工程导出")
         self.root.configure(bg=self.BG_MAIN)
-        self.root.minsize(820, 690)
+        self.root.minsize(860, 780)
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        win_w = min(920, max(820, int(screen_w * 0.62)))
-        win_h = min(820, max(710, int(screen_h * 0.78)))
+        win_w = min(960, max(880, int(screen_w * 0.62)))
+        win_h = min(920, max(850, int(screen_h * 0.85)))
+        win_h = min(win_h, max(720, screen_h - 60))
         pos_x = max(20, (screen_w - win_w) // 2)
-        pos_y = max(20, (screen_h - win_h) // 2)
+        pos_y = max(12, (screen_h - win_h) // 2)
         self.root.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
 
     def _setup_styles(self) -> None:
@@ -1095,7 +1096,13 @@ class DPCKStudioApp:
 
         if result.export_kind == "vitis_ws" and result.vitis_exe is not None:
             def _launch_vitis() -> None:
-                subprocess.Popen([str(result.vitis_exe), "-workspace", str(result.output_dir)])
+                if sys.platform == "win32":
+                    subprocess.Popen(
+                        ["cmd", "/c", "call", str(result.vitis_exe), "-workspace", str(result.output_dir)],
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                else:
+                    subprocess.Popen([str(result.vitis_exe), "-workspace", str(result.output_dir)])
 
             self._make_primary_button(
                 btn_row,

@@ -9,6 +9,17 @@ from typing import Iterable
 from dpck_tools.studio.session import ConfigSummary
 
 
+ECLIPSE_UTF8_PROJECT_PREFS = (
+    "eclipse.preferences.version=1\n"
+    "encoding/<project>=UTF-8\n"
+)
+
+ECLIPSE_UTF8_WORKSPACE_PREFS = (
+    "eclipse.preferences.version=1\n"
+    "encoding=UTF-8\n"
+)
+
+
 def sanitize_project_name(name: str) -> str:
     """Validate and clean a project identifier suitable for CCS/Vitis/CMake."""
     cleaned = name.strip()
@@ -64,6 +75,7 @@ def render_ccs_projectspec(
             lines.append('    <file action="copy" path="src/dpck_cla_tasks.cla" targetDirectory="src" />')
 
     lines.extend([
+        '    <file action="copy" path=".settings/org.eclipse.core.resources.prefs" targetDirectory=".settings" />',
         '    <file action="copy" path="cmd/dpck_f28377s_ram.cmd" targetDirectory="cmd" />',
         '    <file action="copy" path="targetConfigs/TMS320F28377S.ccxml" targetDirectory="targetConfigs" />',
         '    <file action="copy" path="dpck/include/L0/core/dpc_autoconf.h" targetDirectory="dpck/include/L0/core" />',
@@ -390,8 +402,9 @@ def render_vitis_tcl(
     build_block = ""
     if auto_build:
         build_block = f"""
-puts "Building Vitis application: $app_name ..."
+puts "Building Vitis system & application: ${{app_name}}_system ..."
 app build -name $app_name
+catch {{ sysproj build -name "${{app_name}}_system" }}
 
 set elf_path "${{ws_dir}}/${{app_name}}/Debug/${{app_name}}.elf"
 if {{ ![file exists $elf_path] }} {{
@@ -432,20 +445,41 @@ puts "App Src   : $app_src_dir"
 file mkdir $ws_dir
 setws $ws_dir
 
-platform create -name $plat_name -hw $xsa_file -proc $proc_name -os standalone -out $ws_dir
+# Do NOT pass -out when workspace is set; XSCT docs state -out prevents platform usage in Vitis IDE.
+platform create -name $plat_name -hw $xsa_file -proc $proc_name -os standalone
 platform active $plat_name
 platform generate
 
 app create -name $app_name -platform $plat_name -domain standalone_domain -template {{Empty Application(C)}}
 importsources -name $app_name -path $app_src_dir
 
-foreach cfg {{debug release}} {{
-    app config -name $app_name build-config $cfg
-    app config -name $app_name -add include-path {{${{workspace_loc:/${{ProjName}}/src/dpck/include}}}}
-    app config -name $app_name -add compiler-misc "-std=c99 -O2 -Wall"
-    app config -name $app_name -add libraries "m"
-}}
 app config -name $app_name build-config debug
+app config -name $app_name -add include-path {{${{workspace_loc:/${{ProjName}}/src/dpck/include}}}}
+app config -name $app_name -add compiler-misc "-std=c99 -Wall"
+app config -name $app_name -add libraries "m"
+
+app config -name $app_name build-config release
+app config -name $app_name -add include-path {{${{workspace_loc:/${{ProjName}}/src/dpck/include}}}}
+app config -name $app_name -add compiler-misc "-std=c99 -O2 -Wall"
+app config -name $app_name -add libraries "m"
+
+app config -name $app_name build-config debug
+
+# Configure UTF-8 text file encoding for Vitis workspace and application project
+# without altering any source file bytes.
+set ws_prefs_dir "${{ws_dir}}/.metadata/.plugins/org.eclipse.core.runtime/.settings"
+file mkdir $ws_prefs_dir
+set fp [open "${{ws_prefs_dir}}/org.eclipse.core.resources.prefs" "w"]
+puts $fp "eclipse.preferences.version=1"
+puts $fp "encoding=UTF-8"
+close $fp
+
+set app_prefs_dir "${{ws_dir}}/${{app_name}}/.settings"
+file mkdir $app_prefs_dir
+set fp [open "${{app_prefs_dir}}/org.eclipse.core.resources.prefs" "w"]
+puts $fp "eclipse.preferences.version=1"
+puts $fp "encoding/<project>=UTF-8"
+close $fp
 {build_block}"""
 
 
@@ -480,7 +514,7 @@ def render_open_vitis_bat(vitis_exe: Path | None) -> str:
         'set "WS_DIR=%~dp0"\n'
         'if "%WS_DIR:~-1%"=="\\" set "WS_DIR=%WS_DIR:~0,-1%"\n'
         'echo Launching Vitis IDE for workspace: %WS_DIR%\n'
-        'start "" "%VITIS_CMD%" -workspace "%WS_DIR%"\n'
+        'start "" /min cmd /c call "%VITIS_CMD%" -workspace "%WS_DIR%"\n'
         "exit /b 0\n"
     )
 
