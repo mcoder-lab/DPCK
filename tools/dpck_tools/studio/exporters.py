@@ -1,0 +1,704 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Turnkey project exporters and local toolchain auto-detection for DPCK Studio."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Callable
+import xml.etree.ElementTree as ET
+
+from dpck_tools.studio.session import ConfigSummary, ROOT, StudioSession
+from dpck_tools.studio.templates import (
+    render_ccs_cla_shared_h,
+    render_ccs_cla_tasks_cla,
+    render_ccs_main_c,
+    render_ccs_projectspec,
+    render_host_cmakelists,
+    render_host_main_c,
+    render_open_guide_zh,
+    render_open_vitis_bat,
+    render_vitis_main_c,
+    render_vitis_portable_bat,
+    render_vitis_tcl,
+    sanitize_project_name,
+)
+
+LogFn = Callable[[str], None]
+
+CCS_CMD_TEMPLATE = ROOT / "examples" / "ccs_f28377s" / "cmd" / "dpck_f28377s_ram.cmd"
+CCS_CCXML_TEMPLATE = ROOT / "examples" / "ccs_f28377s" / "targetConfigs" / "TMS320F28377S.ccxml"
+
+
+@dataclass(frozen=True)
+class ExportRequest:
+    """User export parameters collected from the Studio UI."""
+
+    export_kind: str  # "ccs" | "vitis_ws" | "vitis_portable" | "host_cmake" | "generic"
+    project_name: str
+    output_dir: Path
+    include_starter: bool = True
+    overwrite: bool = False
+    verify_build: bool = False
+    # Zynq Vitis options
+    xsa_path: Path | None = None
+    xsct_path: Path | None = None
+    vitis_auto_build: bool = True
+    # TI CCS options
+    ti_cgt_root: Path | None = None
+
+
+@dataclass
+class ExportResult:
+    """Result metadata returned after a successful export."""
+
+    export_kind: str
+    project_name: str
+    output_dir: Path
+    guide_path: Path
+    guide_text: str
+    cpu_source_count: int
+    cla_source_count: int
+    header_count: int
+    verified: bool = False
+    verify_detail: str = ""
+    vitis_exe: Path | None = None
+
+
+def _safe_glob(base: Path, pattern: str) -> list[Path]:
+    try:
+        if not base.is_dir():
+            return []
+        return sorted(base.glob(pattern), reverse=True)
+    except OSError:
+        return []
+
+
+def detect_xsct() -> Path | None:
+    """Auto-detect Xilinx Vitis xsct executable on the local machine."""
+    env_vitis = os.environ.get("XILINX_VITIS")
+    exe = "xsct.bat" if sys.platform == "win32" else "xsct"
+    if env_vitis:
+        cand = Path(env_vitis) / "bin" / exe
+        try:
+            if cand.is_file():
+                return cand
+        except OSError:
+            pass
+
+    found = shutil.which("xsct.bat" if sys.platform == "win32" else "xsct") or shutil.which("xsct")
+    if found:
+        return Path(found)
+
+    if sys.platform == "win32":
+        for drive in ("D:", "C:", "E:"):
+            for cand in _safe_glob(Path(f"{drive}\\Xilinx\\Vitis"), f"*\\bin\\{exe}"):
+                try:
+                    if cand.is_file():
+                        return cand
+                except OSError:
+                    continue
+    else:
+        for base in (Path("/opt/Xilinx/Vitis"), Path("/tools/Xilinx/Vitis")):
+            for cand in _safe_glob(base, f"*/bin/{exe}"):
+                try:
+                    if cand.is_file():
+                        return cand
+                except OSError:
+                    continue
+    return None
+
+
+def detect_ti_cgt() -> Path | None:
+    """Auto-detect TI C2000 CGT root directory containing bin/cl2000."""
+    exe = "cl2000.exe" if sys.platform == "win32" else "cl2000"
+    env_root = os.environ.get("TI_CGT_ROOT")
+    if env_root:
+        cand = Path(env_root)
+        try:
+            if (cand / "bin" / exe).is_file():
+                return cand
+        except OSError:
+            pass
+
+    found = shutil.which(exe) or shutil.which("cl2000")
+    if found:
+        return Path(found).resolve().parents[1]
+
+    if sys.platform == "win32":
+        patterns = [
+            ("C:\\ti", "ti-cgt-c2000_*"),
+            ("D:\\ti", "ti-cgt-c2000_*"),
+            ("E:\\ti", "ti-cgt-c2000_*"),
+            ("C:\\ti", "ccs*\\ccs\\tools\\compiler\\ti-cgt-c2000_*"),
+            ("D:\\ti", "ccs*\\ccs\\tools\\compiler\\ti-cgt-c2000_*"),
+            ("E:\\ti", "ccs*\\ccs\\tools\\compiler\\ti-cgt-c2000_*"),
+        ]
+        for root_str, pat in patterns:
+            for cand in _safe_glob(Path(root_str), pat):
+                try:
+                    if (cand / "bin" / exe).is_file():
+                        return cand
+                except OSError:
+                    continue
+    return None
+
+
+def detect_cmake() -> Path | None:
+    found = shutil.which("cmake")
+    return Path(found) if found else None
+
+
+def _write_utf8(path: Path, text: str, *, newline: str = "\n") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline=newline)
+
+
+def _copy_file(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+
+
+def _prepare_output_dir(dest: Path, overwrite: bool) -> None:
+    if dest.exists():
+        if not overwrite:
+            raise FileExistsError(
+                f"目标目录已存在：{dest}\n请更换工程名/输出目录，或勾选「目录已存在时自动覆盖」。"
+            )
+        shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+
+def _copy_dpck_subset(
+    session: StudioSession,
+    summary: ConfigSummary,
+    dpck_dir: Path,
+) -> list[str]:
+    """Copy cropped DPCK headers, dpc_autoconf.h, sources, manifests, and legal files."""
+    ignored = ["*.md"]
+    if not summary.enable_f64:
+        ignored.append("*_f64.h")
+
+    shutil.copytree(
+        ROOT / "include",
+        dpck_dir / "include",
+        ignore=shutil.ignore_patterns(*ignored),
+    )
+
+    generated = session.work_dir / "generated"
+    autoconf_rel = Path("L0/core/dpc_autoconf.h")
+    _copy_file(generated / autoconf_rel, dpck_dir / "include" / autoconf_rel)
+    _copy_file(session.dotconfig, dpck_dir / ".config")
+
+    for rel in summary.cpu_sources + summary.cla_sources:
+        src_path = (ROOT / rel).resolve()
+        if not src_path.is_file():
+            raise FileNotFoundError(f"缺少算法源文件：{rel}")
+        _copy_file(src_path, dpck_dir / rel)
+
+    for manifest in ("dpc_sources.txt", "dpc_sources_cla.txt"):
+        _copy_file(generated / manifest, dpck_dir / manifest)
+
+    for legal in ("LICENSE", "NOTICE"):
+        if (ROOT / legal).is_file():
+            _copy_file(ROOT / legal, dpck_dir / legal)
+
+    headers: list[str] = []
+    inc_root = dpck_dir / "include"
+    for hdr in sorted(inc_root.rglob("*.h")):
+        rel_posix = hdr.relative_to(inc_root).as_posix()
+        if rel_posix == "L0/core/dpc_autoconf.h":
+            continue
+        headers.append(rel_posix)
+    return headers
+
+
+def _run_streaming(
+    cmd: list[str],
+    *,
+    cwd: Path,
+    log: LogFn,
+) -> int:
+    """Run a subprocess while streaming merged output lines to log callback."""
+    creationflags = 0
+    if sys.platform == "win32":
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    with subprocess.Popen(
+        cmd,
+        cwd=str(cwd),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=creationflags,
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            log(line.rstrip())
+        return proc.wait()
+
+
+def _can_run_exe(exe_name: str) -> bool:
+    found = shutil.which(exe_name)
+    if not found:
+        return False
+    try:
+        proc = subprocess.run(
+            [found, "--version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        return proc.returncode == 0
+    except OSError:
+        return False
+
+
+def _verify_ccs_build(
+    cgt_root: Path,
+    spec_path: Path,
+    *,
+    enable_cla: bool,
+    include_starter: bool,
+    log: LogFn,
+) -> str:
+    """Simulate CCS import into an isolated folder and compile (+ link if starter) with cl2000."""
+    exe = "cl2000.exe" if sys.platform == "win32" else "cl2000"
+    cl2000 = cgt_root / "bin" / exe
+    if not cl2000.is_file():
+        raise FileNotFoundError(f"在 {cgt_root} 下未找到 TI 编译器：{cl2000}")
+
+    log(f"开始使用 TI C2000 编译器验证：{cl2000}")
+    spec_dir = spec_path.resolve().parent
+    tree = ET.parse(spec_path)
+    root_el = tree.getroot()
+
+    with tempfile.TemporaryDirectory(prefix="dpck-ccs-verify-") as tmp:
+        tmp_path = Path(tmp)
+        proj_dir = tmp_path / "imported"
+        obj_dir = tmp_path / "obj"
+        obj_dir.mkdir(parents=True, exist_ok=True)
+
+        copied: list[Path] = []
+        for elem in root_el.findall(".//file"):
+            src = (spec_dir / elem.attrib["path"]).resolve()
+            if not src.is_file():
+                raise FileNotFoundError(f".projectspec 引用文件缺失：{elem.attrib['path']}")
+            tdir = elem.attrib.get("targetDirectory", "")
+            dst = proj_dir / tdir / src.name
+            _copy_file(src, dst)
+            copied.append(dst)
+
+        includes = [cgt_root / "include", proj_dir / "dpck/include"]
+        if include_starter:
+            includes.insert(1, proj_dir / "src")
+
+        common = [
+            str(cl2000),
+            "-v28",
+            "-ml",
+            "-mt",
+            "--abi=eabi",
+            "--c99",
+            "--fp_mode=strict",
+            "--float_support=fpu32",
+            "--tmu_support=tmu0",
+            "--vcu_support=vcu2",
+            "--gen_func_subsections=on",
+            "--opt_level=3",
+            "--opt_for_speed=4",
+            "--define=CPU1",
+            "--emit_warnings_as_errors",
+            "--display_error_number",
+            "--compile_only",
+            *(f"--include_path={inc}" for inc in includes),
+        ]
+        if enable_cla:
+            common.insert(7, "--cla_support=cla1")
+
+        compilable = sorted(p for p in copied if p.suffix in (".c", ".cla"))
+        objs: list[Path] = []
+        for idx, src in enumerate(compilable):
+            obj = obj_dir / f"{idx:03d}_{src.stem}.obj"
+            rc = _run_streaming([*common, f"--output_file={obj}", str(src)], cwd=obj_dir, log=log)
+            if rc != 0:
+                raise RuntimeError(f"TI cl2000 编译失败：{src.name}（退出码 {rc}）")
+            objs.append(obj)
+
+        if include_starter:
+            cmd_files = [p for p in copied if p.suffix == ".cmd"]
+            out_file = tmp_path / f"{spec_path.stem}.out"
+            map_file = tmp_path / f"{spec_path.stem}.map"
+            link_cmd = [
+                str(cl2000),
+                "--abi=eabi",
+                "--float_support=fpu32",
+                "--run_linker",
+                "--rom_model",
+                "--entry_point=_c_int00",
+                "--stack_size=0x300",
+                "--warn_sections",
+                "--emit_warnings_as_errors",
+                f"--output_file={out_file}",
+                f"--map_file={map_file}",
+                f"--search_path={cgt_root / 'lib'}",
+                *(str(o) for o in objs),
+                "--library=rts2800_fpu32_eabi.lib",
+                str(cmd_files[0]),
+            ]
+            rc = _run_streaming(link_cmd, cwd=tmp_path, log=log)
+            if rc != 0:
+                raise RuntimeError(f"TI cl2000 链接失败（退出码 {rc}）")
+            detail = f"cl2000 隔离导入编译并链接通过（{len(compilable)} 个源文件，产物 {out_file.stat().st_size:,} 字节，0 警告）"
+        else:
+            detail = f"cl2000 隔离编译验证通过（{len(compilable)} 个源文件，0 警告）"
+        log(detail)
+        return detail
+
+
+def _verify_host_cmake_build(project_dir: Path, project_name: str, *, include_starter: bool, log: LogFn) -> str:
+    """Configure and build an exported Host CMake project inside a temporary directory."""
+    cmake = detect_cmake()
+    if cmake is None:
+        raise FileNotFoundError("未在本机 PATH 中找到 cmake，无法执行试编译验证")
+
+    with tempfile.TemporaryDirectory(prefix="dpck-host-verify-") as tmp:
+        bdir = Path(tmp) / "build"
+        cfg_cmd = [str(cmake), "-S", str(project_dir), "-B", str(bdir)]
+        if sys.platform == "win32" and _can_run_exe("gcc") and _can_run_exe("mingw32-make"):
+            cfg_cmd.extend(["-G", "MinGW Makefiles"])
+        log("CMake 配置验证：" + " ".join(cfg_cmd))
+        rc = _run_streaming(cfg_cmd, cwd=project_dir, log=log)
+        if rc != 0:
+            raise RuntimeError(f"CMake 配置失败（退出码 {rc}）")
+
+        bld_cmd = [str(cmake), "--build", str(bdir)]
+        log("CMake 编译验证：" + " ".join(bld_cmd))
+        rc = _run_streaming(bld_cmd, cwd=project_dir, log=log)
+        if rc != 0:
+            raise RuntimeError(f"CMake 编译失败（退出码 {rc}）")
+
+        if include_starter:
+            exe_name = f"{project_name}.exe" if sys.platform == "win32" else project_name
+            candidates = list(bdir.rglob(exe_name))
+            if candidates:
+                rc = _run_streaming([str(candidates[0])], cwd=bdir, log=log)
+                if rc != 0:
+                    raise RuntimeError(f"编译后的示例程序运行失败（退出码 {rc}）")
+                return "CMake 编译并试运行验证通过（0 错误）"
+        return "CMake 静态库编译验证通过（0 错误）"
+
+
+def export_project(
+    session: StudioSession,
+    request: ExportRequest,
+    log: LogFn | None = None,
+) -> ExportResult:
+    """Execute the requested export based on the current verified session config."""
+    emit: LogFn = log if log is not None else (lambda _msg: None)
+    summary = session.reload_current()
+    project_name = sanitize_project_name(request.project_name)
+    dest = request.output_dir.resolve()
+    kind = request.export_kind
+
+    if kind == "ccs" and summary.platform != "f2837xs":
+        raise ValueError(
+            f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
+            "不能直接导出 TI F28377S CCS 工程。\n请先在步骤 1 切换到 F28377S 或在 guiconfig 中切换目标平台。"
+        )
+    if kind in ("vitis_ws", "vitis_portable") and summary.platform != "zynq7000":
+        raise ValueError(
+            f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
+            "不能直接导出 Zynq-7000 Vitis 工程。\n请先在步骤 1 切换到 Zynq-7000 或在 guiconfig 中切换目标平台。"
+        )
+    if kind == "host_cmake" and summary.platform != "host":
+        raise ValueError(
+            f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
+            "不能直接导出 PC Host CMake 工程。\n请先在步骤 1 切换到 PC 主机平台。"
+        )
+
+    if kind == "ccs":
+        return _export_ccs(session, summary, project_name, dest, request, emit)
+    if kind == "vitis_ws":
+        return _export_vitis_workspace(session, summary, project_name, dest, request, emit)
+    if kind == "vitis_portable":
+        return _export_vitis_portable(session, summary, project_name, dest, request, emit)
+    if kind == "host_cmake":
+        return _export_host_cmake(session, summary, project_name, dest, request, emit)
+    if kind == "generic":
+        return _export_generic(session, summary, project_name, dest, request, emit)
+    raise ValueError(f"不支持的导出格式：{kind}")
+
+
+def _export_ccs(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    _prepare_output_dir(dest, request.overwrite)
+    log(f"正在导出 TI CCS 12.x 自包含工程「{project_name}」到：{dest}")
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-ccs-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "proj"
+        headers = _copy_dpck_subset(session, summary, stage / "dpck")
+        _copy_file(CCS_CMD_TEMPLATE, stage / "cmd" / "dpck_f28377s_ram.cmd")
+        _copy_file(CCS_CCXML_TEMPLATE, stage / "targetConfigs" / "TMS320F28377S.ccxml")
+
+        if request.include_starter:
+            _write_utf8(stage / "src" / "main.c", render_ccs_main_c(project_name, summary))
+            if summary.enable_cla:
+                _write_utf8(stage / "src" / "dpck_cla_shared.h", render_ccs_cla_shared_h(summary))
+                _write_utf8(stage / "src" / "dpck_cla_tasks.cla", render_ccs_cla_tasks_cla(summary))
+
+        spec_content = render_ccs_projectspec(
+            project_name,
+            summary.cpu_sources,
+            summary.cla_sources,
+            headers,
+            include_starter=request.include_starter,
+            enable_cla=summary.enable_cla,
+        )
+        spec_path = stage / f"{project_name}.projectspec"
+        _write_utf8(spec_path, spec_content)
+
+        extra = ""
+        verified = False
+        verify_detail = ""
+        if request.verify_build:
+            cgt = request.ti_cgt_root or detect_ti_cgt()
+            if cgt is None:
+                raise FileNotFoundError(
+                    "已勾选「cl2000 试编译验证」，但未检测到 TI C2000 编译器目录，请手动选择 TI_CGT_ROOT 或取消勾选。"
+                )
+            verify_detail = _verify_ccs_build(
+                cgt,
+                spec_path,
+                enable_cla=summary.enable_cla,
+                include_starter=request.include_starter,
+                log=log,
+            )
+            verified = True
+            extra = verify_detail
+
+        guide_text = render_open_guide_zh("ccs", project_name, summary, dest, extra)
+        _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        stage.rename(dest)
+
+    log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
+    return ExportResult(
+        export_kind="ccs",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=len(summary.cla_sources),
+        header_count=len(headers) + 1,
+        verified=verified,
+        verify_detail=verify_detail,
+    )
+
+
+def _export_vitis_workspace(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    if request.xsa_path is None or not request.xsa_path.is_file():
+        raise FileNotFoundError(
+            "生成完整 Vitis Workspace 必须选择一个有效的 .xsa 硬件导出文件。\n"
+            "如果手头暂时没有 .xsa，可改选「Xilinx Vitis 便携源码包（无 XSA）」。"
+        )
+    xsct = request.xsct_path or detect_xsct()
+    if xsct is None or not xsct.is_file():
+        raise FileNotFoundError(
+            "未检测到本机 Xilinx Vitis xsct 工具，请手动浏览选择 Vitis\\<版本>\\bin\\xsct.bat，\n"
+            "或改选「Xilinx Vitis 便携源码包（无 XSA）」。"
+        )
+
+    _prepare_output_dir(dest, request.overwrite)
+    dest.mkdir(parents=True, exist_ok=True)
+    log(f"正在调用 Vitis XSCT 生成工作空间「{project_name}」到：{dest}")
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-vitis-", dir=dest.parent) as tmp:
+        tmp_path = Path(tmp)
+        stage_src = tmp_path / "src"
+        headers = _copy_dpck_subset(session, summary, stage_src / "dpck")
+        if request.include_starter:
+            _write_utf8(stage_src / "main.c", render_vitis_main_c(project_name, summary))
+
+        auto_build = bool(request.vitis_auto_build and request.include_starter)
+        tcl_path = tmp_path / "create_vitis_workspace.tcl"
+        _write_utf8(
+            tcl_path,
+            render_vitis_tcl(project_name, summary.zynq_core, auto_build=auto_build),
+        )
+
+        cmd = [str(xsct), str(tcl_path), str(dest), str(request.xsa_path.resolve()), str(stage_src)]
+        log("执行命令：" + " ".join(cmd))
+        rc = _run_streaming(cmd, cwd=dest, log=log)
+        if rc != 0:
+            raise RuntimeError(f"Vitis XSCT 执行失败（退出码 {rc}），请展开详细日志排查。")
+
+    elf_path = dest / project_name / "Debug" / f"{project_name}.elf"
+    verified = auto_build and elf_path.is_file()
+    verify_detail = (
+        f"Vitis 自动编译成功，已产出 ELF：{elf_path}（{elf_path.stat().st_size:,} 字节）"
+        if verified
+        else "Vitis Workspace 已创建（未执行自动编译）"
+    )
+    vitis_name = "vitis.bat" if sys.platform == "win32" else "vitis"
+    vitis_cand = xsct.resolve().parent / vitis_name
+    vitis_exe = vitis_cand if vitis_cand.is_file() else None
+    _write_utf8(dest / "open_in_vitis.bat", render_open_vitis_bat(vitis_exe), newline="\r\n")
+
+    guide_text = render_open_guide_zh("vitis_ws", project_name, summary, dest, verify_detail)
+    _write_utf8(dest / "如何打开本工程.txt", guide_text)
+    log(verify_detail)
+
+    return ExportResult(
+        export_kind="vitis_ws",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=0,
+        header_count=len(headers) + 1,
+        verified=verified,
+        verify_detail=verify_detail,
+        vitis_exe=vitis_exe,
+    )
+
+
+def _export_vitis_portable(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    _prepare_output_dir(dest, request.overwrite)
+    log(f"正在导出 Zynq-7000 Vitis 便携源码包「{project_name}」到：{dest}")
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-vitis-port-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "pkg"
+        headers = _copy_dpck_subset(session, summary, stage / "src" / "dpck")
+        if request.include_starter:
+            _write_utf8(stage / "src" / "main.c", render_vitis_main_c(project_name, summary))
+        _write_utf8(
+            stage / "create_vitis_workspace.tcl",
+            render_vitis_tcl(project_name, summary.zynq_core, auto_build=request.include_starter),
+        )
+        _write_utf8(
+            stage / "一键生成Vitis工程.bat",
+            render_vitis_portable_bat(project_name),
+            newline="\r\n",
+        )
+        guide_text = render_open_guide_zh("vitis_portable", project_name, summary, dest)
+        _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        stage.rename(dest)
+
+    log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
+    return ExportResult(
+        export_kind="vitis_portable",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=0,
+        header_count=len(headers) + 1,
+    )
+
+
+def _export_host_cmake(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    _prepare_output_dir(dest, request.overwrite)
+    log(f"正在导出 PC Host 独立 CMake 工程「{project_name}」到：{dest}")
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-host-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "proj"
+        headers = _copy_dpck_subset(session, summary, stage / "dpck")
+        _write_utf8(
+            stage / "CMakeLists.txt",
+            render_host_cmakelists(project_name, summary.cpu_sources, include_starter=request.include_starter),
+        )
+        if request.include_starter:
+            _write_utf8(stage / "src" / "main.c", render_host_main_c(project_name, summary))
+
+        verified = False
+        verify_detail = ""
+        if request.verify_build:
+            verify_detail = _verify_host_cmake_build(
+                stage, project_name, include_starter=request.include_starter, log=log
+            )
+            verified = True
+
+        guide_text = render_open_guide_zh("host_cmake", project_name, summary, dest, verify_detail)
+        _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        stage.rename(dest)
+
+    log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
+    return ExportResult(
+        export_kind="host_cmake",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=0,
+        header_count=len(headers) + 1,
+        verified=verified,
+        verify_detail=verify_detail,
+    )
+
+
+def _export_generic(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    _prepare_output_dir(dest, request.overwrite)
+    log(f"正在导出通用裁剪源码包「{project_name}」到：{dest}")
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-generic-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "pkg"
+        headers = _copy_dpck_subset(session, summary, stage)
+        guide_text = render_open_guide_zh("generic", project_name, summary, dest)
+        _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        stage.rename(dest)
+
+    log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
+    return ExportResult(
+        export_kind="generic",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=len(summary.cla_sources),
+        header_count=len(headers) + 1,
+    )
