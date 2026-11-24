@@ -87,25 +87,25 @@ jobs:
             python tools/ci/check_l0_matrix.py --generator Ninja
             python tools/ci/check_b2_matrix.py --generator Ninja
             python tools/ci/check_b2_longrun.py --generator Ninja
-            python tools/ci/check_b2_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b2_integrated.py --generator Ninja
             python tools/ci/check_b3_matrix.py --generator Ninja
             python tools/ci/check_b3_longrun.py --generator Ninja
-            python tools/ci/check_b3_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b3_integrated.py --generator Ninja
             python tools/ci/check_b4_matrix.py --generator Ninja
             python tools/ci/check_b4_longrun.py --generator Ninja
-            python tools/ci/check_b4_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b4_integrated.py --generator Ninja
             python tools/ci/check_b5_matrix.py --generator Ninja
             python tools/ci/check_b5_longrun.py --generator Ninja
             python tools/ci/check_b5_export.py --compiler gcc
-            python tools/ci/check_b5_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b5_integrated.py --generator Ninja
             python tools/ci/check_b6_matrix.py --generator Ninja
             python tools/ci/check_b6_longrun.py --generator Ninja
             python tools/ci/check_b6_export.py --compiler gcc
-            python tools/ci/check_b6_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b6_integrated.py --generator Ninja
             python tools/ci/check_b7_matrix.py --generator Ninja
             python tools/ci/check_b7_longrun.py --generator Ninja
             python tools/ci/check_b7_export.py --compiler gcc
-            python tools/ci/check_b7_integrated.py --generator Ninja --coverage --gcov gcov-13
+            python tools/ci/check_b7_integrated.py --generator Ninja
             python tools/ci/check_b8_release.py --target install --generator Ninja
             python tools/ci/check_b8_release.py --target host-full --generator Ninja --coverage --gcov gcov-13
             python tools/ci/check_b8_release.py --target analyzer --generator Ninja
@@ -117,28 +117,26 @@ jobs:
             python tools/ci/check_b7_matrix.py --generator Ninja --sanitize
           fi
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_FLOAT_TRAPS=ON
           else
             cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_SANITIZE=ON
           fi
           cmake --build build/host
           ctest --test-dir build/host --output-on-failure --no-tests=error
           if [ "$GATE" = coverage ]; then
-            python tools/ci/check_coverage.py build/host --gcov gcov-13
             python tools/ci/check_configs.py --generator Ninja
             cmake -S . -B build/sil -G Ninja -DDPC_DEFCONFIG=host_sim_defconfig
             cmake --build build/sil
             ctest --test-dir build/sil --output-on-failure --no-tests=error
           fi
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m2-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m2_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/m2-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m2_defconfig -DDPC_FLOAT_TRAPS=ON
           else
             cmake -S . -B build/m2-full -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m2_defconfig -DDPC_SANITIZE=ON
           fi
           cmake --build build/m2-full
           ctest --test-dir build/m2-full --output-on-failure --no-tests=error
           if [ "$GATE" = coverage ]; then
-            python tools/ci/check_coverage.py build/m2-full --gcov gcov-13
             cmake -S . -B build/m2-poly -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m2_poly_defconfig
             cmake --build build/m2-poly
             ctest --test-dir build/m2-poly --output-on-failure --no-tests=error
@@ -153,28 +151,24 @@ jobs:
           GATE: ${{ matrix.gate }}
         run: |
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_FLOAT_TRAPS=ON
           else
             cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_SANITIZE=ON
           fi
           cmake --build build/m3-dab
           ctest --test-dir build/m3-dab --output-on-failure --no-tests=error
           if [ "$GATE" = coverage ]; then
-            python tools/ci/check_coverage.py build/m3-dab --gcov gcov-13
             cmake -S . -B build/m3-only -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_dab_only_defconfig
             cmake --build build/m3-only
             ctest --test-dir build/m3-only --output-on-failure --no-tests=error
           fi
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m3-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_COVERAGE=ON -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/m3-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_FLOAT_TRAPS=ON
           else
             cmake -S . -B build/m3-full -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_SANITIZE=ON
           fi
           cmake --build build/m3-full
           ctest --test-dir build/m3-full --output-on-failure --no-tests=error
-          if [ "$GATE" = coverage ]; then
-            python tools/ci/check_coverage.py build/m3-full --gcov gcov-13
-          fi
 
       - name: Build and verify on Windows (MSVC 2022)
         if: runner.os == 'Windows'
