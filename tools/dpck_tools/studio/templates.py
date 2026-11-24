@@ -571,6 +571,263 @@ pause
 """
 
 
+def cortex_m_compiler_flags(cortex_m_core: str) -> tuple[str, str, str]:
+    """Return (gcc_flags, cmake_proc, human_desc) for the selected Cortex-M core."""
+    if cortex_m_core == "M7F_DP":
+        return (
+            "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard",
+            "armv7e-m",
+            "STM32H7 (Cortex-M7F, FPv5-D16 双精度 FPU)",
+        )
+    if cortex_m_core == "M7F_SP":
+        return (
+            "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard",
+            "armv7e-m",
+            "STM32F7 (Cortex-M7F, FPv5-SP 单精度 FPU)",
+        )
+    return (
+        "-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard",
+        "armv7e-m",
+        "STM32G4 / STM32F4 (Cortex-M4F, FPv4-SP 单精度 FPU)",
+    )
+
+
+def render_stm32_toolchain_cmake(cortex_m_core: str) -> str:
+    """Generate a self-contained arm-none-eabi-gcc CMake toolchain file for Cortex-M."""
+    flags, proc, desc = cortex_m_compiler_flags(cortex_m_core)
+    return f"""# SPDX-License-Identifier: Apache-2.0
+# DPCK Studio ARM Cortex-M Toolchain: {desc}
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR {proc})
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES DPC_ARM_GCC)
+
+set(DPC_ARM_GCC "" CACHE FILEPATH "arm-none-eabi-gcc binary")
+if(NOT DPC_ARM_GCC)
+    find_program(DPC_ARM_GCC_FROM_PATH arm-none-eabi-gcc REQUIRED)
+    set(DPC_ARM_GCC "${{DPC_ARM_GCC_FROM_PATH}}" CACHE FILEPATH "arm-none-eabi-gcc binary" FORCE)
+endif()
+
+set(CMAKE_C_COMPILER "${{DPC_ARM_GCC}}")
+set(CMAKE_ASM_COMPILER "${{DPC_ARM_GCC}}")
+set(DPC_MCU_FLAGS "{flags}")
+set(CMAKE_C_FLAGS_INIT "${{DPC_MCU_FLAGS}}")
+set(CMAKE_ASM_FLAGS_INIT "${{DPC_MCU_FLAGS}}")
+"""
+
+
+def render_stm32_sources_cmake(cpu_sources: Iterable[str]) -> str:
+    """Generate a drop-in dpck_sources.cmake helper for STM32CubeMX CMake projects."""
+    src_lines = "\n".join(f'    "${{CMAKE_CURRENT_LIST_DIR}}/{src}"' for src in cpu_sources)
+    return f"""# SPDX-License-Identifier: Apache-2.0
+# 在 STM32CubeMX 生成的 CMakeLists.txt 中直接 include() 本文件即可接入 DPCK：
+#   include(dpck/dpck_sources.cmake)
+#   target_sources(${{CMAKE_PROJECT_NAME}} PRIVATE ${{DPCK_SOURCES}})
+#   target_include_directories(${{CMAKE_PROJECT_NAME}} PRIVATE ${{DPCK_INCLUDE_DIRS}})
+set(DPCK_INCLUDE_DIRS "${{CMAKE_CURRENT_LIST_DIR}}/include")
+set(DPCK_SOURCES
+{src_lines}
+)
+"""
+
+
+def render_stm32_cmakelists(
+    project_name: str,
+    cpu_sources: Iterable[str],
+    cortex_m_core: str,
+    *,
+    include_starter: bool,
+) -> str:
+    """Generate a standalone & embeddable CMakeLists.txt for STM32 / ARM Cortex-M."""
+    flags, _, desc = cortex_m_compiler_flags(cortex_m_core)
+    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    starter_block = ""
+    if include_starter:
+        starter_block = f"""
+add_library({project_name}_app STATIC src/dpck_stm32_app.c)
+target_include_directories({project_name}_app PUBLIC "${{CMAKE_CURRENT_SOURCE_DIR}}/src")
+target_link_libraries({project_name}_app PUBLIC dpck)
+set_target_properties({project_name}_app PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_compile_options({project_name}_app PRIVATE -Wall -Wextra -fno-math-errno -ffp-contract=off)
+"""
+
+    return f"""# SPDX-License-Identifier: Apache-2.0
+# 由 DPCK Studio 自动生成的 ARM Cortex-M / STM32 工程（{desc}）
+# 支持：1) 独立构建 libdpck.a；2) 直接 add_subdirectory() 接入 STM32CubeMX / VS Code CMake 工程
+cmake_minimum_required(VERSION 3.20)
+project({project_name} C)
+
+set(DPCK_SOURCES
+{src_lines}
+)
+
+add_library(dpck STATIC ${{DPCK_SOURCES}})
+add_library(dpck::dpck ALIAS dpck)
+target_include_directories(dpck PUBLIC "${{CMAKE_CURRENT_SOURCE_DIR}}/dpck/include")
+set_target_properties(dpck PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+
+# 若作为顶层独立工程构建且未显式指定工具链，自动追加目标 MCU 硬浮点选项
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(dpck PRIVATE
+        -Wall
+        -Wextra
+        -fno-common
+        -fno-math-errno
+        -ffp-contract=off
+        -ffunction-sections
+        -fdata-sections
+    )
+    target_link_libraries(dpck PUBLIC m)
+endif()
+# 参考 MCU 架构标志：{flags}
+{starter_block}"""
+
+
+def render_stm32_app_h(project_name: str, summary: ConfigSummary) -> str:
+    """Render a HAL-agnostic starter header for STM32 CubeIDE / CubeMX / Keil / IAR."""
+    return f"""/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpck_stm32_app.h
+ *  @brief {project_name} - 由 DPCK Studio 自动生成的 STM32 / ARM Cortex-M 算法接入封装。
+ *  @details 目标：{summary.platform_label}，配置哈希：{summary.config_hash[:12]}。
+ *           本文件不依赖任何 STM32 HAL 头文件，可直接集成到 CubeIDE / CubeMX / Keil / IAR 工程。
+ */
+#ifndef DPCK_STM32_APP_H
+#define DPCK_STM32_APP_H
+
+#include "dpck.h"
+
+#ifdef __cplusplus
+extern "C" {{
+#endif
+
+/** @brief 初始化 DPCK 控制算法（在 main() 外设启动前调用）。 */
+dpc_status_t dpck_stm32_init(void);
+
+/** @brief 快速中断步进入口（放入 HRTIM / TIM1 / ADC 注入采样 ISR 中调用）。 */
+DPC_RAMFUNC dpc_f32_t dpck_stm32_fast_isr_step(dpc_f32_t ref, dpc_f32_t fbk);
+
+#ifdef __cplusplus
+}}
+#endif
+#endif
+"""
+
+
+def render_stm32_app_c(project_name: str, summary: ConfigSummary) -> str:
+    """Render a zero-warning, HAL-agnostic starter C wrapper for STM32 / Cortex-M."""
+    return f"""/* SPDX-License-Identifier: Apache-2.0 */
+/** @file dpck_stm32_app.c
+ *  @brief {project_name} - STM32 / ARM Cortex-M ({summary.cortex_m_core or "M4F"}) 控制环接入模板。
+ *  @details
+ *    推荐接入方式：
+ *      1. 在 CubeMX 生成的 main.c USER CODE BEGIN 2 区域调用 dpck_stm32_init()；
+ *      2. 在 HAL_ADCEx_InjectedConvCpltCallback() 或 TIM1/HRTIM 中断中调用 dpck_stm32_fast_isr_step()；
+ *      3. 开启 DPC_RAMFUNC 时，STM32CubeIDE 默认链接脚本会自动将 .RamFunc 段搬运至 RAM/CCMRAM/ITCM 加速；
+ *      4. 若需实测精确 CPU 周期，可启用 ARM CoreSight DWT->CYCCNT 计数器。
+ */
+#include "dpck_stm32_app.h"
+
+static volatile uint32_t  s_dpck_version = 0u;
+static volatile dpc_f32_t s_dpck_last_u  = 0.0f;
+#if DPC_CFG_MOD_PI
+static dpc_pi_f32_t       s_dpck_pi;
+#endif
+
+dpc_status_t dpck_stm32_init(void)
+{{
+    s_dpck_version = dpc_version_get();
+    (void)dpc_config_hash();
+    if (s_dpck_version == 0u)
+    {{
+        return DPC_ERR_STATE;
+    }}
+
+#if DPC_CFG_MOD_PI
+    const dpc_pi_cfg_f32_t pi_cfg = {{0.5f, 200.0f, 5.0e-5f, -1.0f, 1.0f}};
+    return dpc_pi_init_f32(&s_dpck_pi, &pi_cfg);
+#else
+    return DPC_OK;
+#endif
+}}
+
+DPC_RAMFUNC dpc_f32_t dpck_stm32_fast_isr_step(dpc_f32_t ref, dpc_f32_t fbk)
+{{
+#if DPC_CFG_MOD_PI
+    const dpc_f32_t err = ref - fbk;
+    const dpc_f32_t u   = dpc_pi_run_f32(&s_dpck_pi, err);
+#else
+    const dpc_f32_t u = ref - fbk;
+#endif
+    s_dpck_last_u = u;
+    return u;
+}}
+"""
+
+
+def render_stm32_keil_iar_guide(project_name: str, summary: ConfigSummary) -> str:
+    """Generate exact source/include/flag checklist for Keil MDK-ARM (AC6) and IAR EWARM."""
+    flags, _, desc = cortex_m_compiler_flags(summary.cortex_m_core)
+    src_block = "\n".join(f"  dpck/{s}" for s in summary.cpu_sources)
+    return (
+        f"================================================================\n"
+        f"  DPCK Keil MDK-ARM (AC6) / IAR EWARM 集成清单 ({project_name})\n"
+        f"================================================================\n"
+        f"目标内核：{desc}\n"
+        f"GCC 参考标志：{flags}\n\n"
+        f"[1] Include Paths (头文件搜索路径)\n"
+        f"  dpck/include\n"
+        f"  src  (如使用 dpck_stm32_app.h)\n\n"
+        f"[2] 编译器关键选项\n"
+        f"  • 语言标准：C99 (--c99 / -std=c99)\n"
+        f"  • 硬件浮点：务必启用 Hard-Float ABI（Keil: Use Single/Double Precision FPU；IAR: VFPv4/VFPv5）\n"
+        f"  • 字符编码：UTF-8\n"
+        f"  • 推荐优化：-O2 或 -O3，关闭 errno（-fno-math-errno）\n\n"
+        f"[3] 需要加入编译组的源文件列表（共 {len(summary.cpu_sources)} 个）\n"
+        f"{src_block}\n"
+    )
+
+
+def render_stm32_build_bat(project_name: str, arm_gcc: Path | None) -> str:
+    """Double-click batch script to cross-compile libdpck.a with arm-none-eabi-gcc (pure ASCII)."""
+    explicit = f'set "ARM_GCC={arm_gcc}"\n' if arm_gcc else 'set "ARM_GCC="\n'
+    return (
+        "@echo off\n"
+        "setlocal\n"
+        f"echo ======================================================\n"
+        f"echo   DPCK Studio - ARM Cortex-M Library Builder ({project_name})\n"
+        f"echo ======================================================\n"
+        + explicit
+        + 'if not exist "%ARM_GCC%" (\n'
+        '    for /f "delims=" %%I in (\'where arm-none-eabi-gcc.exe 2^>nul\') do set "ARM_GCC=%%I"\n'
+        ")\n"
+        'if not exist "%ARM_GCC%" (\n'
+        "    echo [ERROR] arm-none-eabi-gcc.exe not found in PATH.\n"
+        "    echo Please install Arm GNU Toolchain or STM32CubeIDE and retry.\n"
+        "    pause\n"
+        "    exit /b 1\n"
+        ")\n"
+        'set "GEN_ARG="\n'
+        "where ninja >nul 2>&1 && set \"GEN_ARG=-G Ninja\"\n"
+        'if "%GEN_ARG%"=="" where mingw32-make >nul 2>&1 && set "GEN_ARG=-G \\"MinGW Makefiles\\""\n'
+        'cmake -S "%~dp0." -B "%~dp0build" %GEN_ARG% -DCMAKE_BUILD_TYPE=Release '
+        '-DCMAKE_TOOLCHAIN_FILE="%~dp0cmake/arm-cortex-m.cmake" -DDPC_ARM_GCC="%ARM_GCC%"\n'
+        "if errorlevel 1 (\n"
+        "    echo [ERROR] CMake configure failed.\n"
+        "    pause\n"
+        "    exit /b 1\n"
+        ")\n"
+        'cmake --build "%~dp0build"\n'
+        "if errorlevel 1 (\n"
+        "    echo [ERROR] Build failed.\n"
+        "    pause\n"
+        "    exit /b 1\n"
+        ")\n"
+        "echo.\n"
+        'echo [SUCCESS] Built static library under: %~dp0build\n'
+        "pause\n"
+    )
+
+
 def render_host_cmakelists(
     project_name: str,
     cpu_sources: Iterable[str],
@@ -706,6 +963,37 @@ def render_open_guide_zh(
             "   - Miscellaneous 编译选项确认开启：-std=c99\n"
             "   - Libraries 中添加数学库：m\n"
             "3. 在代码中 #include \"dpck.h\" 即可使用。\n"
+        )
+    elif export_kind == "stm32_cmake":
+        flags, _, desc = cortex_m_compiler_flags(summary.cortex_m_core)
+        body = (
+            f"【目标芯片与内核】{desc}\n"
+            f"推荐编译选项：{flags}\n\n"
+            "【方式一：集成到 STM32CubeIDE 工程（推荐，已预置 UTF-8 编码配置）】\n"
+            "1. 将本目录下的 dpck/（以及可选的 src/dpck_stm32_app.c/.h）复制到您的 STM32CubeIDE 工程目录；\n"
+            "2. 右键工程 -> Properties -> C/C++ Build -> Settings：\n"
+            "   - MCU GCC Compiler -> Include paths 添加：../dpck/include（与 ../src）\n"
+            "   - MCU Settings 确认 Floating-point unit 与 Floating-point ABI 选择 Hardware implementation (-mfloat-abi=hard)\n"
+            "   - MCU GCC Compiler -> General 确认语言标准为 ISO C99 (-std=gnu99 或 -std=c99)\n"
+            "   - MCU GCC Linker -> Libraries 确认已包含数学库 m\n"
+            "3. 若需统一 UTF-8 编码，可参考本目录 .settings/org.eclipse.core.resources.prefs（或在工程属性 Resource 中设为 UTF-8）；\n"
+            "4. 在 main.c 中 #include \"dpck_stm32_app.h\"，初始化阶段调用 dpck_stm32_init()，快环 ISR 调用 dpck_stm32_fast_isr_step()。\n\n"
+            "【方式二：集成到 STM32CubeMX + CMake / VS Code / CLion 工程】\n"
+            "• 方式 A（子目录静态库）：在主工程 CMakeLists.txt 中添加：\n"
+            f"    add_subdirectory({project_name})\n"
+            "    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE dpck::dpck)\n"
+            "• 方式 B（直接引入源码清单）：\n"
+            "    include(dpck/dpck_sources.cmake)\n"
+            "    target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${DPCK_SOURCES})\n"
+            "    target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${DPCK_INCLUDE_DIRS})\n"
+            "• 方式 C（独立交叉编译 libdpck.a）：双击 build_lib.bat，或运行：\n"
+            "    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/arm-cortex-m.cmake\n"
+            "    cmake --build build\n\n"
+            "【方式三：Keil MDK-ARM (AC6) / IAR EWARM】\n"
+            "• 详见本目录 keil_iar/dpck_keil_iar_filelist.txt，已列出全部头文件路径、编译选项与裁剪后源文件清单。\n\n"
+            "【高频控制优化提示】\n"
+            "• 若已开启 DPC_RAMFUNC（默认段名 .RamFunc），STM32CubeIDE 链接脚本会自动将热点函数搬运到 SRAM/CCMRAM/ITCM 执行；\n"
+            "• 真实功率板务必独立配置 TIM1/HRTIM 硬件死区与 BKIN/BKIN2 硬件故障刹车保护。\n"
         )
     elif export_kind == "host_cmake":
         body = (

@@ -57,6 +57,7 @@ class ConfigSummary:
     platform: str
     platform_label: str
     zynq_core: str
+    cortex_m_core: str
     trig_backend: str
     trig_backend_label: str
     enable_f64: bool
@@ -165,6 +166,32 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         "CPU1 运行 DAB / LLC 控制。",
         15,
     ),
+    # ARM Cortex-M (STM32G4 / F4 / H7)
+    "cortex_m4f_m3_defconfig": (
+        "【推荐】STM32G4 / F4 全量版（Cortex-M4F 单精度 + POLY + .RamFunc）",
+        "适合 STM32G474 / STM32F407 等数字电源与电机控制 MCU：全量算法，f32 单精度零软件模拟。",
+        1,
+    ),
+    "cortex_m7f_m3_defconfig": (
+        "【推荐】STM32H7 全量版（Cortex-M7F 双精度 FPU + f64 + .RamFunc）",
+        "适合 STM32H743 / STM32H723 等高端 MCU：启用硬件 FPv5-D16 双精度，默认开启 f32 + f64。",
+        2,
+    ),
+    "cortex_m4f_defconfig": (
+        "STM32G4 / F4 精简入门版（仅核心 PI + POLY）",
+        "体积极小，适合按需勾选模块的入门工程。",
+        3,
+    ),
+    "cortex_m4f_foc_defconfig": (
+        "STM32G4 / F4 电机 FOC 专项（FOC + SMO + MTPA/FW + BLDC + Q15/Q31）",
+        "面向永磁同步与无刷电机驱动，包含浮点 FOC、无感滑模观测器与定点 Q15/Q31 模块。",
+        4,
+    ),
+    "cortex_m4f_power_defconfig": (
+        "STM32G4 / F4 数字电源专项（Buck + PFC + DAB + LLC + FSM）",
+        "面向数字电源拓扑，集成同步 Buck、图腾柱 PFC、DAB 移相、LLC 谐振与状态机。",
+        5,
+    ),
     # Host PC
     "host_m3_defconfig": (
         "【推荐】PC 主机全量版（全量模块 + f64 双精度）",
@@ -259,6 +286,8 @@ def discover_presets(platform: str | None = None) -> list[PresetInfo]:
                 plat = "f2837xs"
             elif name.startswith("zynq7000"):
                 plat = "zynq7000"
+            elif name.startswith("cortex_m"):
+                plat = "cortex_m"
             elif name.startswith("host"):
                 plat = "host"
             else:
@@ -355,6 +384,35 @@ class StudioSession:
         self.summary = self._summarize(kconf)
         return self.summary
 
+    def apply_symbol_overrides(self, overrides: dict[str, str]) -> ConfigSummary:
+        """Apply quick Kconfig symbol changes directly from Studio UI and regenerate manifests."""
+        if not self.dotconfig.is_file():
+            raise FileNotFoundError("当前会话尚未加载任何配置")
+        cli = load_dpc_kconfig_module()
+        kconf = cli.new_config()
+        kconf.load_config(str(self.dotconfig))
+        for sym_name, val in overrides.items():
+            sym = kconf.syms.get(sym_name)
+            if sym is None:
+                raise ValueError(f"未知 Kconfig 符号：{sym_name}")
+            if sym.choice is not None and val == "y":
+                for peer in sym.choice.syms:
+                    if peer is not sym:
+                        peer.unset_value()
+            sym.set_value(val)
+        cli.verify(kconf)
+        cli.generate(kconf, self.work_dir)
+        kconf.write_config(str(self.dotconfig), save_old=False)
+        self.summary = self._summarize(kconf)
+        return self.summary
+
+    def read_autoconf_text(self) -> str:
+        """Return generated dpc_autoconf.h contents for quick preview."""
+        hdr = self.work_dir / "generated" / "L0" / "core" / "dpc_autoconf.h"
+        if not hdr.is_file():
+            return "/* 尚未生成 dpc_autoconf.h */"
+        return hdr.read_text(encoding="utf-8")
+
     def save_defconfig(self, target_path: Path) -> Path:
         """Save current configuration as a minimal canonical defconfig file."""
         if not self.dotconfig.is_file():
@@ -410,14 +468,29 @@ class StudioSession:
         if values.get("PLATFORM_F2837XS"):
             platform = "f2837xs"
             zynq_core = ""
+            cortex_m_core = ""
             platform_label = "TI TMS320F28377S (C28x)"
         elif values.get("PLATFORM_ZYNQ7000"):
             platform = "zynq7000"
             zynq_core = "CPU1" if values.get("CORE_CPU1") else "CPU0"
+            cortex_m_core = ""
             platform_label = f"Xilinx Zynq-7000 (Cortex-A9 {zynq_core})"
+        elif values.get("PLATFORM_CORTEX_M"):
+            platform = "cortex_m"
+            zynq_core = ""
+            if values.get("CORTEX_M_M7F_DP"):
+                cortex_m_core = "M7F_DP"
+                platform_label = "ARM Cortex-M7F DP (STM32H7)"
+            elif values.get("CORTEX_M_M7F_SP"):
+                cortex_m_core = "M7F_SP"
+                platform_label = "ARM Cortex-M7F SP (STM32F7)"
+            else:
+                cortex_m_core = "M4F"
+                platform_label = "ARM Cortex-M4F (STM32G4 / F4)"
         else:
             platform = "host"
             zynq_core = ""
+            cortex_m_core = ""
             platform_label = "PC 主机 (Host)"
 
         if values.get("BACKEND_TRIG_TMU"):
@@ -465,6 +538,8 @@ class StudioSession:
         warnings: list[str] = []
         if platform == "f2837xs" and values.get("ENABLE_F64"):
             warnings.append("F28377S 为 32 位单精度 FPU32，开启 f64 将回退软件双精度，建议仅在需要时开启。")
+        if platform == "cortex_m" and cortex_m_core != "M7F_DP" and values.get("ENABLE_F64"):
+            warnings.append("当前 Cortex-M 内核为单精度 FPU，开启 f64 将使用软件双精度模拟；STM32H7 请切换至 M7F DP。")
         if values.get("ENABLE_CLA") and not cla_sources:
             warnings.append("已开启 CLA1 支持，但尚未勾选具体 CLA 算法模块（CLA_MOD_PI / CLA_MOD_FOC_CURRENT）。")
 
@@ -472,6 +547,7 @@ class StudioSession:
             platform=platform,
             platform_label=platform_label,
             zynq_core=zynq_core,
+            cortex_m_core=cortex_m_core,
             trig_backend=trig_backend,
             trig_backend_label=trig_backend_label,
             enable_f64=bool(values.get("ENABLE_F64")),

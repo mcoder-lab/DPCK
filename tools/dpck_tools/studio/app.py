@@ -18,7 +18,9 @@ from dpck_tools.studio import STUDIO_VERSION
 from dpck_tools.studio.exporters import (
     ExportRequest,
     ExportResult,
+    detect_arm_gcc,
     detect_cmake,
+    detect_environment_report,
     detect_ti_cgt,
     detect_xsct,
     export_project,
@@ -33,12 +35,14 @@ from dpck_tools.studio.session import (
     load_preferences,
     save_preferences,
 )
+from dpck_tools.studio.templates import sanitize_project_name
 
 
 EXPORT_FORMATS: list[tuple[str, str]] = [
     ("ccs", "TI CCS 12.x 自包含工程 (.projectspec) — 导入即编"),
     ("vitis_ws", "Xilinx Vitis 完整工作空间（调用 xsct + .xsa，直接打开即用）"),
     ("vitis_portable", "Xilinx Vitis 便携源码包（无 .xsa / 双击脚本生成）"),
+    ("stm32_cmake", "ARM Cortex-M / STM32 工程包（CubeIDE / CMake / Keil / IAR 通用）"),
     ("host_cmake", "PC 主机独立 CMake 工程（VS Code / CLion / VS 直接打开）"),
     ("generic", "通用纯裁剪源码包（include + src + 清单，适合集成已有工程）"),
 ]
@@ -49,14 +53,24 @@ EXPORT_KIND_BY_LABEL = {label: kind for kind, label in EXPORT_FORMATS}
 DEFAULT_PROJECT_NAMES = {
     "f2837xs": "dpck_f28377s_app",
     "zynq7000": "dpck_zynq7000_app",
+    "cortex_m": "dpck_stm32_app",
     "host": "dpck_host_app",
 }
 
 DEFAULT_EXPORT_FOR_PLATFORM = {
     "f2837xs": "ccs",
     "zynq7000": "vitis_ws",
+    "cortex_m": "stm32_cmake",
     "host": "host_cmake",
 }
+
+CORTEX_M_CORE_OPTIONS: list[tuple[str, str]] = [
+    ("CORTEX_M_M4F", "Cortex-M4F (STM32G4 / F4)"),
+    ("CORTEX_M_M7F_DP", "Cortex-M7F 双精度 (STM32H7)"),
+    ("CORTEX_M_M7F_SP", "Cortex-M7F 单精度 (STM32F7)"),
+]
+CORTEX_M_LABEL_BY_SYM = dict(CORTEX_M_CORE_OPTIONS)
+CORTEX_M_SYM_BY_LABEL = {lbl: sym for sym, lbl in CORTEX_M_CORE_OPTIONS}
 
 
 def _enable_hidpi() -> None:
@@ -115,7 +129,7 @@ class DPCKStudioApp:
 
         # Load initial platform & preset.
         initial_platform = self.prefs.get("last_platform", "f2837xs")
-        if initial_platform not in ("f2837xs", "zynq7000", "host"):
+        if initial_platform not in ("f2837xs", "zynq7000", "cortex_m", "host"):
             initial_platform = "f2837xs"
         self._select_platform(initial_platform, load_default=True)
 
@@ -125,14 +139,14 @@ class DPCKStudioApp:
     def _setup_window(self) -> None:
         self.root.title(f"DPCK Studio v{STUDIO_VERSION} — 可视化配置与工程导出")
         self.root.configure(bg=self.BG_MAIN)
-        self.root.minsize(860, 780)
+        self.root.minsize(920, 820)
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        win_w = min(960, max(880, int(screen_w * 0.62)))
-        win_h = min(920, max(850, int(screen_h * 0.85)))
-        win_h = min(win_h, max(720, screen_h - 60))
+        win_w = min(1020, max(940, int(screen_w * 0.65)))
+        win_h = min(960, max(880, int(screen_h * 0.88)))
+        win_h = min(win_h, max(760, screen_h - 50))
         pos_x = max(20, (screen_w - win_w) // 2)
-        pos_y = max(12, (screen_h - win_h) // 2)
+        pos_y = max(10, (screen_h - win_h) // 2)
         self.root.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
 
     def _setup_styles(self) -> None:
@@ -154,13 +168,23 @@ class DPCKStudioApp:
         default_out = self.prefs.get("export_parent_dir") or str(ROOT / "build" / "studio_exports")
         detected_xsct = self.prefs.get("xsct_path") or (str(detect_xsct()) if detect_xsct() else "")
         detected_cgt = self.prefs.get("ti_cgt_root") or (str(detect_ti_cgt()) if detect_ti_cgt() else "")
+        detected_arm_gcc = self.prefs.get("arm_gcc_path") or (str(detect_arm_gcc()) if detect_arm_gcc() else "")
 
         self.var_platform = tk.StringVar(value="f2837xs")
         self.var_preset = tk.StringVar()
         self.var_preset_desc = tk.StringVar(value="")
 
+        # Quick config toggles (synced live with session.summary)
+        self._syncing_quick = False
+        self.var_quick_f64 = tk.BooleanVar(value=False)
+        self.var_quick_ramfunc = tk.BooleanVar(value=False)
+        self.var_quick_cla = tk.BooleanVar(value=False)
+        self.var_quick_zynq_core = tk.StringVar(value="CPU0")
+        self.var_quick_cm_core = tk.StringVar(value=CORTEX_M_LABEL_BY_SYM["CORTEX_M_M4F"])
+
         self.var_export_format = tk.StringVar()
         self.var_project_name = tk.StringVar(value=DEFAULT_PROJECT_NAMES["f2837xs"])
+        self.var_project_name_hint = tk.StringVar(value="✓ 名称有效")
         self.var_export_parent = tk.StringVar(value=default_out)
         self.var_final_path_preview = tk.StringVar(value="")
         self.var_include_starter = tk.BooleanVar(value=True)
@@ -175,14 +199,25 @@ class DPCKStudioApp:
         self.var_xsct_path = tk.StringVar(value=detected_xsct)
         self.var_vitis_auto_build = tk.BooleanVar(value=True)
 
+        # STM32 / Cortex-M options
+        self.var_stm32_verify = tk.BooleanVar(value=False)
+        self.var_arm_gcc = tk.StringVar(value=detected_arm_gcc)
+
         # Host options
         self.var_host_verify = tk.BooleanVar(value=False)
+
+        # Recent export path
+        self.last_export_dir: Path | None = (
+            Path(self.prefs["last_export_dir"])
+            if self.prefs.get("last_export_dir")
+            else None
+        )
 
         # Status
         self.var_status = tk.StringVar(value="就绪：可直接使用推荐模板导出，或点击「打开图形化配置窗口」自定义模块。")
 
         self.var_export_format.trace_add("write", lambda *_: self._update_final_path_preview())
-        self.var_project_name.trace_add("write", lambda *_: self._update_final_path_preview())
+        self.var_project_name.trace_add("write", lambda *_: self._on_project_name_changed())
         self.var_export_parent.trace_add("write", lambda *_: self._update_final_path_preview())
 
     def _make_card(self, parent: tk.Widget, step_num: str, title: str, subtitle: str) -> tk.Frame:
@@ -264,7 +299,7 @@ class DPCKStudioApp:
 
     def _build_ui(self) -> None:
         # Header banner
-        banner = tk.Frame(self.root, bg="#16325C", padx=18, pady=12)
+        banner = tk.Frame(self.root, bg="#16325C", padx=18, pady=11)
         banner.pack(fill="x")
         tk.Label(
             banner,
@@ -275,14 +310,37 @@ class DPCKStudioApp:
         ).pack(side="left")
         tk.Label(
             banner,
-            text="可视化 Kconfig 裁剪配置  ·  一键导出 TI CCS / Xilinx Vitis / CMake 工程",
+            text="可视化 Kconfig 裁剪  ·  一键导出 CCS / Vitis / STM32 / CMake",
             bg="#16325C",
             fg="#C8DCF8",
             font=(self.font_family, 9),
         ).pack(side="left", padx=(14, 0), pady=(3, 0))
 
+        banner_tools = tk.Frame(banner, bg="#16325C")
+        banner_tools.pack(side="right")
+        for txt, cmd in (
+            ("🔧 工具链检测", self._on_show_toolchain_dialog),
+            ("👁 预览 autoconf.h", self._on_show_autoconf_dialog),
+            ("📂 上次导出", self._on_open_last_export),
+        ):
+            tk.Button(
+                banner_tools,
+                text=txt,
+                command=cmd,
+                bg="#23477B",
+                fg="#EEF5FF",
+                activebackground="#2E5B9A",
+                activeforeground="#FFFFFF",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                font=(self.font_family, 8),
+                padx=9,
+                pady=4,
+            ).pack(side="left", padx=(6, 0))
+
         # Scrollable-friendly main body
-        body = tk.Frame(self.root, bg=self.BG_MAIN, padx=16, pady=12)
+        body = tk.Frame(self.root, bg=self.BG_MAIN, padx=16, pady=10)
         body.pack(fill="both", expand=True)
 
         # ---- Step 1: Platform & Preset ----
@@ -294,6 +352,7 @@ class DPCKStudioApp:
         plat_specs = [
             ("f2837xs", "TI F28377S (CCS)\nC28x + FPU32 + TMU0 + CLA1"),
             ("zynq7000", "Xilinx Zynq-7000 (Vitis)\nCortex-A9 裸机 CPU0 / CPU1"),
+            ("cortex_m", "STM32 / Cortex-M (CubeIDE)\nG4 / F4 (M4F) · H7 (M7F)"),
             ("host", "PC 主机仿真 (CMake)\nWindows / Linux C99 仿真"),
         ]
         for idx, (pid, label) in enumerate(plat_specs):
@@ -391,9 +450,13 @@ class DPCKStudioApp:
         self.btn_view_mods.pack(side="right")
 
         self.lbl_sum_warn = tk.Label(
-            right_col, text="", bg="#F8FAFD", fg=self.WARN, font=(self.font_family, 8), anchor="w", wraplength=480, justify="left"
+            right_col, text="", bg="#F8FAFD", fg=self.WARN, font=(self.font_family, 8), anchor="w", wraplength=540, justify="left"
         )
         self.lbl_sum_warn.pack(fill="x", pady=(2, 0))
+
+        # Quick-toggle strip inside Step 2 for instant common tweaks without opening guiconfig
+        self.quick_bar = tk.Frame(c2, bg="#F3F7FC", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=6)
+        self.quick_bar.pack(fill="x", pady=(8, 0))
 
         # ---- Step 3: Turnkey Export ----
         c3 = self._make_card(body, "3", "一键导出可直接使用的工程", "自动生成头文件、裁剪源码与 IDE 工程配置")
@@ -420,13 +483,14 @@ class DPCKStudioApp:
         self.entry_project_name = ttk.Entry(name_wrap, textvariable=self.var_project_name, width=30)
         self.entry_project_name.pack(side="left", fill="x", expand=True)
         self.entry_project_name.bind("<KeyRelease>", self._on_project_name_typed)
-        tk.Label(
+        self.lbl_project_name_hint = tk.Label(
             name_wrap,
-            text="  仅用英文/数字/下划线",
+            textvariable=self.var_project_name_hint,
             bg=self.BG_CARD,
-            fg=self.TEXT_MUTED,
+            fg=self.SUCCESS,
             font=(self.font_family, 8),
-        ).pack(side="left")
+        )
+        self.lbl_project_name_hint.pack(side="left", padx=(8, 0))
 
         # Row 2: Parent output folder
         tk.Label(form, text="保存位置：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).grid(row=2, column=0, sticky="w", pady=4)
@@ -586,9 +650,13 @@ class DPCKStudioApp:
 
         self.lbl_sum_platform.configure(text=f"当前平台：{summary.platform_label}")
         prec = "f32 + f64 双精度" if summary.enable_f64 else "f32 单精度"
-        cla = f"已开启 ({len(summary.cla_sources)} 个任务核)" if summary.enable_cla else "未开启"
+        if summary.platform == "f2837xs":
+            accel = f"CLA1：{'已开启 (' + str(len(summary.cla_sources)) + ' 个任务核)' if summary.enable_cla else '未开启'}"
+        else:
+            ram_sec = summary.values.get("SECT_RAMFUNC_NAME") or ".RamFunc"
+            accel = f"快速代码段：{'已开启 (' + str(ram_sec) + ')' if summary.ramfunc_enabled else '关闭'}"
         self.lbl_sum_details.configure(
-            text=f"三角后端：{summary.trig_backend_label}  |  精度：{prec}  |  CLA1：{cla}"
+            text=f"三角后端：{summary.trig_backend_label}  |  精度：{prec}  |  {accel}"
         )
         c = summary.layer_counts
         self.lbl_sum_mods.configure(
@@ -604,6 +672,147 @@ class DPCKStudioApp:
                 text=f"共 {len(summary.cpu_sources)} 个 CPU 源文件 + {len(summary.cla_sources)} 个 CLA 源文件，配置校验通过 ✓",
                 fg=self.SUCCESS,
             )
+        self._rebuild_quick_bar(summary)
+
+    def _rebuild_quick_bar(self, summary: ConfigSummary) -> None:
+        self._syncing_quick = True
+        try:
+            for child in self.quick_bar.winfo_children():
+                child.destroy()
+
+            tk.Label(
+                self.quick_bar,
+                text="快捷开关：",
+                bg="#F3F7FC",
+                fg=self.TEXT_PRIMARY,
+                font=(self.font_family, 8, "bold"),
+            ).pack(side="left", padx=(0, 8))
+
+            self.var_quick_f64.set(summary.enable_f64)
+            tk.Checkbutton(
+                self.quick_bar,
+                text="双精度 f64",
+                variable=self.var_quick_f64,
+                command=self._on_quick_toggle_f64,
+                bg="#F3F7FC",
+                activebackground="#F3F7FC",
+                font=(self.font_family, 8),
+            ).pack(side="left", padx=(0, 10))
+
+            if summary.platform != "host":
+                self.var_quick_ramfunc.set(summary.ramfunc_enabled)
+                ram_sec = summary.values.get("SECT_RAMFUNC_NAME") or (
+                    ".TI.ramfunc" if summary.platform == "f2837xs" else (
+                        ".RamFunc" if summary.platform == "cortex_m" else ".dpc_fast_text"
+                    )
+                )
+                tk.Checkbutton(
+                    self.quick_bar,
+                    text=f"快速代码段 ({ram_sec})",
+                    variable=self.var_quick_ramfunc,
+                    command=self._on_quick_toggle_ramfunc,
+                    bg="#F3F7FC",
+                    activebackground="#F3F7FC",
+                    font=(self.font_family, 8),
+                ).pack(side="left", padx=(0, 10))
+
+            if summary.platform == "cortex_m":
+                tk.Label(
+                    self.quick_bar,
+                    text="MCU 内核：",
+                    bg="#F3F7FC",
+                    fg=self.TEXT_MUTED,
+                    font=(self.font_family, 8),
+                ).pack(side="left", padx=(6, 4))
+                sym_key = (
+                    "CORTEX_M_M7F_DP"
+                    if summary.cortex_m_core == "M7F_DP"
+                    else ("CORTEX_M_M7F_SP" if summary.cortex_m_core == "M7F_SP" else "CORTEX_M_M4F")
+                )
+                self.var_quick_cm_core.set(CORTEX_M_LABEL_BY_SYM[sym_key])
+                cm_combo = ttk.Combobox(
+                    self.quick_bar,
+                    textvariable=self.var_quick_cm_core,
+                    values=[lbl for _, lbl in CORTEX_M_CORE_OPTIONS],
+                    state="readonly",
+                    width=26,
+                )
+                cm_combo.pack(side="left")
+                cm_combo.bind("<<ComboboxSelected>>", self._on_quick_cm_core)
+            elif summary.platform == "zynq7000":
+                tk.Label(
+                    self.quick_bar,
+                    text="Zynq 运行核：",
+                    bg="#F3F7FC",
+                    fg=self.TEXT_MUTED,
+                    font=(self.font_family, 8),
+                ).pack(side="left", padx=(6, 4))
+                self.var_quick_zynq_core.set(summary.zynq_core or "CPU0")
+                for core_name in ("CPU0", "CPU1"):
+                    tk.Radiobutton(
+                        self.quick_bar,
+                        text=core_name,
+                        value=core_name,
+                        variable=self.var_quick_zynq_core,
+                        command=self._on_quick_zynq_core,
+                        bg="#F3F7FC",
+                        activebackground="#F3F7FC",
+                        font=(self.font_family, 8),
+                    ).pack(side="left", padx=(0, 6))
+            elif summary.platform == "f2837xs":
+                self.var_quick_cla.set(summary.enable_cla)
+                tk.Checkbutton(
+                    self.quick_bar,
+                    text="启用 CLA1 协处理器",
+                    variable=self.var_quick_cla,
+                    command=self._on_quick_toggle_cla,
+                    bg="#F3F7FC",
+                    activebackground="#F3F7FC",
+                    font=(self.font_family, 8),
+                ).pack(side="left", padx=(6, 0))
+        finally:
+            self._syncing_quick = False
+
+    def _apply_quick_override(self, overrides: dict[str, str], msg: str) -> None:
+        if self._syncing_quick or self.busy:
+            return
+        try:
+            summary = self.session.apply_symbol_overrides(overrides)
+        except Exception as exc:
+            messagebox.showerror("快捷切换失败", str(exc))
+            if self.session.summary is not None:
+                self._rebuild_quick_bar(self.session.summary)
+            return
+        self._apply_summary(summary)
+        self._refresh_dynamic_options()
+        self.var_status.set(msg)
+        self._append_log(f"快捷配置已更新：{overrides} -> SHA256={summary.config_hash[:12]}")
+
+    def _on_quick_toggle_f64(self) -> None:
+        val = "y" if self.var_quick_f64.get() else "n"
+        self._apply_quick_override({"ENABLE_F64": val}, f"已{'开启' if val == 'y' else '关闭'}双精度 f64 支持。")
+
+    def _on_quick_toggle_ramfunc(self) -> None:
+        val = "y" if self.var_quick_ramfunc.get() else "n"
+        self._apply_quick_override({"SECT_RAMFUNC_ENABLE": val}, f"已{'开启' if val == 'y' else '关闭'}快速代码段 DPC_RAMFUNC。")
+
+    def _on_quick_toggle_cla(self) -> None:
+        val = "y" if self.var_quick_cla.get() else "n"
+        overrides = {"ENABLE_CLA": val}
+        if val == "n":
+            overrides["CLA_MOD_PI"] = "n"
+            overrides["CLA_MOD_FOC_CURRENT"] = "n"
+        self._apply_quick_override(overrides, f"已{'开启' if val == 'y' else '关闭'} F28377S CLA1 协处理器。")
+
+    def _on_quick_zynq_core(self) -> None:
+        core = self.var_quick_zynq_core.get()
+        sym = "CORE_CPU1" if core == "CPU1" else "CORE_CPU0"
+        self._apply_quick_override({sym: "y"}, f"已切换 Zynq-7000 目标核为 {core}。")
+
+    def _on_quick_cm_core(self, _event=None) -> None:
+        sym = CORTEX_M_SYM_BY_LABEL.get(self.var_quick_cm_core.get(), "CORTEX_M_M4F")
+        overrides = {sym: "y", "ENABLE_F64": "y" if sym == "CORTEX_M_M7F_DP" else "n"}
+        self._apply_quick_override(overrides, f"已切换 Cortex-M 内核为 {self.var_quick_cm_core.get()}。")
 
     def _current_export_kind(self) -> str:
         return EXPORT_KIND_BY_LABEL.get(self.var_export_format.get(), "generic")
@@ -622,6 +831,8 @@ class DPCKStudioApp:
                 mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 CCS 工程需在第 1 步切换到 TI F28377S。"
             elif kind in ("vitis_ws", "vitis_portable") and summary.platform != "zynq7000":
                 mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 Vitis 工程需在第 1 步切换到 Xilinx Zynq-7000。"
+            elif kind == "stm32_cmake" and summary.platform != "cortex_m":
+                mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 STM32 / Cortex-M 工程需在第 1 步切换到 STM32 / Cortex-M。"
             elif kind == "host_cmake" and summary.platform != "host":
                 mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 PC CMake 工程需在第 1 步切换到 PC 主机。"
 
@@ -718,6 +929,31 @@ class DPCKStudioApp:
                 anchor="w",
             ).grid(row=0, column=0, columnspan=3, sticky="w")
 
+        elif kind == "stm32_cmake":
+            ttk.Checkbutton(
+                self.dynamic_frame,
+                text="导出后自动调用本机 arm-none-eabi-gcc + CMake 交叉试编译验证 libdpck.a",
+                variable=self.var_stm32_verify,
+            ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 4))
+
+            tk.Label(self.dynamic_frame, text="arm-none-eabi-gcc：", bg="#F8FAFD", fg=self.TEXT_PRIMARY).grid(
+                row=1, column=0, sticky="w"
+            )
+            ttk.Entry(self.dynamic_frame, textvariable=self.var_arm_gcc).grid(
+                row=1, column=1, sticky="ew", padx=(6, 6)
+            )
+            self._make_secondary_button(self.dynamic_frame, "浏览...", self._on_browse_arm_gcc).grid(
+                row=1, column=2, sticky="e"
+            )
+            hint = (
+                "已自动检测到 arm-none-eabi-gcc（含 STM32CubeIDE 内置工具链），可直接勾选交叉验证。"
+                if self.var_arm_gcc.get()
+                else "未自动检测到 arm-none-eabi-gcc，不影响导出工程包（含 CubeIDE UTF-8 配置、CMake、Keil/IAR 清单）。"
+            )
+            tk.Label(self.dynamic_frame, text=hint, bg="#F8FAFD", fg=self.TEXT_MUTED, font=(self.font_family, 8)).grid(
+                row=2, column=1, columnspan=2, sticky="w", padx=(6, 0), pady=(3, 0)
+            )
+
         elif kind == "host_cmake":
             cmake_found = detect_cmake() is not None
             ttk.Checkbutton(
@@ -811,6 +1047,19 @@ class DPCKStudioApp:
     def _on_project_name_typed(self, _event=None) -> None:
         self._custom_project_name = True
 
+    def _on_project_name_changed(self) -> None:
+        self._update_final_path_preview()
+        raw = self.var_project_name.get()
+        try:
+            sanitize_project_name(raw)
+            self.var_project_name_hint.set("✓ 名称有效")
+            if hasattr(self, "lbl_project_name_hint"):
+                self.lbl_project_name_hint.configure(fg=self.SUCCESS)
+        except ValueError as exc:
+            self.var_project_name_hint.set(f"✕ {exc}")
+            if hasattr(self, "lbl_project_name_hint"):
+                self.lbl_project_name_hint.configure(fg=self.DANGER)
+
     def _on_import_config(self) -> None:
         if self.busy:
             return
@@ -900,6 +1149,16 @@ class DPCKStudioApp:
         if chosen:
             self.var_ti_cgt.set(chosen)
 
+    def _on_browse_arm_gcc(self) -> None:
+        initial = str(Path(self.var_arm_gcc.get()).parent) if self.var_arm_gcc.get().strip() else "C:\\ST"
+        chosen = filedialog.askopenfilename(
+            title="选择 arm-none-eabi-gcc 编译器",
+            initialdir=initial,
+            filetypes=[("ARM GCC", "arm-none-eabi-gcc.exe arm-none-eabi-gcc"), ("所有文件", "*.*")],
+        )
+        if chosen:
+            self.var_arm_gcc.set(chosen)
+
     def _on_export_click(self) -> None:
         if self.busy:
             return
@@ -927,7 +1186,11 @@ class DPCKStudioApp:
         verify_build = (
             self.var_ccs_verify.get()
             if kind == "ccs"
-            else (self.var_host_verify.get() if kind == "host_cmake" else False)
+            else (
+                self.var_stm32_verify.get()
+                if kind == "stm32_cmake"
+                else (self.var_host_verify.get() if kind == "host_cmake" else False)
+            )
         )
 
         request = ExportRequest(
@@ -941,6 +1204,7 @@ class DPCKStudioApp:
             xsct_path=Path(self.var_xsct_path.get().strip()) if self.var_xsct_path.get().strip() else None,
             vitis_auto_build=self.var_vitis_auto_build.get(),
             ti_cgt_root=Path(self.var_ti_cgt.get().strip()) if self.var_ti_cgt.get().strip() else None,
+            arm_gcc_path=Path(self.var_arm_gcc.get().strip()) if self.var_arm_gcc.get().strip() else None,
         )
 
         self._persist_preferences()
@@ -979,6 +1243,8 @@ class DPCKStudioApp:
                     self._append_log(payload)
                     messagebox.showerror("配置窗口异常", payload)
                 elif kind == "export_ok":
+                    self.last_export_dir = payload.output_dir
+                    self._persist_preferences()
                     self._set_busy(False, f"导出成功：{payload.output_dir}")
                     self._show_export_success_dialog(payload)
                 elif kind == "export_err":
@@ -1011,6 +1277,15 @@ class DPCKStudioApp:
         layer_var = tk.StringVar(value="全部")
         for lyr in ("全部", "L1", "L2", "L3", "CLA"):
             ttk.Radiobutton(top, text=lyr, value=lyr, variable=layer_var).pack(side="left", padx=4)
+
+        def copy_includes() -> None:
+            incs = [f'#include "{m.header}"' for m in summary.enabled_modules if m.header]
+            text = '#include "dpck.h"\n\n/* 或者按需单独包含以下已选头文件： */\n' + "\n".join(incs) + "\n"
+            dlg.clipboard_clear()
+            dlg.clipboard_append(text)
+            messagebox.showinfo("已复制", f"已复制 {len(incs)} 个模块头文件 #include 清单到剪贴板。", parent=dlg)
+
+        self._make_secondary_button(top, "📋 复制 #include", copy_includes).pack(side="right")
 
         frame = tk.Frame(dlg, bg=self.BG_MAIN, padx=12, pady=(0, 12))
         frame.pack(fill="both", expand=True)
@@ -1143,6 +1418,84 @@ class DPCKStudioApp:
         txt.insert("1.0", guide_text)
         txt.configure(state="disabled")
 
+    def _on_show_toolchain_dialog(self) -> None:
+        rows = detect_environment_report()
+        dlg = tk.Toplevel(self.root)
+        dlg.title("本机工具链检测")
+        dlg.geometry("680x280")
+        dlg.configure(bg=self.BG_CARD)
+        dlg.transient(self.root)
+
+        wrap = tk.Frame(dlg, bg=self.BG_CARD, padx=16, pady=14)
+        wrap.pack(fill="both", expand=True)
+        tk.Label(
+            wrap,
+            text="本机编译器与 IDE 工具链自动扫描结果（未检测到不影响源码包导出）",
+            bg=self.BG_CARD,
+            fg=self.TEXT_PRIMARY,
+            font=(self.font_family, 10, "bold"),
+            anchor="w",
+        ).pack(fill="x", pady=(0, 10))
+
+        for name, detail, ok in rows:
+            row = tk.Frame(wrap, bg="#F8FAFD", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=6)
+            row.pack(fill="x", pady=(0, 6))
+            tk.Label(
+                row,
+                text="● 已就绪" if ok else "○ 未发现",
+                bg="#F8FAFD",
+                fg=self.SUCCESS if ok else self.TEXT_MUTED,
+                font=(self.font_family, 8, "bold"),
+                width=9,
+                anchor="w",
+            ).pack(side="left")
+            tk.Label(
+                row,
+                text=name,
+                bg="#F8FAFD",
+                fg=self.TEXT_PRIMARY,
+                font=(self.font_family, 9, "bold"),
+                width=26,
+                anchor="w",
+            ).pack(side="left")
+            tk.Label(
+                row,
+                text=detail,
+                bg="#F8FAFD",
+                fg=self.TEXT_MUTED,
+                font=("Consolas" if ok else self.font_family, 8),
+                anchor="w",
+            ).pack(side="left", fill="x", expand=True)
+
+    def _on_show_autoconf_dialog(self) -> None:
+        text = self.session.read_autoconf_text()
+        dlg = tk.Toplevel(self.root)
+        dlg.title("当前生成的 L0/core/dpc_autoconf.h 预览")
+        dlg.geometry("720x500")
+        dlg.transient(self.root)
+
+        top = tk.Frame(dlg, bg=self.BG_MAIN, padx=10, pady=6)
+        top.pack(fill="x")
+        tk.Label(top, text="以下内容将在导出工程时自动写入 dpck/include/L0/core/dpc_autoconf.h", bg=self.BG_MAIN, fg=self.TEXT_MUTED).pack(side="left")
+
+        def copy_all() -> None:
+            dlg.clipboard_clear()
+            dlg.clipboard_append(text)
+            messagebox.showinfo("已复制", "已复制 dpc_autoconf.h 全文到剪贴板。", parent=dlg)
+
+        self._make_secondary_button(top, "📋 复制全文", copy_all).pack(side="right")
+
+        box = scrolledtext.ScrolledText(dlg, font=("Consolas", 9), padx=10, pady=8, wrap="none")
+        box.pack(fill="both", expand=True)
+        box.insert("1.0", text)
+        box.configure(state="disabled")
+
+    def _on_open_last_export(self) -> None:
+        if self.last_export_dir is not None and self.last_export_dir.exists():
+            _open_in_file_manager(self.last_export_dir)
+        else:
+            messagebox.showinfo("暂无记录", "尚未导出过工程，或上次导出目录已不存在。")
+
     def _persist_preferences(self) -> None:
         self.prefs.update(
             {
@@ -1151,6 +1504,8 @@ class DPCKStudioApp:
                 "xsa_path": self.var_xsa_path.get().strip(),
                 "xsct_path": self.var_xsct_path.get().strip(),
                 "ti_cgt_root": self.var_ti_cgt.get().strip(),
+                "arm_gcc_path": self.var_arm_gcc.get().strip(),
+                "last_export_dir": str(self.last_export_dir) if self.last_export_dir else "",
             }
         )
         save_preferences(self.prefs)

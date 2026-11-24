@@ -25,6 +25,13 @@ from dpck_tools.studio.templates import (
     render_host_main_c,
     render_open_guide_zh,
     render_open_vitis_bat,
+    render_stm32_app_c,
+    render_stm32_app_h,
+    render_stm32_build_bat,
+    render_stm32_cmakelists,
+    render_stm32_keil_iar_guide,
+    render_stm32_sources_cmake,
+    render_stm32_toolchain_cmake,
     render_vitis_main_c,
     render_vitis_portable_bat,
     render_vitis_tcl,
@@ -41,7 +48,7 @@ CCS_CCXML_TEMPLATE = ROOT / "examples" / "ccs_f28377s" / "targetConfigs" / "TMS3
 class ExportRequest:
     """User export parameters collected from the Studio UI."""
 
-    export_kind: str  # "ccs" | "vitis_ws" | "vitis_portable" | "host_cmake" | "generic"
+    export_kind: str  # "ccs" | "vitis_ws" | "vitis_portable" | "stm32_cmake" | "host_cmake" | "generic"
     project_name: str
     output_dir: Path
     include_starter: bool = True
@@ -53,6 +60,8 @@ class ExportRequest:
     vitis_auto_build: bool = True
     # TI CCS options
     ti_cgt_root: Path | None = None
+    # ARM Cortex-M / STM32 options
+    arm_gcc_path: Path | None = None
 
 
 @dataclass
@@ -151,9 +160,66 @@ def detect_ti_cgt() -> Path | None:
     return None
 
 
+def detect_arm_gcc() -> Path | None:
+    """Auto-detect arm-none-eabi-gcc (PATH, STM32CubeIDE plugins, Arm GNU Toolchain)."""
+    exe = "arm-none-eabi-gcc.exe" if sys.platform == "win32" else "arm-none-eabi-gcc"
+    env_gcc = os.environ.get("DPC_ARM_GCC")
+    if env_gcc:
+        cand = Path(env_gcc)
+        try:
+            if cand.is_file():
+                return cand
+        except OSError:
+            pass
+
+    found = shutil.which(exe) or shutil.which("arm-none-eabi-gcc")
+    if found:
+        return Path(found)
+
+    if sys.platform == "win32":
+        win_patterns = [
+            ("C:\\ST", f"STM32CubeIDE*\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*\\tools\\bin\\{exe}"),
+            ("D:\\ST", f"STM32CubeIDE*\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*\\tools\\bin\\{exe}"),
+            ("C:\\Program Files (x86)\\Arm GNU Toolchain arm-none-eabi", f"*\\bin\\{exe}"),
+            ("C:\\Program Files\\Arm GNU Toolchain arm-none-eabi", f"*\\bin\\{exe}"),
+            ("C:\\Program Files (x86)\\GNU Arm Embedded Toolchain", f"*\\bin\\{exe}"),
+            ("D:\\embed", f"*arm-none-eabi*\\bin\\{exe}"),
+        ]
+        for root_str, pat in win_patterns:
+            for cand in _safe_glob(Path(root_str), pat):
+                try:
+                    if cand.is_file():
+                        return cand
+                except OSError:
+                    continue
+    else:
+        for base in (Path("/opt/arm-gnu-toolchain"), Path("/opt/st")):
+            for cand in _safe_glob(base, f"**/bin/{exe}"):
+                try:
+                    if cand.is_file():
+                        return cand
+                except OSError:
+                    continue
+    return None
+
+
 def detect_cmake() -> Path | None:
     found = shutil.which("cmake")
     return Path(found) if found else None
+
+
+def detect_environment_report() -> list[tuple[str, str, bool]]:
+    """Return human-readable local toolchain detection status rows."""
+    cgt = detect_ti_cgt()
+    xsct = detect_xsct()
+    arm_gcc = detect_arm_gcc()
+    cmake = detect_cmake()
+    return [
+        ("TI C2000 CGT (cl2000)", str(cgt) if cgt else "未检测到（不影响导出 .projectspec）", cgt is not None),
+        ("Xilinx Vitis (xsct)", str(xsct) if xsct else "未检测到（可导出便携源码包）", xsct is not None),
+        ("ARM GNU GCC (arm-none-eabi-gcc)", str(arm_gcc) if arm_gcc else "未检测到（不影响导出 STM32 工程包）", arm_gcc is not None),
+        ("CMake", str(cmake) if cmake else "未检测到", cmake is not None),
+    ]
 
 
 def _write_utf8(path: Path, text: str, *, newline: str = "\n") -> None:
@@ -364,6 +430,79 @@ def _verify_ccs_build(
         return detail
 
 
+def _verify_stm32_cmake_build(
+    project_dir: Path,
+    project_name: str,
+    arm_gcc: Path,
+    *,
+    include_starter: bool,
+    log: LogFn,
+) -> str:
+    """Cross-compile exported ARM Cortex-M CMake project with arm-none-eabi-gcc."""
+    cmake = detect_cmake()
+    if cmake is None:
+        raise FileNotFoundError("未在本机 PATH 中找到 cmake，无法执行 Cortex-M 交叉试编译验证")
+    if not arm_gcc.is_file():
+        raise FileNotFoundError(f"指定的 arm-none-eabi-gcc 不存在：{arm_gcc}")
+
+    with tempfile.TemporaryDirectory(prefix="dpck-stm32-verify-") as tmp:
+        bdir = Path(tmp) / "build"
+        cfg_cmd = [
+            str(cmake),
+            "-S",
+            str(project_dir),
+            "-B",
+            str(bdir),
+            "-DCMAKE_BUILD_TYPE=Release",
+            f"-DCMAKE_TOOLCHAIN_FILE={project_dir / 'cmake' / 'arm-cortex-m.cmake'}",
+            f"-DDPC_ARM_GCC={arm_gcc.resolve()}",
+        ]
+        if _can_run_exe("ninja"):
+            cfg_cmd.extend(["-G", "Ninja"])
+        elif sys.platform == "win32" and _can_run_exe("mingw32-make"):
+            cfg_cmd.extend(["-G", "MinGW Makefiles"])
+
+        log("Cortex-M CMake 配置验证：" + " ".join(cfg_cmd))
+        rc = _run_streaming(cfg_cmd, cwd=project_dir, log=log)
+        if rc != 0:
+            raise RuntimeError(f"Cortex-M CMake 配置失败（退出码 {rc}）")
+
+        bld_cmd = [str(cmake), "--build", str(bdir)]
+        log("Cortex-M 交叉编译验证：" + " ".join(bld_cmd))
+        rc = _run_streaming(bld_cmd, cwd=project_dir, log=log)
+        if rc != 0:
+            raise RuntimeError(f"Cortex-M 交叉编译失败（退出码 {rc}）")
+
+        lib_path = bdir / "libdpck.a"
+        if not lib_path.is_file():
+            candidates = list(bdir.rglob("libdpck.a"))
+            if not candidates:
+                raise RuntimeError("交叉编译完成但未找到 libdpck.a 产物")
+            lib_path = candidates[0]
+
+        size_note = f"libdpck.a ({lib_path.stat().st_size:,} 字节)"
+        arm_size = arm_gcc.with_name(arm_gcc.name.replace("gcc", "size"))
+        if arm_size.is_file():
+            try:
+                proc = subprocess.run(
+                    [str(arm_size), "-t", str(lib_path)],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if proc.returncode == 0:
+                    totals = [ln.strip() for ln in proc.stdout.splitlines() if "(TOTALS)" in ln]
+                    if totals:
+                        parts = totals[-1].split()
+                        if len(parts) >= 3:
+                            size_note = f"text={parts[0]}B, data={parts[1]}B, bss={parts[2]}B"
+            except OSError:
+                pass
+        app_note = f" + {project_name}_app" if include_starter else ""
+        return f"arm-none-eabi-gcc 交叉编译验证通过（libdpck.a{app_note}，{size_note}）"
+
+
 def _verify_host_cmake_build(project_dir: Path, project_name: str, *, include_starter: bool, log: LogFn) -> str:
     """Configure and build an exported Host CMake project inside a temporary directory."""
     cmake = detect_cmake()
@@ -419,6 +558,11 @@ def export_project(
             f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
             "不能直接导出 Zynq-7000 Vitis 工程。\n请先在步骤 1 切换到 Zynq-7000 或在 guiconfig 中切换目标平台。"
         )
+    if kind == "stm32_cmake" and summary.platform != "cortex_m":
+        raise ValueError(
+            f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
+            "不能直接导出 STM32 / ARM Cortex-M 工程。\n请先在步骤 1 切换到 STM32 / Cortex-M 平台。"
+        )
     if kind == "host_cmake" and summary.platform != "host":
         raise ValueError(
             f"当前 Kconfig 配置的目标平台是「{summary.platform_label}」，"
@@ -431,6 +575,8 @@ def export_project(
         return _export_vitis_workspace(session, summary, project_name, dest, request, emit)
     if kind == "vitis_portable":
         return _export_vitis_portable(session, summary, project_name, dest, request, emit)
+    if kind == "stm32_cmake":
+        return _export_stm32_cmake(session, summary, project_name, dest, request, emit)
     if kind == "host_cmake":
         return _export_host_cmake(session, summary, project_name, dest, request, emit)
     if kind == "generic":
@@ -633,6 +779,89 @@ def _export_vitis_portable(
         cpu_source_count=len(summary.cpu_sources),
         cla_source_count=0,
         header_count=len(headers) + 1,
+    )
+
+
+def _export_stm32_cmake(
+    session: StudioSession,
+    summary: ConfigSummary,
+    project_name: str,
+    dest: Path,
+    request: ExportRequest,
+    log: LogFn,
+) -> ExportResult:
+    _prepare_output_dir(dest, request.overwrite)
+    log(f"正在导出 ARM Cortex-M / STM32 工程「{project_name}」到：{dest}")
+
+    arm_gcc = request.arm_gcc_path or detect_arm_gcc()
+
+    with tempfile.TemporaryDirectory(prefix=".dpck-stm32-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "proj"
+        headers = _copy_dpck_subset(session, summary, stage / "dpck")
+        _write_utf8(stage / ".settings" / "org.eclipse.core.resources.prefs", ECLIPSE_UTF8_PROJECT_PREFS)
+        _write_utf8(
+            stage / "cmake" / "arm-cortex-m.cmake",
+            render_stm32_toolchain_cmake(summary.cortex_m_core),
+        )
+        _write_utf8(
+            stage / "dpck" / "dpck_sources.cmake",
+            render_stm32_sources_cmake(summary.cpu_sources),
+        )
+        _write_utf8(
+            stage / "CMakeLists.txt",
+            render_stm32_cmakelists(
+                project_name,
+                summary.cpu_sources,
+                summary.cortex_m_core,
+                include_starter=request.include_starter,
+            ),
+        )
+        if request.include_starter:
+            _write_utf8(stage / "src" / "dpck_stm32_app.h", render_stm32_app_h(project_name, summary))
+            _write_utf8(stage / "src" / "dpck_stm32_app.c", render_stm32_app_c(project_name, summary))
+
+        _write_utf8(
+            stage / "keil_iar" / "dpck_keil_iar_filelist.txt",
+            render_stm32_keil_iar_guide(project_name, summary),
+        )
+        _write_utf8(
+            stage / "build_lib.bat",
+            render_stm32_build_bat(project_name, arm_gcc),
+            newline="\r\n",
+        )
+
+        verified = False
+        verify_detail = ""
+        if request.verify_build:
+            if arm_gcc is None:
+                raise FileNotFoundError(
+                    "已勾选「arm-none-eabi-gcc 交叉试编译验证」，但未检测到编译器，请手动选择路径或取消勾选。"
+                )
+            verify_detail = _verify_stm32_cmake_build(
+                stage,
+                project_name,
+                arm_gcc,
+                include_starter=request.include_starter,
+                log=log,
+            )
+            verified = True
+
+        guide_text = render_open_guide_zh("stm32_cmake", project_name, summary, dest, verify_detail)
+        _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        stage.rename(dest)
+
+    log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
+    return ExportResult(
+        export_kind="stm32_cmake",
+        project_name=project_name,
+        output_dir=dest,
+        guide_path=dest / "如何打开本工程.txt",
+        guide_text=guide_text,
+        cpu_source_count=len(summary.cpu_sources),
+        cla_source_count=0,
+        header_count=len(headers) + 1,
+        verified=verified,
+        verify_detail=verify_detail,
     )
 
 

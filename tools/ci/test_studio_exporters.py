@@ -27,7 +27,7 @@ from dpck_tools.studio.templates import sanitize_project_name  # noqa: E402
 
 class StudioExporterTests(unittest.TestCase):
     def test_preset_discovery_and_defaults(self):
-        for plat in ("f2837xs", "zynq7000", "host"):
+        for plat in ("f2837xs", "zynq7000", "cortex_m", "host"):
             presets = discover_presets(plat)
             self.assertTrue(presets, f"expected presets for {plat}")
             default = default_preset_for_platform(plat)
@@ -173,6 +173,59 @@ class StudioExporterTests(unittest.TestCase):
             app_prefs = ws_dir / "my_zynq_app" / ".settings" / "org.eclipse.core.resources.prefs"
             self.assertIn("encoding=UTF-8", ws_prefs.read_text(encoding="utf-8"))
             self.assertIn("encoding/<project>=UTF-8", app_prefs.read_text(encoding="utf-8"))
+
+    def test_stm32_cortex_m4f_and_m7f_export_and_quick_overrides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            session = StudioSession(tmp_path / "session")
+            summary_m4 = session.load_config_file(ROOT / "configs" / "cortex_m4f_m3_defconfig")
+            self.assertEqual(summary_m4.platform, "cortex_m")
+            self.assertEqual(summary_m4.cortex_m_core, "M4F")
+            self.assertFalse(summary_m4.enable_f64)
+            self.assertIn("port/cortex_m/dpc_barrier.c", summary_m4.cpu_sources)
+            self.assertIn("#define DPC_CFG_PLATFORM_CORTEX_M 1", session.read_autoconf_text())
+
+            out_m4 = tmp_path / "stm32g4_out"
+            res_m4 = export_project(
+                session,
+                ExportRequest(
+                    export_kind="stm32_cmake",
+                    project_name="my_stm32g4_app",
+                    output_dir=out_m4,
+                    include_starter=True,
+                ),
+            )
+            self.assertEqual(res_m4.output_dir, out_m4.resolve())
+            tc_m4 = (out_m4 / "cmake" / "arm-cortex-m.cmake").read_text(encoding="utf-8")
+            self.assertIn("-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard", tc_m4)
+            prefs = out_m4 / ".settings" / "org.eclipse.core.resources.prefs"
+            self.assertIn("encoding/<project>=UTF-8", prefs.read_text(encoding="utf-8"))
+            self.assertTrue((out_m4 / "src" / "dpck_stm32_app.c").is_file())
+            self.assertTrue((out_m4 / "src" / "dpck_stm32_app.h").is_file())
+            self.assertTrue((out_m4 / "dpck" / "dpck_sources.cmake").is_file())
+            self.assertTrue((out_m4 / "keil_iar" / "dpck_keil_iar_filelist.txt").is_file())
+            self.assertTrue((out_m4 / "build_lib.bat").is_file())
+            self.assertEqual(list((out_m4 / "dpck" / "include").rglob("*_f64.h")), [])
+
+            # Quick override switch to Cortex-M7F DP (STM32H7) + f64
+            summary_m7 = session.apply_symbol_overrides({"CORTEX_M_M7F_DP": "y", "ENABLE_F64": "y"})
+            self.assertEqual(summary_m7.cortex_m_core, "M7F_DP")
+            self.assertTrue(summary_m7.enable_f64)
+
+            out_m7 = tmp_path / "stm32h7_out"
+            export_project(
+                session,
+                ExportRequest(
+                    export_kind="stm32_cmake",
+                    project_name="my_stm32h7_app",
+                    output_dir=out_m7,
+                    include_starter=False,
+                ),
+            )
+            tc_m7 = (out_m7 / "cmake" / "arm-cortex-m.cmake").read_text(encoding="utf-8")
+            self.assertIn("-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard", tc_m7)
+            self.assertFalse((out_m7 / "src" / "dpck_stm32_app.c").exists())
+            self.assertTrue(list((out_m7 / "dpck" / "include").rglob("*_f64.h")))
 
     def test_host_cmake_export_and_real_compile_run(self):
         with tempfile.TemporaryDirectory() as tmp:
