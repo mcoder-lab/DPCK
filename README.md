@@ -196,12 +196,16 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 - **Documentation Hub**: [docs/INDEX.md](docs/INDEX.md)
 - **User Manual**: [Architecture](docs/manual/01_architecture.md) · [Module Catalog](docs/manual/02_modules_catalog.md) · [Configuration & Integration](docs/manual/03_configuration_and_integration.md) · [C Examples](docs/manual/04_usage_examples.md) · [IDE Examples & Debug Tools](docs/manual/05_examples_and_debug_tools.md) · [L1/L2 Reference](docs/manual/06_l1_l2_algorithm_reference.md) · [L3 Applications](docs/manual/07_l3_application_reference.md) · [Benchmarks](docs/manual/08_performance_benchmarks.md)
 - **Porting & Verification**: [Zynq-7000 Porting](docs/porting/zynq7000.md) · [TI F28377S Porting](docs/porting/f2837xs.md) · [Zynq-7020 Board Report](docs/verification/zynq7020_ps_board.md) · [Offline Design & Python Bindings](docs/verification/design_and_bindings.md) · [MISRA Deviations](docs/verification/misra_deviations.md)
-- **Maintainer Specs & Roadmap**: [Engineering Decisions](docs/spec/DPCK_Decisions.md) · [Coding Standard](docs/spec/DPCK_Coding_Standard.md) · [Development Roadmap](docs/development/l0_l2_roadmap.md) · [Changelog](CHANGELOG.md)
+- **Engineering Specs & Policy**: [Engineering Decisions](docs/spec/DPCK_Decisions.md) · [Coding Standard](docs/spec/DPCK_Coding_Standard.md) · [Kconfig Design](docs/spec/DPCK_Kconfig.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ---
 
-## Contributing & License
+## Contributing, Contact & License
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request.
+Contributions, bug reports, and new platform ports are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request.
+
+- **Email**: [271604202@qq.com](mailto:271604202@qq.com)
+- **WeChat**: `13279456217` *(technical exchange, custom silicon ports & collaboration)*
+- **Issues**: [GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
 
 Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution details.

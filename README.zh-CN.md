@@ -196,12 +196,16 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 - **文档总入口**：[docs/INDEX.md](docs/INDEX.md)
 - **用户手册**：[架构原则](docs/manual/01_architecture.md) · [模块全览](docs/manual/02_modules_catalog.md) · [配置与集成](docs/manual/03_configuration_and_integration.md) · [C 编程实战](docs/manual/04_usage_examples.md) · [示例与调试](docs/manual/05_examples_and_debug_tools.md) · [L1/L2 算法详解](docs/manual/06_l1_l2_algorithm_reference.md) · [L3 应用详解](docs/manual/07_l3_application_reference.md) · [性能基准](docs/manual/08_performance_benchmarks.md)
 - **平台移植与验证**：[Zynq-7000 移植](docs/porting/zynq7000.md) · [F28377S 移植](docs/porting/f2837xs.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与 Python 仿真](docs/verification/design_and_bindings.md) · [MISRA 偏离台账](docs/verification/misra_deviations.md)
-- **维护者规范与路线**：[工程决策](docs/spec/DPCK_Decisions.md) · [编码规范](docs/spec/DPCK_Coding_Standard.md) · [开发路线归档](docs/development/l0_l2_roadmap.md) · [更新日志](CHANGELOG.md)
+- **工程规范与策略**：[设计决策 D1–D13](docs/spec/DPCK_Decisions.md) · [C99 编码规范](docs/spec/DPCK_Coding_Standard.md) · [Kconfig 体系规范](docs/spec/DPCK_Kconfig.md) · [安全策略](SECURITY.md) · [更新日志](CHANGELOG.md)
 
 ---
 
-## 参与贡献与开源协议
+## 联系作者、参与贡献与开源协议
 
-欢迎提交 Issue 与 Pull Request！贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+欢迎提交 Issue、Pull Request，也欢迎电力电子与电机控制同行交流合作！贡献前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+- **微信**：`13279456217`（技术交流、芯片移植与合作咨询）
+- **邮箱**：[271604202@qq.com](mailto:271604202@qq.com)
+- **问题反馈**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
 
 本项目基于 [Apache License 2.0](LICENSE) 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
