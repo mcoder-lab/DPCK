@@ -94,8 +94,10 @@ DPC_FORCE_INLINE dpc_q15_t dpc_sub_q15(dpc_q15_t a, dpc_q15_t b)
 /** @brief Q15 舍入饱和乘法（Q15 * Q15 -> Q15）。 */
 DPC_FORCE_INLINE dpc_q15_t dpc_mul_q15(dpc_q15_t a, dpc_q15_t b)
 {
+    const int32_t half    = (int32_t)16384;
+    const int32_t scale   = (int32_t)32768L;
     const int32_t prod    = (int32_t)a * (int32_t)b;
-    const int32_t rounded = (prod >= 0) ? ((prod + 16384L) / 32768L) : -((-prod + 16384L) / 32768L);
+    const int32_t rounded = (prod >= 0) ? ((prod + half) / scale) : -((-prod + half) / scale);
     return dpc_sat_q15(rounded);
 }
 
@@ -154,11 +156,13 @@ void dpc_trig_sincos_q15(uint16_t angle_u16, dpc_sincos_q15_t *out);
 DPC_FORCE_INLINE void dpc_clarke_q15(dpc_q15_t ia, dpc_q15_t ib, dpc_ab_q15_t *ab)
 {
     DPC_ASSERT(ab != NULL);
-    const int32_t sum  = (int32_t)ia + 2L * (int32_t)ib;
-    const int32_t prod = sum * (int32_t)DPC_Q15_INV_SQRT3;
-    const int32_t beta = (prod >= 0) ? ((prod + 16384L) / 32768L) : -((-prod + 16384L) / 32768L);
-    ab->alpha          = ia;
-    ab->beta           = dpc_sat_q15(beta);
+    const int32_t half  = (int32_t)16384;
+    const int32_t scale = (int32_t)32768L;
+    const int32_t sum   = (int32_t)ia + (int32_t)2 * (int32_t)ib;
+    const int32_t prod  = sum * (int32_t)DPC_Q15_INV_SQRT3;
+    const int32_t beta  = (prod >= 0) ? ((prod + half) / scale) : -((-prod + half) / scale);
+    ab->alpha           = ia;
+    ab->beta            = dpc_sat_q15(beta);
 }
 
 /** @brief Q15 Park 变换：d = α·cos + β·sin，q = -α·sin + β·cos。
@@ -169,10 +173,12 @@ DPC_FORCE_INLINE void dpc_clarke_q15(dpc_q15_t ia, dpc_q15_t ib, dpc_ab_q15_t *a
 DPC_FORCE_INLINE void dpc_park_q15(const dpc_ab_q15_t *ab, const dpc_sincos_q15_t *sc, dpc_dq_q15_t *dq)
 {
     DPC_ASSERT((ab != NULL) && (sc != NULL) && (dq != NULL));
+    const int32_t half  = (int32_t)16384;
+    const int32_t scale = (int32_t)32768L;
     const int32_t d_num = (int32_t)ab->alpha * (int32_t)sc->cos + (int32_t)ab->beta * (int32_t)sc->sin;
     const int32_t q_num = -(int32_t)ab->alpha * (int32_t)sc->sin + (int32_t)ab->beta * (int32_t)sc->cos;
-    const int32_t d_val = (d_num >= 0) ? ((d_num + 16384L) / 32768L) : -((-d_num + 16384L) / 32768L);
-    const int32_t q_val = (q_num >= 0) ? ((q_num + 16384L) / 32768L) : -((-q_num + 16384L) / 32768L);
+    const int32_t d_val = (d_num >= 0) ? ((d_num + half) / scale) : -((-d_num + half) / scale);
+    const int32_t q_val = (q_num >= 0) ? ((q_num + half) / scale) : -((-q_num + half) / scale);
     dq->d               = dpc_sat_q15(d_val);
     dq->q               = dpc_sat_q15(q_val);
 }
@@ -185,10 +191,12 @@ DPC_FORCE_INLINE void dpc_park_q15(const dpc_ab_q15_t *ab, const dpc_sincos_q15_
 DPC_FORCE_INLINE void dpc_inv_park_q15(const dpc_dq_q15_t *dq, const dpc_sincos_q15_t *sc, dpc_ab_q15_t *ab)
 {
     DPC_ASSERT((dq != NULL) && (sc != NULL) && (ab != NULL));
+    const int32_t half  = (int32_t)16384;
+    const int32_t scale = (int32_t)32768L;
     const int32_t a_num = (int32_t)dq->d * (int32_t)sc->cos - (int32_t)dq->q * (int32_t)sc->sin;
     const int32_t b_num = (int32_t)dq->d * (int32_t)sc->sin + (int32_t)dq->q * (int32_t)sc->cos;
-    const int32_t a_val = (a_num >= 0) ? ((a_num + 16384L) / 32768L) : -((-a_num + 16384L) / 32768L);
-    const int32_t b_val = (b_num >= 0) ? ((b_num + 16384L) / 32768L) : -((-b_num + 16384L) / 32768L);
+    const int32_t a_val = (a_num >= 0) ? ((a_num + half) / scale) : -((-a_num + half) / scale);
+    const int32_t b_val = (b_num >= 0) ? ((b_num + half) / scale) : -((-b_num + half) / scale);
     ab->alpha           = dpc_sat_q15(a_val);
     ab->beta            = dpc_sat_q15(b_val);
 }

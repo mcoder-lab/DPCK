@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="224" viewBox="0 0 1200 224" role="img" aria-label="DPCK Digital Power Conversion Kit">
+  <defs>
+    <pattern id="grid-light" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#E2E8F0"/>
+    </pattern>
+    <linearGradient id="brand-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="wave-light" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#0D9488" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="220" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="220" rx="16" fill="url(#grid-light)" opacity="0.85"/>
+
+  <!-- Subtle 3-phase vector decorative motif on right -->
+  <g transform="translate(918, 10)" opacity="0.85">
+    <path d="M 0 88 Q 48 18, 96 88 T 192 88 T 264 88" fill="none" stroke="#2563EB" stroke-width="2.2" opacity="0.32"/>
+    <path d="M 0 88 Q 48 158, 96 88 T 192 88 T 264 88" fill="none" stroke="#0D9488" stroke-width="2.2" opacity="0.28"/>
+    <!-- SVPWM Hexagon -->
+    <polygon points="184,32 230,58 230,112 184,138 138,112 138,58" fill="none" stroke="#93C5FD" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <circle cx="184" cy="85" r="44" fill="none" stroke="#5EEAD4" stroke-width="1.2" opacity="0.6"/>
+    <line x1="184" y1="85" x2="218" y2="60" stroke="url(#brand-light)" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="218" cy="60" r="4.5" fill="#0D9488"/>
+    <circle cx="184" cy="85" r="3.5" fill="#0F172A"/>
+  </g>
+
+  <!-- Brand Emblem -->
+  <rect x="44" y="46" width="82" height="82" rx="18" fill="url(#brand-light)"/>
+  <polygon points="85,58 108,71 108,97 85,110 62,97 62,71" fill="none" stroke="#FFFFFF" stroke-width="2.5" opacity="0.9"/>
+  <path d="M 67 89 C 74 71, 82 71, 85 84 C 88 97, 96 97, 103 79" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Title & Tagline -->
+  <text x="148" y="88" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.5" fill="#0F172A">DPCK</text>
+  <rect x="278" y="58" width="66" height="26" rx="13" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+  <text x="311" y="75" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="12.5" font-weight="700" fill="#1D4ED8">v1.5.0</text>
+  <text x="360" y="82" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500" fill="#475569">Digital Power Conversion Kit</text>
+
+  <text x="148" y="128" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="400" fill="#475569">Vendor-independent, deterministic C99 real-time control library for digital power electronics &amp; motor drives.</text>
+
+  <!-- Metric Pills -->
+  <rect x="148" y="160" width="110" height="28" rx="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/><text x="203" y="178" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#1D4ED8">117 Modules</text><rect x="268" y="160" width="239" height="28" rx="14" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1"/><text x="387" y="178" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#0F766E">Zero malloc · Hard Real-Time</text><rect x="516" y="160" width="170" height="28" rx="14" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/><text x="602" y="178" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#6D28D9">f32 / f64 / Q15-Q31</text><rect x="697" y="160" width="330" height="28" rx="14" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1"/><text x="862" y="178" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#B45309">TI F2837x · Zynq · STM32 Cortex-M · Host</text><rect x="1037" y="160" width="102" height="28" rx="14" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1"/><text x="1088" y="178" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#15803D">Apache-2.0</text>
+</svg>

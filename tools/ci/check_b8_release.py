@@ -27,7 +27,7 @@ def invoke(*args, env=None):
     return proc.stdout
 
 
-APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE")
+APP_COMMON_MODS = ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE", "MOD_APP_COMMON")
 APP_POWER_EXT_MODS = ("APP_FSBB", "APP_BUCK_IL", "APP_PSFB", "APP_INV_1PH", "APP_VSG_PCS")
 APP_ENERGY_VIENNA_MODS = ("APP_MPPT", "APP_CHARGER", "APP_BIDIR_DCDC", "APP_VIENNA_PFC")
 APP_MOTOR_EXT_MODS = ("APP_MC_MTPA_FW", "APP_MC_SERVO", "APP_MC_HFI", "APP_MC_BLDC")
@@ -91,6 +91,42 @@ def run_zynq(kconf_mod, args):
             print(f"PASS B8 Zynq {core}: {count} L1/L2 + M3 + f64 built"
                   + (" & QEMU verified" if (core == "CORE_CPU0" and args.qemu) else "")
                   + size_info, flush=True)
+
+
+def run_cortex_m(kconf_mod, args):
+    if not args.arm_gcc:
+        sys.exit("--arm-gcc is required for cortex-m target")
+    arm_gcc = Path(args.arm_gcc).resolve()
+    arm_size = arm_gcc.with_name(arm_gcc.name.replace("gcc", "size"))
+    variants = (
+        ("m4f", "cmake/toolchains/arm-cortex-m4f-none-eabi.cmake",
+         ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "M3", "ENABLE_F64=n")),
+        ("m7f", "cmake/toolchains/arm-cortex-m7f-none-eabi.cmake",
+         ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "M3", "ENABLE_F64")),
+    )
+    with tempfile.TemporaryDirectory(prefix="dpck-b8-cortexm-") as tmp:
+        base = Path(tmp)
+        for tag, tc_rel, syms in variants:
+            d = base / tag
+            d.mkdir()
+            cfg_file, count = write_full_config(kconf_mod, d, "PLATFORM_CORTEX_M", syms)
+            build = d / "build"
+            invoke(
+                "cmake", "-S", ROOT, "-B", build, "-G", args.generator,
+                f"-DDPC_CONFIG_FILE={cfg_file}",
+                "-DCMAKE_BUILD_TYPE=Release",
+                f"-DCMAKE_TOOLCHAIN_FILE={ROOT / tc_rel}",
+                f"-DDPC_ARM_GCC={arm_gcc}",
+            )
+            invoke("cmake", "--build", build, "--parallel", "4")
+            lib_file = build / "lib/libdpck.a"
+            if not lib_file.is_file():
+                raise AssertionError(f"missing Cortex-M {tag} artifact: {lib_file}")
+            size_info = ""
+            if arm_size.is_file():
+                size_out = invoke(arm_size, "-t", lib_file)
+                size_info = "\n" + "\n".join(size_out.strip().splitlines()[-3:])
+            print(f"PASS B8 Cortex-M ({tag}): {count} L1/L2 + M3 built{size_info}", flush=True)
 
 
 def run_f2837xs(kconf_mod, args):
@@ -247,8 +283,11 @@ def run_analyzer(kconf_mod, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=("zynq", "f2837xs", "msvc", "install", "host-full", "analyzer"),
-                        required=True)
+    parser.add_argument(
+        "--target",
+        choices=("zynq", "cortex-m", "f2837xs", "msvc", "install", "host-full", "analyzer"),
+        required=True,
+    )
     parser.add_argument("--generator", default="MinGW Makefiles")
     parser.add_argument("--msvc-generator", default="Visual Studio 16 2019")
     parser.add_argument("--arm-gcc", default="")
@@ -261,6 +300,8 @@ def main():
     kconf_mod = load_kconfig()
     if args.target == "zynq":
         run_zynq(kconf_mod, args)
+    elif args.target == "cortex-m":
+        run_cortex_m(kconf_mod, args)
     elif args.target == "f2837xs":
         run_f2837xs(kconf_mod, args)
     elif args.target == "msvc":

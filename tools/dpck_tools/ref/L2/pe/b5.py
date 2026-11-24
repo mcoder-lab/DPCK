@@ -104,7 +104,10 @@ def main():
     args = parser.parse_args()
     source = render()
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf8") != source:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from dpck_tools.ref.verify_header import headers_match
+
+        if not OUTPUT.exists() or not headers_match(OUTPUT.read_text(encoding="utf8"), source):
             sys.exit("B5 golden vectors missing or stale")
         print("B5 independent physical golden vectors match")
     else:

@@ -6,12 +6,12 @@ config PREC_F32
 
 config ENABLE_F64
     bool "启用 L1/L2 CPU 双精度算法"
-    default y if PLATFORM_ZYNQ7000
+    default y if PLATFORM_ZYNQ7000 || CORTEX_M_M7F_DP
     default n
     help
       开启后同时编译 L1/L2 的 f64 CPU 双精度算法。
-      Zynq 使用硬件双精度，主机可按需开启。
-      F28377S 只有 FPU32，手动启用会使用软件模拟 double，
+      Zynq 与 STM32H7 (Cortex-M7F DP) 具备硬件双精度，主机可按需开启。
+      F28377S 与 Cortex-M4F (STM32G4/F4) 仅支持单精度 FPU，手动启用会使用软件模拟 double，
       严禁在快速 ISR/CLA 中使用双精度热点算法。
 
 config SAFE_DENORMAL

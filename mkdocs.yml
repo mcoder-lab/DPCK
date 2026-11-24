@@ -1,0 +1,74 @@
+site_name: DPCK — Digital Power Conversion Kit
+site_description: Vendor-independent, zero-allocation C99 real-time control library for digital power electronics and motor drives.
+site_url: https://mcoder-lab.github.io/DPCK/
+repo_url: https://github.com/mcoder-lab/DPCK
+repo_name: mcoder-lab/DPCK
+docs_dir: docs
+
+theme:
+  name: material
+  language: zh
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: 切换深色模式
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: 切换浅色模式
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - 首页导航: index.md
+  - 用户手册:
+      - 1. 架构与设计原则: manual/01_architecture.md
+      - 2. 模块功能全览 (L0-L3): manual/02_modules_catalog.md
+      - 3. 配置裁剪与工程集成: manual/03_configuration_and_integration.md
+      - 4. C 语言编程实战: manual/04_usage_examples.md
+      - 5. 示例工程与调试工具: manual/05_examples_and_debug_tools.md
+      - 6. L1/L2 算法详解: manual/06_l1_l2_algorithm_reference.md
+      - 7. L3 框架与应用详解: manual/07_l3_application_reference.md
+      - 8. 离线设计与仿真: verification/design_and_bindings.md
+      - 9. 性能基准: manual/08_performance_benchmarks.md
+  - L3 专题设计:
+      - L3 公共运行框架: algorithms/L3/app/common.md
+      - 电源拓扑扩展: algorithms/L3/app/power_ext.md
+      - 新能源与 Vienna 整流: algorithms/L3/app/energy_vienna.md
+      - 电机与工业伺服: algorithms/L3/app/motor_ext.md
+      - 并联 PI 控制: algorithms/L2/ctrl/controller/pi.md
+  - 移植与验证:
+      - ARM Cortex-M (STM32) 移植: porting/cortex_m.md
+      - Zynq-7000 移植指南: porting/zynq7000.md
+      - TI F28377S 移植指南: porting/f2837xs.md
+      - Zynq-7020 实板报告: verification/zynq7020_ps_board.md
+      - MISRA C:2012 偏离声明: verification/misra_deviations.md
+  - 工程规范:
+      - 设计决策 D1-D14: spec/DPCK_Decisions.md
+      - C99 编码规范: spec/DPCK_Coding_Standard.md
+      - Kconfig 体系规范: spec/DPCK_Kconfig.md

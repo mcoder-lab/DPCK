@@ -4,12 +4,20 @@
 
 ---
 
-## [1.5.0] - 2026-11-21
+## [1.5.0] - 2026-11-24
 
-核心实时性能优化、无扰在线调参、Q15/Q31 定点核落地与工程化体系升级：完成 **8 项深度架构与验证增强**（内联数学后端与原生 `sincos` 加速、L1/L2 核心控制器无扰在线改参、高压/高速工程参数边界放宽、Q15/Q31 定点核心核、L3 统一生命周期状态与故障契约、SSOT 模块元数据单点真相源、跨平台 23 模块性能基准报告、非理想硬件效应高保真 SIL 鲁棒性套件），同时将 TI CCS 12.8.0 与 Xilinx Vitis 2021.1 示例工程升级为 100% 自包含可移植形态。
+核心实时性能优化、无扰在线调参、Q15/Q31 定点核落地、**ARM Cortex-M（STM32G4 / F4 / H7）移植层**、**DPCK Studio 可视化配置与一键工程导出工具**与开源工程化体系升级：完成 **8 项深度架构与验证增强**（内联数学后端与原生 `sincos` 加速、L1/L2 核心控制器无扰在线改参、高压/高速工程参数边界放宽、Q15/Q31 定点核心核、L3 统一生命周期状态与故障契约、SSOT 模块元数据单点真相源、跨平台 23 模块性能基准报告、非理想硬件效应高保真 SIL 鲁棒性套件），全面升级四大目标平台开发体验与在线文档站。
 
 ### 新增（Added）
 
+- **ARM Cortex-M（STM32G4 / F4 / H7）移植层与 CI 交叉编译门禁**
+  - 新增 `PLATFORM_CORTEX_M`（`port/cortex_m/dpc_barrier.c`，支持 GCC / ArmClang AC6 / IAR EWARM），提供 `CORTEX_M_M4F`（STM32G4 / F4 单精度 FPv4-SP）、`CORTEX_M_M7F_DP`（STM32H7 硬件双精度 FPv5-D16，默认启用 f64）与 `CORTEX_M_M7F_SP` 子选项，默认采用内联多项式三角后端与 `.RamFunc` 快速代码段。
+  - 新增 `cmake/toolchains/arm-cortex-m4f-none-eabi.cmake`、`arm-cortex-m7f-none-eabi.cmake`、5 套官方 Cortex-M `defconfig` 预设与移植指南 [docs/porting/cortex_m.md](docs/porting/cortex_m.md)，并接入 CI 交叉编译与 Release 预导出包。
+- **DPCK Studio 桌面可视化配置与一键导出工具（`DPCK_Studio.bat`）**
+  - 零命令行 3 步向导：四平台一键切换（TI F28377S / Xilinx Zynq-7000 / STM32 Cortex-M / PC Host）、内置常用参数快捷开关（`f64` / `RAMFUNC` / MCU 内核 / Zynq 核 / CLA1）、一键弹窗调用 `guiconfig`、本机工具链检测与 `dpc_autoconf.h` 实时预览。
+  - 一键导出默认 UTF-8 编码的自包含 **TI CCS 12.x `.projectspec`**、**Xilinx Vitis Workspace**（含 `open_in_vitis.bat` 与直开按钮）、**ARM Cortex-M / STM32 工程包**（兼容 STM32CubeIDE / CubeMX CMake / Keil AC6 / IAR）与 **PC Host CMake** 工程。
+- **GitHub Pages 在线文档站与双语开源体系**
+  - 新增中英文双语 README、亮/暗双主题矢量架构图与 DPCK Studio 实机截图，上线 MkDocs Material 在线文档站（[https://mcoder-lab.github.io/DPCK/](https://mcoder-lab.github.io/DPCK/)），补齐 `CONTRIBUTING.md`、`SECURITY.md` 与 Issue/PR 模板。
 - **Q15/Q31 零浮点定点核心套件（L1/L2）**
   - `MOD_QMATH`（`include/L1/math/dpc_qmath.h`）：饱和 Q15/Q31 算术、65 点四分之一波查表插值 `dpc_trig_sincos_q15`、Q15 Clarke/Park/反 Park 变换与标幺浮点互转。
   - `MOD_PI_Q31`（`include/L2/ctrl/controller/dpc_pi_q31.h`）：64 位累加、支持 `shift` 增益缩放、条件积分抗饱和与无扰改参的 Q31 并联 PI。
@@ -73,7 +81,7 @@ L3 新能源、电池管理与三相三电平整流扩展：新增 **4 个新能
   - `APP_VIENNA_PFC`（`dpc_vienna_pfc_f32`）：三相三电平 Vienna 整流器，集成 `MOD_SRF_PLL` 锁相、总直流母线电压外环、分裂母线中点电位平衡 PI 零序注入、dq 解耦电流内环与三相双向开关导通占空比（`1 - |m|`）及电流极性掩码输出。
 - **验证与文档**
   - 新增 `test/unit/L3/app/power/test_dpc_energy_vienna.c`（CTest `l3_energy_vienna`，覆盖非线性和局部遮挡 PV 曲线、完整电池充放电周期、双向半桥过零与高压母线回馈稳压、三相 380 Vrms / 800 V 分裂母线 60 V 失衡自平衡至 `< 3 V` 与全量故障注入/恢复）。
-  - 新增算法参考文档 [docs/algorithms/L3/app/energy_vienna.md](docs/algorithms/L3/app/energy_vienna.md)，同步更新用户手册 [02_modules_catalog.md](docs/manual/02_modules_catalog.md)、[docs/INDEX.md](docs/INDEX.md) 与离线 CHM（120 个 C API 参考页）。
+  - 新增算法参考文档 [docs/algorithms/L3/app/energy_vienna.md](docs/algorithms/L3/app/energy_vienna.md)，同步更新用户手册 [02_modules_catalog.md](docs/manual/02_modules_catalog.md)、[docs/index.md](docs/index.md) 与离线 CHM（120 个 C API 参考页）。
 
 ### 变更（Changed）
 
@@ -162,7 +170,7 @@ DPCK 首个正式版本发布：完成 L0–L2 全量基础算法库（79 个可
 
 - 将版本号由 `0.1.0` 升级至 `1.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`）。
 - 将四份顶层工程规范文档（`DPCK_Architecture_Plan.md`、`DPCK_Decisions.md`、`DPCK_Coding_Standard.md`、`DPCK_Kconfig.md`）统一收归至 `docs/spec/` 并同步更新全仓引用。
-- 重构 `README.md` 为面向使用者的正式版本首页，新增文档总导航 [docs/INDEX.md](docs/INDEX.md) 与发布打包工具。
+- 重构 `README.md` 为面向使用者的正式版本首页，新增文档总导航 [docs/index.md](docs/index.md) 与发布打包工具。
 
 ### 已知边界与安全声明（Limitations & Safety）
 

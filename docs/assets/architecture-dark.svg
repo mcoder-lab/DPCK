@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="726" viewBox="0 0 1200 726" role="img" aria-label="DPCK Four-Layer Architecture">
+  <defs>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#8B949E"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="2" y="2" width="1196" height="722" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="800" fill="#F0F6FC">DPCK Four-Layer Unidirectional Architecture (L3 → L2 → L1 → L0)</text>
+  <text x="32" y="59" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#9CA3AF">Strict downward-only dependencies verified by CI · Zero malloc · Hardware-agnostic C99 runtime isolated from peripheral registers</text>
+  <rect x="978" y="22" width="190" height="28" rx="14" fill="#13233A" stroke="#1F6FEB" stroke-width="1"/>
+  <text x="1073" y="40" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#58A6FF">117 Kconfig Modules</text>
+
+  <!-- ==================== L3 ==================== -->
+  <rect x="28" y="78" width="874" height="114" rx="12" fill="#0D2426" stroke="#115E59" stroke-width="1.5"/>
+  <rect x="42" y="90" width="38" height="22" rx="6" fill="#2DD4BF"/>
+  <text x="61" y="105" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#FFFFFF">L3</text>
+  <text x="90" y="106" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Runtime Frameworks &amp; Turnkey Applications</text>
+  <text x="886" y="105" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#2DD4BF">include/L3/app/ · 33 modules</text>
+
+  <rect x="42" y="120" width="236" height="62" rx="8" fill="#161B22" stroke="#115E59" stroke-width="1"/><text x="54" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#2DD4BF">Common Frameworks (6)</text><text x="54" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">FSM · RateDiv · ParamShadow</text><text x="54" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">Seq · Scope · AppCommon</text>
+  <rect x="290" y="120" width="326" height="62" rx="8" fill="#161B22" stroke="#115E59" stroke-width="1"/><text x="302" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#2DD4BF">Digital Power &amp; Energy (16)</text><text x="302" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">Buck / IL-Buck / FSBB / PSFB / DAB / LLC</text><text x="302" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">Boost/Totem/Vienna PFC · Inv · VSG · MPPT</text>
+  <rect x="628" y="120" width="260" height="62" rx="8" fill="#161B22" stroke="#115E59" stroke-width="1"/><text x="640" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#2DD4BF">Motor &amp; Servo Drives (8+3)</text><text x="640" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">Enc / Hall / SMO / MTPA+FW / HFI FOC</text><text x="640" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">3-Loop Servo · 6-Step BLDC · Param ID</text>
+
+  <!-- Down arrow L3 -> L2 -->
+  <line x1="465" y1="192" x2="465" y2="213" stroke="#8B949E" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- ==================== L2 ==================== -->
+  <rect x="28" y="218" width="874" height="118" rx="12" fill="#111E34" stroke="#1D4ED8" stroke-width="1.5"/>
+  <rect x="42" y="230" width="38" height="22" rx="6" fill="#60A5FA"/>
+  <text x="61" y="245" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#FFFFFF">L2</text>
+  <text x="90" y="246" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Control Laws, Observers, Modulation &amp; Protection</text>
+  <text x="886" y="245" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#60A5FA">include/L2/&#123;ctrl,pe&#125;/ · 58 modules (f32/f64 + Q15/Q31)</text>
+
+  <rect x="42" y="260" width="204" height="64" rx="8" fill="#161B22" stroke="#1D4ED8" stroke-width="1"/><text x="54" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#60A5FA">Controllers &amp; Refs (16)</text><text x="54" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">PI/Q31 · 2DOF PID · 2P2Z/3P3Z</text><text x="54" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">PR · Notch · ADRC · SMC · S-Curve</text>
+  <rect x="256" y="260" width="204" height="64" rx="8" fill="#161B22" stroke="#1D4ED8" stroke-width="1"/><text x="268" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#60A5FA">PLLs &amp; Observers (15)</text><text x="268" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">SRF/SOGI/DSOGI/DDSRF-PLL</text><text x="268" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">SMO · Flux · ATO · EKF · DOB · FRA</text>
+  <rect x="470" y="260" width="204" height="64" rx="8" fill="#161B22" stroke="#1D4ED8" stroke-width="1"/><text x="482" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#60A5FA">Modulation (14)</text><text x="482" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">SVPWM/Q15 · SPWM · DPWM · THI</text><text x="482" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">Overmod · Deadtime · SPS/EPS · PFM</text>
+  <rect x="684" y="260" width="204" height="64" rx="8" fill="#161B22" stroke="#1D4ED8" stroke-width="1"/><text x="696" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#60A5FA">Measure &amp; Protect (13)</text><text x="696" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">ADC Cal · RMS · Power · Energy</text><text x="696" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">THD · NTC · I²t · Derate · Fault</text>
+
+  <!-- Down arrow L2 -> L1 -->
+  <line x1="465" y1="336" x2="465" y2="357" stroke="#8B949E" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- ==================== L1 ==================== -->
+  <rect x="28" y="362" width="874" height="114" rx="12" fill="#1B1632" stroke="#5B21B6" stroke-width="1.5"/>
+  <rect x="42" y="374" width="38" height="22" rx="6" fill="#A78BFA"/>
+  <text x="61" y="389" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#FFFFFF">L1</text>
+  <text x="90" y="390" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Core Mathematics &amp; Digital Signal Processing</text>
+  <text x="886" y="389" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#A78BFA">include/L1/&#123;math,dsp&#125;/ · 24 modules (f32/f64 + Q15/Q31)</text>
+
+  <rect x="42" y="404" width="416" height="60" rx="8" fill="#161B22" stroke="#5B21B6" stroke-width="1"/><text x="54" y="424" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#A78BFA">Math &amp; Fixed-Point Q15/Q31 (11)</text><text x="54" y="442" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">Inline sincos · Angle Wrap · FastMath · 1D/2D LUT · 3×3 Matrix</text><text x="54" y="458" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">Horner Poly · Welford Stat · Zero-Float QMath (Q15/Q31)</text>
+  <rect x="472" y="404" width="416" height="60" rx="8" fill="#161B22" stroke="#5B21B6" stroke-width="1"/><text x="484" y="424" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#A78BFA">Digital Signal Processing (13)</text><text x="484" y="442" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#F0F6FC">Clarke/Park · LPF1/HPF1 · DF2T Biquad · FIR · Moving Avg · Median</text><text x="484" y="458" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#9CA3AF">Diff · Integrator · Goertzel · SDFT · SymComp · 1D Kalman</text>
+
+  <!-- Down arrow L1 -> L0 -->
+  <line x1="465" y1="476" x2="465" y2="497" stroke="#8B949E" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- ==================== L0 ==================== -->
+  <rect x="28" y="502" width="874" height="92" rx="12" fill="#1B222C" stroke="#475569" stroke-width="1.5"/>
+  <rect x="42" y="514" width="38" height="22" rx="6" fill="#CBD5E1"/>
+  <text x="61" y="529" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0D1117">L0</text>
+  <text x="90" y="530" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Core ABI, Numerical Safety &amp; Platform Port Layer</text>
+  <text x="886" y="529" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#9CA3AF">include/L0/core/ · port/</text>
+
+  <rect x="42" y="544" width="846" height="38" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="465" y="567" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="10.6" fill="#F0F6FC">dpc_types (f32/f64/Q15/Q31)  ·  Non-finite / Denormal Guard  ·  Inline POLY / TMU0 / VFPv3  ·  Barriers  ·  RAMFUNC  ·  SHA-256</text>
+
+  <!-- ==================== RIGHT PILLAR: TOOLING ==================== -->
+  <rect x="922" y="78" width="250" height="516" rx="12" fill="#271E0B" stroke="#92400E" stroke-width="1.5"/>
+  <text x="940" y="106" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="800" fill="#FBBF24">SSOT Config &amp; Tooling</text>
+  <text x="940" y="123" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">Single Source of Truth</text>
+
+  <!-- Tooling Card 1 -->
+  <rect x="936" y="140" width="222" height="118" rx="9" fill="#161B22" stroke="#92400E" stroke-width="1"/>
+  <text x="950" y="164" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Kconfig + modules.json</text>
+  <text x="950" y="185" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Generates dpc_autoconf.h</text>
+  <text x="950" y="204" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Syncs dpck.h &amp; source lists</text>
+  <text x="950" y="223" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Auto-mirrors 78 f64 modules</text>
+  <text x="950" y="242" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Embeds Config SHA-256</text>
+
+  <!-- Tooling Card 2 -->
+  <rect x="936" y="274" width="222" height="136" rx="9" fill="#161B22" stroke="#92400E" stroke-width="1"/>
+  <text x="950" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">DPCK Studio (GUI)</text>
+  <text x="950" y="319" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• One-click guiconfig &amp; switches</text>
+  <text x="950" y="338" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• TI CCS 12.x .projectspec</text>
+  <text x="950" y="357" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Xilinx Vitis Workspace (.xsa)</text>
+  <text x="950" y="376" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• STM32 CubeIDE/CMake/Keil</text>
+  <text x="950" y="395" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Default UTF-8 + build verify</text>
+
+  <!-- Tooling Card 3 -->
+  <rect x="936" y="426" width="222" height="150" rx="9" fill="#161B22" stroke="#92400E" stroke-width="1"/>
+  <text x="950" y="450" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#F0F6FC">Offline Design &amp; Debug</text>
+  <text x="950" y="471" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Type II / III / PI / PR / Notch</text>
+  <text x="950" y="490" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">  compensator C99 codegen</text>
+  <text x="950" y="511" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Python ctypes co-simulation</text>
+  <text x="950" y="530" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• Scope &amp; FRA Bode HTML plot</text>
+  <text x="950" y="549" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#9CA3AF">• 23-module benchmark suite</text>
+
+  <!-- Dashed connectors Pillar -> Stack -->
+  <line x1="922" y1="145" x2="904" y2="145" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="922" y1="280" x2="904" y2="280" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="922" y1="420" x2="904" y2="420" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="922" y1="548" x2="904" y2="548" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 2"/>
+
+  <!-- ==================== BOTTOM SILICON TARGETS ==================== -->
+  <rect x="28" y="616" width="1144" height="88" rx="12" fill="#1C2330" stroke="#30363D" stroke-width="1.2"/>
+  <text x="46" y="638" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.5" fill="#8B949E">VERIFIED TARGET PLATFORMS &amp; IDE INTEGRATION</text>
+
+  <rect x="44" y="648" width="268" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="58" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">TI TMS320F2837x (CCS 12.x)</text>
+  <text x="58" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">C28x EABI · FPU32 · TMU0 · CLA1</text>
+
+  <rect x="324" y="648" width="278" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="338" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">Xilinx Zynq-7000 (Vitis)</text>
+  <text x="338" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">Cortex-A9 · VFPv3 · 168/168 Board</text>
+
+  <rect x="614" y="648" width="278" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="628" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">ARM Cortex-M (STM32)</text>
+  <text x="628" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">G4/F4 M4F · H7 M7F DP · .RamFunc</text>
+
+  <rect x="904" y="648" width="252" height="44" rx="8" fill="#161B22" stroke="#30363D" stroke-width="1"/>
+  <text x="918" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#F0F6FC">PC Host &amp; Co-Simulation</text>
+  <text x="918" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#9CA3AF">GCC 13 · Clang 18 · MSVC · Python</text>
+</svg>

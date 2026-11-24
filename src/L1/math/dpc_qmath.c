@@ -34,7 +34,7 @@ static dpc_q15_t dpc_priv_sin_lookup_q15(uint16_t angle_u16)
         const int32_t y0   = (int32_t)dpc_q15_sin_qtr_lut[index];
         const int32_t y1   = (int32_t)dpc_q15_sin_qtr_lut[index + 1u];
         const int32_t diff = y1 - y0;
-        val                = y0 + ((diff * (int32_t)frac + 128L) / 256L);
+        val                = y0 + ((diff * (int32_t)frac + (int32_t)128) / (int32_t)256);
     }
     if (quadrant >= 2u)
     {

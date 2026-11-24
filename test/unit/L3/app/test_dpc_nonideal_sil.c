@@ -36,8 +36,8 @@ typedef struct
 
 static dpc_f32_t ni_prng_bipol(ni_prng_t *rng)
 {
-    rng->state = rng->state * 1664525uL + 1013904223uL;
-    const uint32_t bits = (rng->state >> 8) & 0xFFFFuL;
+    rng->state          = rng->state * (uint32_t)1664525uL + (uint32_t)1013904223uL;
+    const uint32_t bits = (rng->state >> 8) & (uint32_t)0xFFFFu;
     return ((dpc_f32_t)bits / 32767.5f) - 1.0f;
 }
 

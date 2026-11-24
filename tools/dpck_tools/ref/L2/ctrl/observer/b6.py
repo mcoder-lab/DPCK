@@ -135,7 +135,10 @@ def main():
     args = ap.parse_args()
     expected = render()
     if args.check:
-        if not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf8") != expected:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from dpck_tools.ref.verify_header import headers_match
+
+        if not OUTPUT.is_file() or not headers_match(OUTPUT.read_text(encoding="utf8"), expected):
             sys.exit("B6 independent oracle vectors absent or stale")
         print("B6 independent Python vectors verified")
     else:

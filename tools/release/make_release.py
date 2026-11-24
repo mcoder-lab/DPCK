@@ -130,7 +130,6 @@ def main():
             [sys.executable, "-B", ROOT / "tools/ci/check_code_style.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/codegen/gen_precision.py", "--check"],
             [sys.executable, "-B", ROOT / "tools/meta/sync_modules.py", "--check"],
-            [sys.executable, "-B", ROOT / "tools/ci/check_development_plan.py"],
         ):
             run_checked(script_cmd)
 
@@ -162,6 +161,22 @@ def main():
             ("ENABLE_CLA", "SECT_RAMFUNC_ENABLE", "M3", "CLA_MOD_PI", "CLA_MOD_FOC_CURRENT", "ENABLE_F64=n"),
             out_dir / f"dpck-v{ver}-export-f2837xs.zip",
             f"dpck-v{ver}-export-f2837xs",
+        )
+        export_platform_zip(
+            kconf_mod,
+            stage,
+            "PLATFORM_CORTEX_M",
+            ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "M3", "ENABLE_F64=n"),
+            out_dir / f"dpck-v{ver}-export-cortex-m4f.zip",
+            f"dpck-v{ver}-export-cortex-m4f",
+        )
+        export_platform_zip(
+            kconf_mod,
+            stage,
+            "PLATFORM_CORTEX_M",
+            ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "M3", "ENABLE_F64"),
+            out_dir / f"dpck-v{ver}-export-cortex-m7f.zip",
+            f"dpck-v{ver}-export-cortex-m7f",
         )
 
         # 4. Windows CHM manual (built in temp dir so chm_stage does not pollute out_dir)

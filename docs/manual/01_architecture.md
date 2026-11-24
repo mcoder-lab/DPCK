@@ -2,7 +2,7 @@
 
 **DPCK（Digital Power Conversion Kit）** 是一个面向数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 工业伺服 / HFI 无感 / BLDC）的跨平台 **C99 实时算法库**。
 
-本库的目标是：**把经过严格数值验证的控制、滤波、观测、调制、保护与应用算法沉淀为硬件无关的纯 C99 源码，同一套代码通过 Kconfig 按需裁剪，直接用于 PC 仿真、Xilinx Zynq-7000（ARM Cortex-A9）和 TI TMS320F2837x（C28x + CLA）工程。**
+本库的目标是：**把经过严格数值验证的控制、滤波、观测、调制、保护与应用算法沉淀为硬件无关的纯 C99 源码，同一套代码通过 Kconfig 按需裁剪，直接用于 PC 仿真、TI TMS320F28377S（C28x + CLA1）、Xilinx Zynq-7000（ARM Cortex-A9）和 ARM Cortex-M（STM32G4 / F4 / H7）工程。**
 
 ---
 
@@ -63,7 +63,7 @@ DPCK 严格采用 **L0 → L1 → L2 → L3** 四层单向分层架构：上层�
 | **多实例可重入** | 所有状态都保存在实例结构体中，无隐藏全局可变状态。同一控制器（如多路 Buck、多相电流环）只需定义多个结构体实例即可并行运行。 |
 | **参数校验与运行分离** | 耗时的范围/有限值检查放在 `*_init_*()` 初始化阶段，返回 `dpc_status_t`；快速中断内专注最小算力执行。 |
 | **单一配置源（Kconfig）** | 平台、数学后端、精度、CLA 分配、模块裁剪全部由 Kconfig 统一管理并自动生成 `dpc_autoconf.h`，彻底杜绝散落的手写宏开关。 |
-| **`f32` 主源 + `f64` 镜像** | 79 个 L1/L2 通用模块均以 `f32` 编写主源，需要双精度时开启 `ENABLE_F64=y`，即可使用同名 `_f64` 接口（例如 `dpc_pi_run_f64`）。 |
+| **`f32` 主源 + `f64` 镜像 + `Q15/Q31`** | 79 个 L1/L2 浮点模块以 `f32` 编写主源，开启 `ENABLE_F64=y` 即可使用同名 `_f64` 接口；另提供 3 个零浮点 Q15/Q31 定点核心模块。 |
 | **纯 C99 与安全合规** | 遵循 C99 标准并兼容 C++11+ 头文件包含，以 MISRA C:2012 为目标并维护公开的偏离清单。 |
 
 ---
@@ -81,22 +81,23 @@ dpck/
 │   ├── L2/{ctrl,pe}/   # 控制器、参考、观测器、调制、测量、保护头文件
 │   └── L3/app/         # 公共运行框架、数字电源应用、电机控制应用头文件
 ├── src/                # 与 include/ 严格一一镜像的 C99 源码实现
-├── port/               # 平台移植层（host / zynq7000 / f2837xs）
+├── port/               # 平台移植层（host / armv7a / cortex_m / c28x / generic）
 ├── configs/            # 开箱即用的预设配置文件（*_defconfig）
 ├── Kconfig             # Kconfig 配置根入口
-├── cmake/              # CMake 构建模块与交叉编译工具链文件
-├── examples/           # 开箱即用工程（Vitis 2021.1 Zynq-7020 / CCS 12.8.0 F28377S / Host CMake）
+├── DPCK_Studio.bat     # 零命令行可视化配置与一键导出工具（CCS / Vitis / STM32 / CMake）
+├── cmake/              # CMake 构建模块与交叉编译工具链文件（Cortex-A9 / Cortex-M4F / Cortex-M7F）
+├── examples/           # 开箱即用工程（Vitis Zynq-7020 / CCS F28377S / Host CMake）
 ├── bindings/python/    # Python ctypes 实时联合仿真绑定
 ├── tools/
 │   ├── kconfig/        # 配置生成器与 menuconfig/guiconfig 驱动
-│   ├── export/         # dpc_export.py：一键导出给 CCS / Vitis 工程
-│   ├── dpck_tools/     # 离线补偿器综合（design）与示波/Bode/调参上位机（debug）
+│   ├── export/         # dpc_export.py：一键导出裁剪源码包
+│   ├── dpck_tools/     # DPCK Studio GUI、离线补偿器综合（design）与示波/Bode/调参上位机（debug）
 │   ├── docs/           # 离线 CHM 手册构建器
 │   └── release/        # 一键正式发布打包工具
 ├── test/ · sim/        # 单元测试、闭环仿真（SIL）与板级测试入口
 └── docs/
     ├── manual/         # 本用户手册源码
-    ├── porting/        # Zynq-7000 与 F28377S 平台移植指南
+    ├── porting/        # Zynq-7000、F28377S 与 ARM Cortex-M (STM32) 平台移植指南
     └── verification/   # Zynq-7020 实板报告、工具链指南与 MISRA 台账
 ```
 

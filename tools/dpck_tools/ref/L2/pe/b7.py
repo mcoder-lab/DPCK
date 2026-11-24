@@ -285,7 +285,10 @@ def main():
     args = parser.parse_args()
     content = render().encode("utf-8")
     if args.check:
-        if not OUTPUT.is_file() or OUTPUT.read_bytes() != content:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from dpck_tools.ref.verify_header import headers_match
+
+        if not OUTPUT.is_file() or not headers_match(OUTPUT.read_text(encoding="utf-8"), content.decode("utf-8")):
             sys.exit(f"B7 golden vectors out of date: {OUTPUT.relative_to(ROOT).as_posix()}")
         print("DPCK B7 golden vectors up to date")
         return

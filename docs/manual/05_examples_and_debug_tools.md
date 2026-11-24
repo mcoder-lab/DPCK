@@ -8,21 +8,21 @@
 
 | 示例目录 | 目标 IDE / 平台 | 演示内容 |
 |---|---|---|
-| `examples/vitis_zynq7020/` | **Xilinx Vitis 2021.1**（`fpga/test_002.xsa`，`XC7Z020`） | 一键生成原生 Vitis 2021.1 平台与工作空间；20 kHz `XScuTimer` 中断 + Buck 闭环 + FSM/RateDiv/ParamShadow/Scope + XSCT 录波导出 |
+| `examples/vitis_zynq7020/` | **Xilinx Vitis**（Zynq-7000，配合您的 `.xsa`） | 一键生成原生 Vitis 平台与 UTF-8 工作空间；20 kHz `XScuTimer` 中断 + Buck 闭环 + FSM/RateDiv/ParamShadow/Scope + XSCT 录波导出 |
 | `examples/ccs_f28377s/` | **TI CCS 12.8.0**（`TMS320F28377S` C28x + CLA1） | 零外部 SDK 依赖的官方 `.projectspec` 工程；C28x Buck + L3 框架 + `Cla1Task1`（CLA PI & FOC 电流环）+ Memory Browser 录波导出 |
 | `examples/host_buck_sim/` | **Host CMake**（`find_package(dpck)`） | 48V→12V 同步 Buck 闭环、3 通道触发录波、8 频点同步 FRA 开环扫频与 Type II 自动综合闭环 |
 | `examples/host_foc_dual_loop/` | **Host CMake**（`find_package(dpck)`） | 编码器 PMSM FOC 20 kHz / 2 kHz 双环 + FSM 状态机 + `dpc_param_shadow` 在线无锁提速 + 录波导出 |
 
 ---
 
-## 5.2 在 Xilinx Vitis 2021.1 中打开 Zynq-7020 示例
+## 5.2 在 Xilinx Vitis 中打开 Zynq-7000 示例
 
-本示例直接基于仓库根目录的 `fpga/test_002.xsa`（Vivado 2021.1，`XC7Z020CLG400-2`）：
+推荐使用仓库根目录的 **`DPCK_Studio.bat`** 图形化选择您的 `.xsa` 一键生成工作空间；也可以通过命令行执行：
 
 ```powershell
-# 第 1 步：一键导出 DPCK 源码并通过 Vitis 2021.1 xsct 创建并编译完整工作空间
-python -B examples/vitis_zynq7020/build_vitis_project.py
-# 若 Vitis 不在默认 D:\Xilinx\Vitis\2021.1，可追加 --xsct "<你的xsct.bat路径>"
+# 第 1 步：传入您的 Vivado 导出 .xsa，自动探测本机 xsct 并创建编译完整工作空间
+python -B examples/vitis_zynq7020/build_vitis_project.py --xsa path/to/your_board.xsa
+# 如需手动指定 Vitis 路径，可追加 --xsct "<你的xsct.bat路径>"
 ```
 
 执行完成后，将自动生成：

@@ -1,6 +1,8 @@
 # 3. 配置裁剪与工程集成
 
-DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 CMake、TI CCS 还是 Xilinx Vitis，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
+DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 **DPCK Studio 桌面工具**、TI CCS、Xilinx Vitis、STM32CubeIDE / Keil / IAR 还是 CMake，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
+
+> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步即可完成芯片选择、可视化裁剪与一键导出自包含工程（CCS / Vitis / STM32 Cortex-M / Host CMake），默认采用 UTF-8 工程编码，无需敲任何命令。
 
 ---
 
@@ -23,7 +25,7 @@ DPCK 以 Kconfig 为**唯一配置源**，会自动生成 `generated/L0/core/dpc
 打开 `guiconfig`（图形窗口）或 `menuconfig`（终端界面）后，可以看到 7 个清晰的分类菜单：
 
 ```text
-├── 平台与硬件后端       # 目标平台（Host / Zynq-7000 / F28377S）、CPU0/CPU1、数学后端、CLA、RAMFUNC
+├── 平台与硬件后端       # 目标平台（Host / Zynq-7000 / F28377S / ARM Cortex-M）、核心选择、数学后端、CLA、RAMFUNC
 ├── L0 核心             # 双精度开关（ENABLE_F64）、次正规数冲零（SAFE_DENORMAL）、调试断言级别
 ├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块
 ├── L2 控制与观测       # 12 个控制器 + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
@@ -53,13 +55,14 @@ cmake --build build/my_proj --target exportdefconfig
 
 | Kconfig 符号 | 含义与建议 |
 |---|---|
-| `PLATFORM_HOST` / `PLATFORM_ZYNQ7000` / `PLATFORM_F2837XS` | 三选一目标平台，自动决定数学后端与编译器校验规则 |
+| `PLATFORM_HOST` / `PLATFORM_ZYNQ7000` / `PLATFORM_F2837XS` / `PLATFORM_CORTEX_M` | 四选一目标平台，自动决定数学后端与编译器校验规则 |
 | `CORE_CPU0` / `CORE_CPU1` | Zynq-7000 双核选择 |
-| `TRIG_BACKEND_LIBM` / `POLY` / `TMU` | 三角函数后端：Host 常用 `LIBM`，Zynq 默认 `POLY`（确定性无分支），F28377S 默认 `TMU`（硬件指令） |
-| `ENABLE_F64` | 开启 L1/L2 双精度 `_f64` 接口；Zynq（VFPv3 硬浮点）推荐按需开启，F28377S（FPU32）建议关闭以防快环触发软件双精度 |
+| `CORTEX_M_M4F` / `CORTEX_M_M7F_DP` / `CORTEX_M_M7F_SP` | ARM Cortex-M 内核选择：STM32G4/F4 选 M4F，STM32H7 选 M7F DP（硬件双精度） |
+| `BACKEND_TRIG_LIBM` / `POLY` / `TMU` | 三角函数后端：Host 默认 `LIBM`，Zynq / Cortex-M 默认 `POLY`（无分支高速内联），F28377S 默认 `TMU`（硬件指令） |
+| `ENABLE_F64` | 开启 L1/L2 双精度 `_f64` 接口；Zynq 与 STM32H7 (M7F DP) 默认开启，F28377S 与 STM32G4/F4 (M4F) 默认关闭 |
 | `SAFE_DENORMAL` | 默认开启：冲零极小次正规数，避免部分处理器发生次正规数性能断崖 |
 | `ENABLE_CLA` + `CLA_MOD_PI` / `CLA_MOD_FOC_CURRENT` | TI F28377S 专用：为 CLA 协处理器生成独立的 `.cla` 源文件清单与库 |
-| `SECT_RAMFUNC_ENABLE` | TI F28377S 专用：将快环热点函数放入 `.TI.ramfunc` 零等待 RAM 执行 |
+| `SECT_RAMFUNC_ENABLE` | 将快环热点函数放入快速内存段（F28377S 默认 `.TI.ramfunc`，Cortex-M 默认 `.RamFunc`，Zynq 默认 `.dpc_fast_text`） |
 | `DEBUG_ASSERT_LEVEL` | `0` 关闭断言（发布）；`1` 启用 `DPC_ASSERT` 回调便于开发期抓空指针或非法参数 |
 
 ---
@@ -100,7 +103,7 @@ build/export-xxx/
    - **Xilinx Vitis（Zynq-7000）**：开启 C99（`-std=c99`）与硬浮点（`-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard`）。详细步骤见「三、目标平台移植与实板验证 → Xilinx Zynq-7000 移植与集成」。
    - **TI CCS（F28377S）**：使用 EABI、开启 `--float_support=fpu32 --tmu_support=tmu0`；若启用 CLA，将 `dpc_sources_cla.txt` 列出的 `.cla` 文件加入 CLA1 编译配置，并在 `.cmd` 链接脚本中分配 `.TI.ramfunc`。详细步骤见「三、目标平台移植与实板验证 → TI TMS320F28377S 移植与集成」。
 
-> **小技巧**：官方发布包中已经预打包了全量导出压缩包 `dpck-v1.5.0-export-zynq7000.zip` 和 `dpck-v1.5.0-export-f2837xs.zip`，可直接解压接入 Vitis/CCS 试用。
+> **小技巧**：官方 Release 已预打包 `dpck-v1.5.0-export-zynq7000.zip`、`dpck-v1.5.0-export-f2837xs.zip`、`dpck-v1.5.0-export-cortex-m4f.zip` 和 `dpck-v1.5.0-export-cortex-m7f.zip`，可直接解压试用。
 
 ---
 
@@ -130,7 +133,7 @@ find_package(dpck CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE dpck::dpck)
 ```
 
-### 3. 命令行交叉编译 Zynq-7000 与 F28377S
+### 3. 命令行交叉编译 Zynq-7000、ARM Cortex-M 与 F28377S
 
 ```sh
 # Zynq-7000 CPU0（支持自动通过 QEMU 运行验证）
@@ -139,6 +142,17 @@ cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
 cmake --build build/zynq-cpu0
 ctest --test-dir build/zynq-cpu0 -V --no-tests=error
+
+# ARM Cortex-M4F (STM32G4 / F4) 与 Cortex-M7F (STM32H7)
+cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
+  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
+cmake --build build/stm32g4
+
+cmake -S . -B build/stm32h7 -DCMAKE_BUILD_TYPE=Release \
+  -DDPC_DEFCONFIG=cortex_m7f_m3_defconfig \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m7f-none-eabi.cmake
+cmake --build build/stm32h7
 
 # TI F28377S（配置 TI_CGT_ROOT 环境变量或缓存变量）
 cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig -DTI_CGT_ROOT="C:/ti/ti-cgt-c2000"

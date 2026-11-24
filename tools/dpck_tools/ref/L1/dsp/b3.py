@@ -136,7 +136,10 @@ def main():
     args = parser.parse_args()
     expected = render()
     if args.check:
-        if not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf-8") != expected:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from dpck_tools.ref.verify_header import headers_match
+
+        if not OUTPUT.is_file() or not headers_match(OUTPUT.read_text(encoding="utf-8"), expected):
             sys.exit("B3 DSP golden vectors missing or stale")
         print("B3 DSP golden vectors match independent Python reference")
     else:

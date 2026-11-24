@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="306" viewBox="0 0 1200 306" role="img" aria-label="DPCK Studio Visual Configuration and Export Workflow">
+  <defs>
+    <marker id="warr-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#58A6FF"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="302" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <text x="32" y="38" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="800" fill="#F0F6FC">Zero-CLI Workflow: Visual Configuration to Ready-to-Build IDE Projects</text>
+  <text x="32" y="58" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#9CA3AF">Launch DPCK_Studio.bat → Configure visually → Export self-contained UTF-8 projects with zero external repository paths</text>
+
+  <!-- Step 1 -->
+  <rect x="32" y="84" width="268" height="190" rx="12" fill="#161B22" stroke="#1D4ED8" stroke-width="1.5"/>
+  <circle cx="58" cy="112" r="14" fill="#60A5FA"/>
+  <text x="58" y="117" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">1</text>
+  <text x="82" y="117" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Pick Target &amp; Preset</text>
+  <rect x="48" y="138" width="236" height="32" rx="7" fill="#111E34" stroke="#1D4ED8" stroke-width="1"/>
+  <text x="166" y="158" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="600" fill="#60A5FA">F28377S · Zynq · STM32 · Host</text>
+  <text x="48" y="194" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Curated platform presets</text>
+  <text x="48" y="216" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Import existing .config</text>
+  <text x="48" y="238" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Isolated session (never</text>
+  <text x="58" y="255" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">modifies tracked presets)</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="300" y1="179" x2="344" y2="179" stroke="#58A6FF" stroke-width="2.5" marker-end="url(#warr-dark)"/>
+
+  <!-- Step 2 -->
+  <rect x="352" y="84" width="292" height="190" rx="12" fill="#161B22" stroke="#5B21B6" stroke-width="1.5"/>
+  <circle cx="378" cy="112" r="14" fill="#A78BFA"/>
+  <text x="378" y="117" text-anchor="middle" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">2</text>
+  <text x="402" y="117" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#F0F6FC">Trim via guiconfig</text>
+  <rect x="368" y="138" width="260" height="32" rx="7" fill="#1B1632" stroke="#5B21B6" stroke-width="1"/>
+  <text x="498" y="158" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="600" fill="#A78BFA">Kconfig → dpc_autoconf.h</text>
+  <text x="368" y="194" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• One-click guiconfig popup</text>
+  <text x="368" y="216" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Auto dependency &amp; ABI check</text>
+  <text x="368" y="238" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Live L1/L2/L3 module inspector</text>
+  <text x="368" y="260" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#9CA3AF">• Export canonical defconfig</text>
+
+  <!-- Fan-out Arrows 2 -> 3 -->
+  <path d="M 644 179 L 678 179 L 678 112 L 714 112" fill="none" stroke="#58A6FF" stroke-width="2" marker-end="url(#warr-dark)"/>
+  <line x1="644" y1="179" x2="714" y2="179" stroke="#58A6FF" stroke-width="2" marker-end="url(#warr-dark)"/>
+  <path d="M 644 179 L 678 179 L 678 246 L 714 246" fill="none" stroke="#58A6FF" stroke-width="2" marker-end="url(#warr-dark)"/>
+
+  <!-- Output A: TI CCS -->
+  <rect x="722" y="80" width="446" height="60" rx="10" fill="#0D2426" stroke="#115E59" stroke-width="1.5"/>
+  <text x="738" y="104" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#2DD4BF">TI CCS 12.x Project (.projectspec)</text>
+  <text x="738" y="124" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">100% action="copy" · UTF-8 prefs · Zero C2000Ware · Optional cl2000 verify</text>
+
+  <!-- Output B: Xilinx Vitis -->
+  <rect x="722" y="149" width="446" height="60" rx="10" fill="#111E34" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="738" y="173" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#60A5FA">Xilinx Vitis Workspace (.xsa → Platform + BSP + ELF)</text>
+  <text x="738" y="193" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">Auto XSCT build · UTF-8 workspace/project · One-click open_in_vitis.bat</text>
+
+  <!-- Output C: ARM Cortex-M / Host CMake -->
+  <rect x="722" y="218" width="446" height="60" rx="10" fill="#271E0B" stroke="#92400E" stroke-width="1.5"/>
+  <text x="738" y="242" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FBBF24">STM32 Cortex-M (CubeIDE/CMake/Keil) &amp; PC Host</text>
+  <text x="738" y="262" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#F0F6FC">M4F/M7F toolchain + UTF-8 prefs + Keil/IAR list, or Host CMake project</text>
+</svg>
