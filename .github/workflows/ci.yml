@@ -18,6 +18,7 @@ permissions:
 jobs:
   host:
     name: Host (${{ matrix.label }})
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -194,6 +195,7 @@ jobs:
 
   zynq7000:
     name: Cross-Compile Zynq-7000 (Cortex-A9 & QEMU)
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -220,6 +222,7 @@ jobs:
 
   f28377s:
     name: Cross-Compile TI F28377S (C28x + TMU0 + CLA1)
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     env:
       CGT_VERSION: 25.11.1.LTS
