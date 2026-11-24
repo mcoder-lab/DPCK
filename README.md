@@ -1,135 +1,196 @@
-# DPCK（Digital Power Conversion Kit）v1.5.0
+<div align="center">
 
-> **版本**：`v1.5.0` · **许可证**：Apache-2.0 · **标准**：C99（目标兼容 MISRA C:2012）
+# DPCK — Digital Power Conversion Kit
 
-**DPCK** 是面向数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 工业伺服 / HFI 无感 / BLDC）的跨平台 **C99 实时算法库**。全库零动态内存分配、面向硬实时中断确定性设计、单一 Kconfig + `modules.json` 配置源驱动按需裁剪，提供 `f32` 主源、自动镜像 `f64` 与零浮点 Q15/Q31 定点核心核。
+**Vendor-independent, deterministic C99 real-time control library for digital power electronics and motor drives.**
 
-> **用户手册与详解**：
-> [1. 架构原则](docs/manual/01_architecture.md) ·
-> [2. 模块全览](docs/manual/02_modules_catalog.md) ·
-> [3. 配置集成](docs/manual/03_configuration_and_integration.md) ·
-> [4. 编程实战](docs/manual/04_usage_examples.md) ·
-> [5. 示例与调试](docs/manual/05_examples_and_debug_tools.md) ·
-> [6. L1/L2 算法详解](docs/manual/06_l1_l2_algorithm_reference.md) ·
-> [7. L3 应用详解](docs/manual/07_l3_application_reference.md) ·
-> [9. 性能基准](docs/manual/08_performance_benchmarks.md)
->
-> **更多入口**：[文档总导航](docs/INDEX.md) · [更新日志](CHANGELOG.md) · [Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md) · [离线设计与仿真](docs/verification/design_and_bindings.md)
+[![CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml/badge.svg)](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mcoder-lab/DPCK?include_prereleases&sort=semver)](https://github.com/mcoder-lab/DPCK/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Standard](https://img.shields.io/badge/C-99%20%7C%20MISRA%20C%3A2012%20target-00599C.svg)](docs/verification/misra_deviations.md)
+[![Targets](https://img.shields.io/badge/targets-TI%20F2837x%20%7C%20Zynq--7000%20%7C%20Host-2ea44f.svg)](#target-platforms--verification)
+
+**English** · [简体中文](README.zh-CN.md)
+
+</div>
 
 ---
 
-## 核心能力一览
+## Why DPCK?
 
-| 层级 | 目录 | 内容概览 |
-|---|---|---|
-| **L0 核心与移植层** | `include/L0/core` · `src/L0/core` · `port/` | ABI、非有限值/次正规数数值保护、内联数学后端（`libm` / 多项式 / VFPv3 / TMU0 原生 `sincos`）、内存屏障、版本与配置 SHA-256 哈希 |
-| **L1 基础算法（24 模块）** | `include/L1/{math,dsp}` · `src/L1/` | 数学/三角/查表/多项式/矩阵/Welford 统计/Q15-Q31 定点核（`MOD_QMATH`）；Clarke/Park、LPF1/HPF1、Biquad、FIR、滑动平均、中值、Goertzel/SDFT、对称分量 |
-| **L2 通用控制与电力电子（58 模块）** | `include/L2/{ctrl,pe}` · `src/L2/` | PI/PI-Q31/2DOF PID/2P2Z/3P3Z/PR/Notch（均支持无扰在线改参 `update_cfg`）/重复/ADRC/SMC/无差拍/斜坡/S曲线/软启动；SOGI/SRF/DSOGI/DDSRF-PLL、ATO/SMO/Flux/EKF/DOB/FRA；SVPWM/SVPWM-Q15/SPWM/DPWM/THI/过调制/死区/SPS/EPS/PFM/交错/Burst/Dither；ADC/RMS/功率/电能/THD/NTC/I²t/故障锁存 |
-| **L3 公共框架与应用（6 + 24）** | `include/L3/app/` · `src/L3/app/` | 公共运行框架（FSM、RateDiv、ParamShadow、Seq、Scope、统一生命周期与故障契约 `AppCommon`）；16 个电源与新能源应用（DC-DC 7 / PFC 3 / DC-AC 3 / 新能源 3）与 8 个电机及伺服应用（编码器/霍尔/SMO/MTPA+弱磁/HFI 无感融合 FOC、三环伺服、BLDC 六步、参数辨识） |
-| **离线工具与绑定** | `tools/` · `bindings/python/` | Kconfig 配置、`modules.json` SSOT 同步与 CCS/Vitis 源码导出、纯 Python 补偿器综合（`dpck_tools.design`）、Python `ctypes` 实时联合仿真、23 模块性能基准与 CHM 手册打包 |
+Digital power converters (DC-DC, PFC, inverters, PCS) and motor drives (PMSM FOC, industrial servo, BLDC) share the same core mathematics — discrete compensators, grid PLLs, flux/sliding-mode observers, space-vector modulators, and fault latches — yet production firmware teams are repeatedly forced to rewrite them when moving between MCUs, DSPs, and SoCs.
 
----
+**DPCK** turns verified power-conversion and motor-control algorithms into **hardware-independent, zero-allocation C99 source code** that builds identically across **PC simulation**, **Xilinx Zynq-7000 (ARM Cortex-A9)**, and **TI TMS320F2837x (C28x + TMU0 + CLA1)** — trimmed down to the exact modules you need via a single Kconfig source of truth.
 
-## 目标平台与验证矩阵（v1.5.0）
-
-| 目标平台 | 工具链 / 环境 | 验证状态 | 关键证据 |
+| Capability | DPCK | Vendor Power/Motor SDKs *(TI / ST / NXP)* | Generic DSP Libraries *(CMSIS-DSP)* |
 |---|---|---|---|
-| **Xilinx Zynq-7020 真实开发板（PS-only）** | Vitis 2021.1 ARM GCC 10.2（Cortex-A9 hard-float VFPv3） | **实板 PASS（168/168）** | PI `39.09 ns`、FOC `540.71 ns`、20 kHz 100 万中断 0 超期、双核 DDR 竞争 PASS（基线 `4525081`，见 [实板报告](docs/verification/zynq7020_ps_board.md)） |
-| **Host Windows (GCC)** | MinGW GCC 8.1.0（`-Werror` + 浮点陷阱 + `DEBUG_ASSERT=1`） | **109/109 CTest PASS** | 全量 117 模块（82 L1/L2 + 6+24 L3 + Q15/Q31 + f64）+ 非理想硬件效应 SIL + 内联 `POLY` 提速 **27.5×** |
-| **Host Windows (MSVC)** | Visual Studio 2019（`/std:c11 /W4 /WX /fp:strict`） | **全量 PASS** | 全量严格 C11/C99 编译与单元测试零警告通过 |
-| **Zynq-7000 裸机（ARMv7-A）** | Vitis 2021.1 `arm-none-eabi-gcc 10.2` + `xsct` | **全量编译 + Vitis 工程 PASS** | 全量 117 模块 + f64 `libdpck.a`（`data=0, bss=0`）、`dpck_zynq_pil.elf` 与 `dpck_zynq7020_demo.elf` 编译通过 |
-| **TI F28377S (C28x + TMU0 + CLA1)** | TI C2000 CGT 25.11.1.LTS（`--emit_warnings_as_errors`） | **全量编译 + 独立 CCS 12.8.0 工程 PASS** | 全量 117 模块（含 Q15/Q31 与内联 TMU0）零警告编链通过，自包含 `dpck_f28377s_demo.out`（零外链、零 C2000Ware 依赖） |
-
-> **工程安全声明**：以上 Zynq-7020 实板验收属于 **PS-only 软件上板验收**（真实 Cortex-A9、DDR/Cache、PS 硬件定时中断与软件合成对象），**未运行真实 ADC/PL/PWM 外设、电机或高压功率板**。DPCK 仅计算控制命令与软件许可，**严禁仅凭软件/SIL/PS-only 通过直接接入高压功率级**；真实功率硬件安全联锁、Trip Zone、死区、ZVS、并网认证、形式化 WCET 及 MISRA 外部签收必须独立完成。
+| **Silicon Portability** | Pure C99, zero peripheral register coupling | Tightly coupled to one silicon family | ARM Cortex-M/A focused |
+| **Domain Coverage** | **16 power/energy topologies + 8 motor/servo apps + 82 L1/L2 blocks** | Split across separate SDKs per domain | Math/DSP primitives only |
+| **Memory & Real-Time** | Zero `malloc`, fixed-size structs, init/ISR split | Varies across examples | Low-level primitives |
+| **Precision & Backends** | `f32` primary, 78 mirrored `f64`, Q15/Q31 cores, inline `POLY` / `TMU0` | Target-specific IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
+| **Project Configuration** | Kconfig + `modules.json` SSOT + **DPCK Studio** GUI exporter | Vendor IDE / SysConfig only | Manual file selection |
 
 ---
 
-## 快速开始
+## Key Features
 
-需要 **Python 3.10+** 与 **CMake 3.20+**。以 `include/` 为头文件搜索根，使用 `#include "dpck.h"` 或 `#include "L2/ctrl/controller/dpc_pi.h"`，并将构建目录的 `generated/` 加入包含路径（存放 Kconfig 生成的 `L0/core/dpc_autoconf.h`）。
+- **117 Modular, Kconfig-Selectable Components** — 24 L1 math/DSP modules, 58 L2 controllers/observers/modulators/protection blocks, 33 L3 runtime frameworks and complete converter/motor applications, plus 2 TI C28x CLA1 accelerated kernels.
+- **Hard Real-Time Determinism** — Zero dynamic allocation, zero hidden mutable global state, multi-instance reentrant structs, bounded fast-loop execution (`*_run_*` / `*_fast_step_*`), and bumpless online gain updates (`*_update_cfg_*`).
+- **Multi-Precision & Hardware-Aware Math** — `f32` primary source with **78 auto-mirrored `f64`** modules, **3 zero-float Q15/Q31** fixed-point cores (`dpc_qmath`, `dpc_pi_q31`, `dpc_svpwm_q15`), and inline polynomial (`POLY`) / TI `TMU0` / ARM `VFPv3` math backends.
+- **Turnkey Visual Configurator & Exporter (`DPCK Studio`)** — Zero-CLI desktop tool (`DPCK_Studio.bat`) that launches `guiconfig` and exports self-contained **TI CCS 12.x (`.projectspec`)**, **Xilinx Vitis workspaces**, **standalone CMake**, or cropped source bundles with zero external repo dependencies.
+- **Offline Design & Live Debug Tooling** — Pure Python Type II / III / PI / PR / Notch compensator synthesizer (`dpck_tools.design`), live Python `ctypes` co-simulation (`bindings/python/`), and binary frame decoder for Scope waveforms & FRA Bode plots (`dpck_tools.debug`).
 
-### 1. 安装 Python 依赖并运行主机测试
+---
+
+## Architecture
+
+DPCK enforces a strict unidirectional **L0 → L1 → L2 → L3** dependency hierarchy (verified automatically by `tools/ci/check_tree.py`). All compiler and silicon differences are isolated inside `L0` and `port/`.
+
+```mermaid
+flowchart TB
+    L3["L3 · Frameworks & Applications (33 modules)<br/>FSM · RateDiv · ParamShadow · Seq · Scope · 16 Power/Energy · 8 Motor/Servo"]
+    L2["L2 · Control & Power Electronics (58 modules, f32/f64 + Q15/Q31)<br/>PI/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC · PLL/SMO/Flux/EKF/FRA · SVPWM/SPWM/DPWM/SPS/EPS/PFM · RMS/THD/I²t/Fault"]
+    L1["L1 · Core Math & DSP (24 modules, f32/f64 + Q15/Q31)<br/>Trig · FastMath · 1D/2D LUT · Matrix · Poly · Welford Stat · Clarke/Park · Biquad · FIR · Goertzel/SDFT · SymComp"]
+    L0["L0 · Core ABI & Platform Port (include/L0/core, port/)<br/>Fixed-width types · Non-finite/denormal guards · Inline POLY / TMU0 / VFPv3 / libm · Memory barriers · Config SHA-256"]
+
+    L3 --> L2 --> L1 --> L0
+```
+
+| Layer | Directory | Highlights |
+|---|---|---|
+| **L0 Core & Port** | `include/L0/core/` · `port/` | Unified `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI, non-finite & denormal protection, RAMFUNC/FASTDATA section macros, memory barriers, version & Kconfig SHA-256 hash |
+| **L1 Math & DSP** | `include/L1/{math,dsp}/` | Angle wrapping, inline `sincos`, 1D/2D interpolation, 3×3 matrix, Horner polynomials, Welford stats, Q15/Q31 fixed-point math; Clarke/Park, LPF1/HPF1, DF2T Biquad, FIR, moving average, median, Goertzel, SDFT, symmetrical components |
+| **L2 Control & PE** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch (with bumpless `update_cfg`) / Repetitive / ADRC / SMC / Deadbeat / Ramp / S-Curve / SoftStart; SOGI/SRF/DSOGI/DDSRF-PLL, ATO, SMO, Flux, EKF, DOB, FRA; SVPWM/Q15, SPWM, DPWM, THI, Overmod, Deadtime Comp, SPS/EPS, PFM, Interleave, Burst, Dither; ADC Cal, RMS, Power, Energy, THD, NTC, I²t, Threshold, Fault Latch |
+| **L3 Applications** | `include/L3/app/` | **Common**: FSM, RateDiv, ParamShadow, Seq, Scope, AppCommon · **DC-DC**: Buck, Interleaved Buck, FSBB, PSFB, DAB (SPS/EPS), LLC · **PFC**: Boost, Totem-Pole, 3-Level Vienna · **DC-AC**: 1-Ph Inverter, 3-Ph Grid-Tie, Grid-Forming VSG PCS · **Energy**: MPPT, Charger, Bidir DC-DC · **Motor & Servo**: Encoder/Hall/SMO/MTPA+FW/HFI FOC, 3-Loop Servo, 6-Step BLDC, Parameter ID |
+
+---
+
+## Quick Start
+
+### Option A: Visual Configuration & One-Click Export (Recommended)
+
+Requires **Python 3.10+**. Install Python dependencies once, then launch **DPCK Studio**:
 
 ```sh
 python -m pip install -r tools/requirements.txt
+```
+
+- **Windows**: Double-click **`DPCK_Studio.bat`** in the repository root (no console window).
+- **CLI (Linux / macOS / PowerShell)**:
+  ```sh
+  PYTHONPATH=tools python -m dpck_tools.studio
+  ```
+
+In three steps — **(1) Pick target chip & preset → (2) Customize modules via `guiconfig` → (3) Click Export** — DPCK Studio generates:
+- Self-contained **TI CCS 12.x** project (`.projectspec` with `action="copy"`, zero C2000Ware dependency, optional `cl2000` build verification)
+- Ready-to-open **Xilinx Vitis Workspace** (invokes local `xsct` + `.xsa` with auto-build and `open_in_vitis.bat`) or **portable Vitis source bundle**
+- Standalone **PC CMake project** or **cropped generic source package**
+
+### Option B: Build & Test via CMake
+
+Requires **CMake 3.20+** and a C99 compiler (GCC, Clang, MSVC, `arm-none-eabi-gcc`, or TI `cl2000`).
+
+```sh
+# Host build & CTest suite
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
-```
 
-Windows 使用 MinGW 时可追加 `-G "MinGW Makefiles"`；如需全量 79 模块 + L3 + 覆盖率回归，运行：
-
-```sh
-python -B tools/ci/check_b8_release.py --target host-full --generator "MinGW Makefiles" --coverage
-```
-
-### 2. 交叉编译（Zynq-7000 / TI F28377S）
-
-```sh
-# Zynq-7000 CPU0（支持 QEMU 仿真）
+# Cross-compile for Xilinx Zynq-7000 (Cortex-A9 + QEMU PIL)
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
   -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
 cmake --build build/zynq-cpu0
 ctest --test-dir build/zynq-cpu0 -V --no-tests=error
 
-# TI F28377S（C28x + CLA1，设置 TI_CGT_ROOT 与可选 C2000WARE_ROOT）
+# Cross-compile for TI TMS320F28377S (C28x + TMU0 + CLA1)
 cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig
 cmake --build build/f2837xs
 ```
 
-详细说明见 [Zynq-7000 移植指南](docs/porting/zynq7000.md) 与 [F28377S 移植指南](docs/porting/f2837xs.md)。
+### Minimal C99 Example
 
----
+Add `include/` and `<build>/generated/` to your include paths and `#include "dpck.h"`:
 
-## 配置与源码导出
+```c
+#include "dpck.h"
 
-DPCK 以 **Kconfig** 为唯一配置源，禁止手工编辑自动生成的 `dpc_autoconf.h`。`DPC_DEFCONFIG` 选择 `configs/` 内预设，`DPC_CONFIG_FILE` 可指向外部配置文件；不同目标平台请使用独立构建目录。
+static dpc_pi_f32_t s_current_pi;
 
-### 交互式裁剪配置
+void control_init(void)
+{
+    const dpc_pi_cfg_f32_t cfg = {
+        .kp      = 0.5f,
+        .ki      = 200.0f,
+        .ts      = 1.0e-4f, /* 10 kHz fast loop */
+        .out_min = -1.0f,
+        .out_max =  1.0f,
+    };
+    if (dpc_pi_init_f32(&s_current_pi, &cfg) != DPC_OK) {
+        /* Handle invalid configuration */
+    }
+}
 
-```sh
-cmake -S . -B build/host -DDPC_DEFCONFIG=host_m3_defconfig
-cmake --build build/host --target guiconfig      # 或 menuconfig
-cmake --build build/host --target exportdefconfig # 安全输出至 build/host/exported_defconfig
+/* Deterministic ISR fast path: zero malloc, zero division, conditional anti-windup */
+dpc_f32_t control_isr_step(dpc_f32_t i_ref, dpc_f32_t i_meas)
+{
+    return dpc_pi_run_f32(&s_current_pi, i_ref - i_meas);
+}
 ```
 
-> `exportdefconfig` 不会修改仓库预设；`savedefconfig` 会回写当前种子文件，请确认后再执行。菜单结构与依赖约束见 [Kconfig 配置指南](docs/spec/DPCK_Kconfig.md)。
+### Offline Compensator Design (Pure Python)
 
-### 一键导出至 CCS / Vitis 工程
-
-```sh
-python tools/export/dpc_export.py -c configs/f2837xs_m3_defconfig -o build/export-f2837xs
-python tools/export/dpc_export.py -c configs/zynq7000_cpu0_m3_defconfig -o build/export-zynq
-```
-
-导出目录自包含 `include/`（含 `L0/core/dpc_autoconf.h`）、按需筛选的源码、`dpc_sources.txt` / `dpc_sources_cla.txt` 清单及 `LICENSE` / `NOTICE`。CMake 工程亦支持 `cmake --install` 后通过 `find_package(dpck CONFIG REQUIRED)` 链接 `dpck::dpck`。
-
----
-
-## 离线补偿器设计、手册与发布打包
+Synthesize a Type II (`2P2Z`) voltage-mode Buck compensator and emit ready-to-paste C99 struct code:
 
 ```sh
-# 1. 离线综合 Buck Type II (2P2Z) 补偿器并生成 C99 结构体代码
-PYTHONPATH=tools python -m dpck_tools.design type2 --fs 100000 --fc 2000 --pm 55 --gain-db -20 --phase-deg -140 --emit-c
-
-# 2. 生成 Windows 离线 CHM 技术参考手册（需安装 HTML Help Workshop）
-python -B tools/docs/build_chm.py
-
-# 3. 一键生成正式发布包（源码包、Zynq/F28377S 导出包、CHM 手册与 SHA256SUMS）
-python -B tools/release/make_release.py
+PYTHONPATH=tools python -m dpck_tools.design type2 \
+  --fs 100000 --fc 2000 --pm 55 --gain-db -20 --phase-deg -140 --emit-c
 ```
 
 ---
 
-## 质量门禁与代码规范
+## Verified Performance & Target Platforms
 
-```sh
-python -B tools/ci/check_tree.py                   # 编码、头文件镜像、单向分层依赖
-python -B tools/ci/check_code_style.py --check     # 120 列宽与结构体 /**< 注释对齐
-python -B tools/codegen/gen_precision.py --check   # f32 -> f64 镜像一致性
-python -B tools/ci/check_development_plan.py       # 79 模块台账与 B0-B8 文档一致
-python -B -m unittest discover -s tools/ci -p "test_*.py"
-```
+### Target Verification Matrix (`v1.5.0`)
 
-更多文档与维护者开发规范请参阅 [文档总导航](docs/INDEX.md)、[工程规范](docs/spec/DPCK_Decisions.md)、[开发路线归档](docs/development/l0_l2_roadmap.md) 与 [MISRA C:2012 偏离台账](docs/verification/misra_deviations.md)。
+| Target Platform | Toolchain / Environment | Status | Verified Evidence |
+|---|---|---|---|
+| **Xilinx Zynq-7020 Board (PS-only)** | Vitis 2021.1 ARM GCC 10.2 (Cortex-A9 hard-float VFPv3, 666.7 MHz) | **168/168 PASS** | PI `39.09 ns`, FOC `540.71 ns`, 20 kHz 1,000,000-interrupt soak with 0 overruns, dual-core DDR contention PASS ([board report](docs/verification/zynq7020_ps_board.md)) |
+| **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | **CI PASS** | Full 117-module matrix, non-ideal SIL, `f64` mirror & Kconfig fuzzing |
+| **Windows Host (GCC & MSVC 2022)** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | Zero-warning strict C99/C11 build + 109/109 host CTest |
+| **Zynq-7000 Bare-Metal (QEMU)** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0 & CPU1 static archives (`data=0, bss=0`) + QEMU PIL suites |
+| **TI TMS320F28377S (C28x + CLA1)** | TI C2000 CGT `25.11.1.LTS` (`--emit_warnings_as_errors`) | **CI PASS** | Full CPU + CLA1 archives, RAM PIL & self-contained CCS 12.8.0 `.projectspec` |
+
+### Selected Hot-Path Benchmarks (`-O2`, Host x86_64 Reference)
+
+Measured by `benchmark/bench_all_modules.c` (1M-iteration mean; see full 23-module table in [docs/manual/08_performance_benchmarks.md](docs/manual/08_performance_benchmarks.md)):
+
+| Module | Entry Point | `libm` (ns) | Inline `POLY` (ns) | Speedup |
+|---|---|---:|---:|---:|
+| Trig `f32` | `dpc_trig_sincos_f32` | 90.20 | **2.60** | **34.7×** |
+| SOGI-PLL `f32` | `dpc_sogi_pll_run_f32` | 94.00 | **5.00** | **18.8×** |
+| SRF-PLL `f32` | `dpc_srf_pll_run_f32` | 98.50 | **8.50** | **11.6×** |
+| SMO Observer `f32` | `dpc_smo_run_f32` | 97.50 | **13.50** | **7.2×** |
+| Vienna PFC 3-Level | `dpc_vienna_pfc_fast_step_f32` | 102.00 | **20.00** | **5.1×** |
+| PMSM FOC `f32` | `dpc_mc_foc_fast_step_f32` | 79.00 | **24.00** | **3.3×** |
+| PI Controller `f32` / `Q31` | `dpc_pi_run_f32` / `dpc_pi_run_q31` | 0.60 / 2.40 | **0.40 / 2.20** | 1.5× / 1.1× |
+
+> **Engineering Safety Notice**
+> DPCK computes control commands and software-level `pwm_enable` / fault flags only. Zynq-7020 verification above is a **PS-only software board qualification** (real Cortex-A9, DDR/Cache, PS timer interrupts, and synthetic plant models) and **does not cover real ADC/PL/PWM peripherals, physical motors, or high-voltage power stages**. Never energize high-voltage hardware based solely on software/SIL/PS-only tests; independent hardware protection (Trip Zone comparators, gate-driver dead-time, isolation, grid compliance, formal WCET, and MISRA sign-off) is mandatory.
+
+---
+
+## Documentation
+
+- **Documentation Hub**: [docs/INDEX.md](docs/INDEX.md)
+- **User Manual**: [Architecture](docs/manual/01_architecture.md) · [Module Catalog](docs/manual/02_modules_catalog.md) · [Configuration & Integration](docs/manual/03_configuration_and_integration.md) · [C Usage Examples](docs/manual/04_usage_examples.md) · [Examples & Debug Tools](docs/manual/05_examples_and_debug_tools.md) · [L1/L2 Reference](docs/manual/06_l1_l2_algorithm_reference.md) · [L3 Applications](docs/manual/07_l3_application_reference.md) · [Benchmarks](docs/manual/08_performance_benchmarks.md)
+- **Porting & Verification**: [Zynq-7000 Porting](docs/porting/zynq7000.md) · [TI F28377S Porting](docs/porting/f2837xs.md) · [Zynq-7020 Board Report](docs/verification/zynq7020_ps_board.md) · [Offline Design & Python Bindings](docs/verification/design_and_bindings.md) · [MISRA Deviations](docs/verification/misra_deviations.md)
+- **Maintainer Specs & Roadmap**: [Engineering Decisions](docs/spec/DPCK_Decisions.md) · [Coding Standard](docs/spec/DPCK_Coding_Standard.md) · [Development Roadmap](docs/development/l0_l2_roadmap.md) · [Changelog](CHANGELOG.md)
+
+---
+
+## Contributing & License
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request, and run the local static/style/precision/unit gates before pushing.
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution details.
