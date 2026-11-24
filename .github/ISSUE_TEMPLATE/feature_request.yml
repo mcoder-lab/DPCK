@@ -1,0 +1,29 @@
+name: Feature / Platform Request
+description: Propose a new control topology, algorithm module, silicon port, or Studio exporter
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Request Category
+      options:
+        - New Silicon Port (e.g., STM32G4 / Cortex-M / F280049C / RISC-V)
+        - New L1/L2 Algorithm Module
+        - New L3 Power / Motor Application Topology
+        - DPCK Studio / IDE Exporter Enhancement
+        - Documentation / Simulation Binding
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Use Case & Engineering Motivation
+      description: Describe the target application, operating frequency, precision requirements, and expected API.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References (Optional)
+      description: Papers, application notes, or reference models if applicable.

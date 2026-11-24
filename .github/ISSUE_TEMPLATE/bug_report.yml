@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug in DPCK algorithms, Kconfig, CMake build, or DPCK Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: Clearly describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target Platform
+      options:
+        - TI TMS320F2837x (C28x / CLA1 / CCS)
+        - Xilinx Zynq-7000 (Cortex-A9 / Vitis / QEMU)
+        - PC Host (Linux GCC / Clang)
+        - PC Host (Windows MinGW / MSVC)
+        - DPCK Studio / Offline Python Tools
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DPCK Version / Commit SHA
+      placeholder: "e.g., v1.5.0 or commit hash"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction & Logs
+      description: Include your defconfig / .config, compiler version, and exact error log.
+      render: shell
+    validations:
+      required: true
