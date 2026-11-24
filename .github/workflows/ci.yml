@@ -77,7 +77,9 @@ jobs:
           GATE: ${{ matrix.gate }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-13 g++-13 clang-18 ninja-build cppcheck
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
+            gcc-13 g++-13 clang-18 ninja-build cppcheck
           if [ "$GATE" = coverage ]; then
             python tools/kconfig/dpc_kconfig.py defconfig configs/host_m3_defconfig -o build/cppcheck-cfg
             cppcheck --enable=warning,performance,portability --std=c99 --error-exitcode=1 \
@@ -203,10 +205,23 @@ jobs:
           python-version: '3.11.7'
       - name: Install Python dependencies
         run: python -m pip install -r tools/requirements.txt
+      - name: Cache ARM toolchain apt archives
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dpck-apt-zynq
+          key: apt-zynq-noble-v1
+      - name: Install ARM GCC & headless QEMU (no C++ multilib/GUI recommends)
+        run: |
+          mkdir -p ~/.cache/dpck-apt-zynq/partial
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives="$HOME/.cache/dpck-apt-zynq" \
+            -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm ninja-build
+          sudo rm -rf "$HOME/.cache/dpck-apt-zynq/lock" "$HOME/.cache/dpck-apt-zynq/partial"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/dpck-apt-zynq"
       - name: Cross-build CPU0/CPU1 archives and run QEMU PIL suites
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm ninja-build
           for profile in m1 m2_grid m2 m3_dab m3; do
             for cpu in 0 1; do
               cmake -S . -B "build/zynq-${profile}-cpu${cpu}" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -221,7 +236,7 @@ jobs:
 
   cortex-m:
     name: Cross-Compile ARM Cortex-M (STM32G4/F4 M4F & STM32H7 M7F)
-    timeout-minutes: 20
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -230,10 +245,23 @@ jobs:
           python-version: '3.11.7'
       - name: Install Python dependencies
         run: python -m pip install -r tools/requirements.txt
+      - name: Cache ARM toolchain apt archives
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dpck-apt-cortexm
+          key: apt-cortexm-noble-v1
+      - name: Install ARM GCC (no 463 MB C++ multilib recommends)
+        run: |
+          mkdir -p ~/.cache/dpck-apt-cortexm/partial
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives="$HOME/.cache/dpck-apt-cortexm" \
+            -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
+          sudo rm -rf "$HOME/.cache/dpck-apt-cortexm/lock" "$HOME/.cache/dpck-apt-cortexm/partial"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/dpck-apt-cortexm"
       - name: Cross-build Cortex-M4F & Cortex-M7F archives and verify Studio export
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
           for cfg in cortex_m4f_defconfig cortex_m4f_m3_defconfig cortex_m4f_foc_defconfig cortex_m4f_power_defconfig; do
             cmake -S . -B "build/${cfg}" -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake \
