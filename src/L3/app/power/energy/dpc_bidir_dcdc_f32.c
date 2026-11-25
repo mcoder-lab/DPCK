@@ -62,6 +62,8 @@ dpc_status_t dpc_bidir_dcdc_init_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_d
         (cfg->duty_min < 0.0f) || (cfg->duty_min > 0.2f) || (cfg->duty_max < 0.5f) || (cfg->duty_max > 0.98f) ||
         (cfg->i_pi.ts < cfg->ts) || (cfg->i_pi.ts > cfg->ts) || (cfg->v_hv_pi.ts < cfg->ts) ||
         (cfg->v_hv_pi.ts > cfg->ts) || (cfg->v_lv_pi.ts < cfg->ts) || (cfg->v_lv_pi.ts > cfg->ts) ||
+        (cfg->i_pi.kp > 1.0e6f) || (cfg->i_pi.ki > 1.0e6f) || (cfg->v_hv_pi.kp > 1.0e6f) ||
+        (cfg->v_hv_pi.ki > 1.0e6f) || (cfg->v_lv_pi.kp > 1.0e6f) || (cfg->v_lv_pi.ki > 1.0e6f) ||
         (dpc_pi_init_f32(&dc->i_pi, &cfg->i_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&dc->v_hv_pi, &cfg->v_hv_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&dc->v_lv_pi, &cfg->v_lv_pi) != DPC_OK) ||
@@ -156,36 +158,41 @@ void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc
         return;
     }
 
-    /* 首次启动或运行模式切换时，将目标外环积分与斜坡对齐到当前有效电流，实现无扰切换。 */
-    if (was_armed == 0u)
-    {
-        dc->last_i_ref = dpc_priv_bd_clamp(in->i_l, -dc->i_dis_max, dc->i_chg_max);
-        dpc_ramp_reset_f32(&dc->i_ramp, dc->last_i_ref);
-        dpc_pi_reset_f32(&dc->v_hv_pi, -dc->last_i_ref);
-        dpc_pi_reset_f32(&dc->v_lv_pi, dc->last_i_ref);
-        dpc_pi_reset_f32(&dc->i_pi, 0.0f);
-        dc->last_mode = in->mode;
-    }
-    else if (in->mode != dc->last_mode)
-    {
-        if (in->mode == DPC_BIDIR_MODE_HV_REG)
-        {
-            dpc_pi_reset_f32(&dc->v_hv_pi, -dc->last_i_ref);
-        }
-        else if (in->mode == DPC_BIDIR_MODE_LV_REG)
-        {
-            dpc_pi_reset_f32(&dc->v_lv_pi, dc->last_i_ref);
-        }
-        dpc_ramp_reset_f32(&dc->i_ramp, dc->last_i_ref);
-        dc->last_mode = in->mode;
-    }
-
-    /* 结合瞬时低压端电压计算动态充/放电电流上下界，满足额定功率限幅。 */
+    /* 先结合瞬时低压端电压计算动态充/放电电流上下界，确保上电首拍与斜坡全程均不越功率限幅。 */
     const dpc_f32_t inv_lv  = 1.0f / in->v_lv;
     const dpc_f32_t i_p_chg = dc->p_chg_max * inv_lv;
     const dpc_f32_t i_p_dis = dc->p_dis_max * inv_lv;
     const dpc_f32_t i_hi    = (i_p_chg < dc->i_chg_max) ? i_p_chg : dc->i_chg_max;
     const dpc_f32_t i_lo    = -((i_p_dis < dc->i_dis_max) ? i_p_dis : dc->i_dis_max);
+
+    /* 首次启动或运行模式切换时，抵消目标外环比例项并同步斜坡，实现真正无扰切换。 */
+    if (was_armed == 0u)
+    {
+        dc->last_i_ref = dpc_priv_bd_clamp(in->i_l, i_lo, i_hi);
+        dpc_ramp_reset_f32(&dc->i_ramp, dc->last_i_ref);
+        const dpc_f32_t err_hv0 = in->v_hv_ref - in->v_hv;
+        const dpc_f32_t err_lv0 = in->v_lv_ref - in->v_lv;
+        dpc_pi_reset_f32(&dc->v_hv_pi, -dc->last_i_ref - (dc->v_hv_pi.kp * err_hv0));
+        dpc_pi_reset_f32(&dc->v_lv_pi, dc->last_i_ref - (dc->v_lv_pi.kp * err_lv0));
+        dpc_pi_reset_f32(&dc->i_pi, 0.0f);
+        dc->last_mode = in->mode;
+    }
+    else if (in->mode != dc->last_mode)
+    {
+        dc->last_i_ref = dpc_priv_bd_clamp(dc->last_i_ref, i_lo, i_hi);
+        if (in->mode == DPC_BIDIR_MODE_HV_REG)
+        {
+            const dpc_f32_t err_hv0 = in->v_hv_ref - in->v_hv;
+            dpc_pi_reset_f32(&dc->v_hv_pi, -dc->last_i_ref - (dc->v_hv_pi.kp * err_hv0));
+        }
+        else if (in->mode == DPC_BIDIR_MODE_LV_REG)
+        {
+            const dpc_f32_t err_lv0 = in->v_lv_ref - in->v_lv;
+            dpc_pi_reset_f32(&dc->v_lv_pi, dc->last_i_ref - (dc->v_lv_pi.kp * err_lv0));
+        }
+        dpc_ramp_reset_f32(&dc->i_ramp, dc->last_i_ref);
+        dc->last_mode = in->mode;
+    }
 
     dpc_f32_t i_cmd = 0.0f;
     if (in->mode == DPC_BIDIR_MODE_HV_REG)
@@ -209,7 +216,8 @@ void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc
         {
             i_cmd = dpc_priv_bd_clamp(i_cmd, i_lo, i_hi);
         }
-        dc->last_i_ref = i_cmd;
+        dc->i_ramp.value = i_cmd;
+        dc->last_i_ref   = i_cmd;
     }
     else if (in->mode == DPC_BIDIR_MODE_LV_REG)
     {
@@ -232,13 +240,17 @@ void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc
         {
             i_cmd = dpc_priv_bd_clamp(i_cmd, i_lo, i_hi);
         }
-        dc->last_i_ref = i_cmd;
+        dc->i_ramp.value = i_cmd;
+        dc->last_i_ref   = i_cmd;
     }
     else
     {
         const dpc_f32_t i_clamped = dpc_priv_bd_clamp(in->i_ref, i_lo, i_hi);
-        i_cmd                     = dpc_ramp_run_f32(&dc->i_ramp, i_clamped);
-        dc->last_i_ref            = i_cmd;
+        const dpc_f32_t i_ramped  = dpc_ramp_run_f32(&dc->i_ramp, i_clamped);
+        /* 对斜坡输出二次钳位至动态功率边界，防止电压突升或回落期间瞬时超功率。 */
+        i_cmd            = dpc_priv_bd_clamp(i_ramped, i_lo, i_hi);
+        dc->i_ramp.value = i_cmd;
+        dc->last_i_ref   = i_cmd;
     }
 
     /* 单一连续同步半桥电流内环：v_sw = v_lv + PI(i_cmd - i_l), d_high = v_sw / v_hv。 */

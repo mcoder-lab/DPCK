@@ -6,6 +6,7 @@ out/
 
 # Vendor / IDE / Editor artifacts
 /.Xil/
+/vitis_pid*.str
 .vscode/
 .idea/
 .vs/

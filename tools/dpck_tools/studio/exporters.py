@@ -233,13 +233,46 @@ def _copy_file(src: Path, dst: Path) -> None:
 
 
 def _prepare_output_dir(dest: Path, overwrite: bool) -> None:
-    if dest.exists():
+    """Validate destination path without deleting existing contents until staged export succeeds."""
+    resolved = dest.resolve()
+    root_res = ROOT.resolve()
+    home_res = Path.home().resolve()
+    if (
+        resolved == resolved.parent
+        or resolved == home_res
+        or resolved == root_res
+        or resolved in root_res.parents
+    ):
+        raise ValueError(f"拒绝覆盖受保护的系统或仓库目录：{resolved}")
+    if resolved.exists():
+        if not resolved.is_dir():
+            raise FileExistsError(f"目标路径已存在且不是目录：{resolved}")
         if not overwrite:
             raise FileExistsError(
                 f"目标目录已存在：{dest}\n请更换工程名/输出目录，或勾选「目录已存在时自动覆盖」。"
             )
-        shutil.rmtree(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
+
+
+def _commit_staged_dir(stage: Path, dest: Path, overwrite: bool) -> None:
+    """Atomically swap a fully generated staging directory into dest, restoring backup on failure."""
+    backup: Path | None = None
+    if dest.exists():
+        if not overwrite:
+            raise FileExistsError(f"目标目录已存在：{dest}")
+        backup = dest.parent / f".dpck-bak-{dest.name}-{os.getpid()}"
+        if backup.exists():
+            shutil.rmtree(backup)
+        dest.rename(backup)
+    try:
+        stage.rename(dest)
+    except Exception:
+        if backup is not None and backup.exists() and not dest.exists():
+            backup.rename(dest)
+        raise
+    else:
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup)
 
 
 def _copy_dpck_subset(
@@ -640,7 +673,7 @@ def _export_ccs(
 
         guide_text = render_open_guide_zh("ccs", project_name, summary, dest, extra)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
-        stage.rename(dest)
+        _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
     return ExportResult(
@@ -678,52 +711,68 @@ def _export_vitis_workspace(
         )
 
     _prepare_output_dir(dest, request.overwrite)
+    backup: Path | None = None
+    if dest.exists():
+        backup = dest.parent / f".dpck-bak-{dest.name}-{os.getpid()}"
+        if backup.exists():
+            shutil.rmtree(backup)
+        dest.rename(backup)
     dest.mkdir(parents=True, exist_ok=True)
     log(f"正在调用 Vitis XSCT 生成工作空间「{project_name}」到：{dest}")
 
-    with tempfile.TemporaryDirectory(prefix=".dpck-vitis-", dir=dest.parent) as tmp:
-        tmp_path = Path(tmp)
-        stage_src = tmp_path / "src"
-        headers = _copy_dpck_subset(session, summary, stage_src / "dpck")
-        if request.include_starter:
-            _write_utf8(stage_src / "main.c", render_vitis_main_c(project_name, summary))
+    try:
+        with tempfile.TemporaryDirectory(prefix=".dpck-vitis-", dir=dest.parent) as tmp:
+            tmp_path = Path(tmp)
+            stage_src = tmp_path / "src"
+            headers = _copy_dpck_subset(session, summary, stage_src / "dpck")
+            if request.include_starter:
+                _write_utf8(stage_src / "main.c", render_vitis_main_c(project_name, summary))
 
-        auto_build = bool(request.vitis_auto_build and request.include_starter)
-        tcl_path = tmp_path / "create_vitis_workspace.tcl"
-        _write_utf8(
-            tcl_path,
-            render_vitis_tcl(project_name, summary.zynq_core, auto_build=auto_build),
+            auto_build = bool(request.vitis_auto_build and request.include_starter)
+            tcl_path = tmp_path / "create_vitis_workspace.tcl"
+            _write_utf8(
+                tcl_path,
+                render_vitis_tcl(project_name, summary.zynq_core, auto_build=auto_build),
+            )
+
+            cmd = [str(xsct), str(tcl_path), str(dest), str(request.xsa_path.resolve()), str(stage_src)]
+            log("执行命令：" + " ".join(cmd))
+            rc = _run_streaming(cmd, cwd=dest, log=log)
+            if rc != 0:
+                raise RuntimeError(f"Vitis XSCT 执行失败（退出码 {rc}），请展开详细日志排查。")
+
+        elf_path = dest / project_name / "Debug" / f"{project_name}.elf"
+        verified = auto_build and elf_path.is_file()
+        verify_detail = (
+            f"Vitis 自动编译成功，已产出 ELF：{elf_path}（{elf_path.stat().st_size:,} 字节）"
+            if verified
+            else "Vitis Workspace 已创建（未执行自动编译）"
         )
+        vitis_name = "vitis.bat" if sys.platform == "win32" else "vitis"
+        vitis_cand = xsct.resolve().parent / vitis_name
+        vitis_exe = vitis_cand if vitis_cand.is_file() else None
+        _write_utf8(
+            dest / ".metadata" / ".plugins" / "org.eclipse.core.runtime" / ".settings" / "org.eclipse.core.resources.prefs",
+            ECLIPSE_UTF8_WORKSPACE_PREFS,
+        )
+        _write_utf8(
+            dest / project_name / ".settings" / "org.eclipse.core.resources.prefs",
+            ECLIPSE_UTF8_PROJECT_PREFS,
+        )
+        _write_utf8(dest / "open_in_vitis.bat", render_open_vitis_bat(vitis_exe), newline="\r\n")
 
-        cmd = [str(xsct), str(tcl_path), str(dest), str(request.xsa_path.resolve()), str(stage_src)]
-        log("执行命令：" + " ".join(cmd))
-        rc = _run_streaming(cmd, cwd=dest, log=log)
-        if rc != 0:
-            raise RuntimeError(f"Vitis XSCT 执行失败（退出码 {rc}），请展开详细日志排查。")
-
-    elf_path = dest / project_name / "Debug" / f"{project_name}.elf"
-    verified = auto_build and elf_path.is_file()
-    verify_detail = (
-        f"Vitis 自动编译成功，已产出 ELF：{elf_path}（{elf_path.stat().st_size:,} 字节）"
-        if verified
-        else "Vitis Workspace 已创建（未执行自动编译）"
-    )
-    vitis_name = "vitis.bat" if sys.platform == "win32" else "vitis"
-    vitis_cand = xsct.resolve().parent / vitis_name
-    vitis_exe = vitis_cand if vitis_cand.is_file() else None
-    _write_utf8(
-        dest / ".metadata" / ".plugins" / "org.eclipse.core.runtime" / ".settings" / "org.eclipse.core.resources.prefs",
-        ECLIPSE_UTF8_WORKSPACE_PREFS,
-    )
-    _write_utf8(
-        dest / project_name / ".settings" / "org.eclipse.core.resources.prefs",
-        ECLIPSE_UTF8_PROJECT_PREFS,
-    )
-    _write_utf8(dest / "open_in_vitis.bat", render_open_vitis_bat(vitis_exe), newline="\r\n")
-
-    guide_text = render_open_guide_zh("vitis_ws", project_name, summary, dest, verify_detail)
-    _write_utf8(dest / "如何打开本工程.txt", guide_text)
-    log(verify_detail)
+        guide_text = render_open_guide_zh("vitis_ws", project_name, summary, dest, verify_detail)
+        _write_utf8(dest / "如何打开本工程.txt", guide_text)
+        log(verify_detail)
+    except Exception:
+        if dest.exists():
+            shutil.rmtree(dest, ignore_errors=True)
+        if backup is not None and backup.exists():
+            backup.rename(dest)
+        raise
+    else:
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup)
 
     return ExportResult(
         export_kind="vitis_ws",
@@ -767,7 +816,7 @@ def _export_vitis_portable(
         )
         guide_text = render_open_guide_zh("vitis_portable", project_name, summary, dest)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
-        stage.rename(dest)
+        _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
     return ExportResult(
@@ -848,7 +897,7 @@ def _export_stm32_cmake(
 
         guide_text = render_open_guide_zh("stm32_cmake", project_name, summary, dest, verify_detail)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
-        stage.rename(dest)
+        _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
     return ExportResult(
@@ -896,7 +945,7 @@ def _export_host_cmake(
 
         guide_text = render_open_guide_zh("host_cmake", project_name, summary, dest, verify_detail)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
-        stage.rename(dest)
+        _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
     return ExportResult(
@@ -929,7 +978,7 @@ def _export_generic(
         headers = _copy_dpck_subset(session, summary, stage)
         guide_text = render_open_guide_zh("generic", project_name, summary, dest)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
-        stage.rename(dest)
+        _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
     return ExportResult(

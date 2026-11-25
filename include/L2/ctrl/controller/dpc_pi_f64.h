@@ -52,13 +52,25 @@ typedef struct
 dpc_status_t dpc_pi_init_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg);
 
 /**
- * @brief 无扰在线更新 PI 增益与限幅，保留当前积分与输出状态。
+ * @brief 在线更新 PI 增益与限幅并保持积分状态连续（不重算积分）。
  * @param[in,out] pi 已初始化实例，失败时保留旧配置与状态不变。
  * @param[in] cfg 新的连续域参数。
  * @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
- * @note 适合配合 dpc_param_shadow 或增益调度在快环边界平滑切参。
+ * @note 误差为零时输出无跳变；非零误差下修改 Kp 时，输出随 (Kp_new - Kp_old)·err 变化。
+ *       若需在非零误差下保持输出连续，请改用 dpc_pi_update_cfg_bumpless_f64。
  */
 dpc_status_t dpc_pi_update_cfg_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg);
+
+/**
+ * @brief 在给定当前误差下无扰在线更新 PI 增益与限幅，严格保持积分不变式。
+ * @param[in,out] pi 已初始化实例，失败时保留旧配置与状态不变。
+ * @param[in] cfg 新的连续域参数。
+ * @param[in] current_err 当前拍有限误差；用于反算新积分初值以抵消比例项跳变。
+ * @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE（含 Kp_new·current_err 非有限时）。
+ * @note 反算后的积分严格钳位在 [min(0, out_min), max(0, out_max)] 内以维持快环抗饱和不变式；
+ *       当 |Kp_new·current_err| 超出输出边界时，输出将被合理钳位至可达范围。
+ */
+dpc_status_t dpc_pi_update_cfg_bumpless_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg, dpc_f64_t current_err);
 
 /**
  * @brief 以预期输出复位积分状态，用于启动或切换。
@@ -183,7 +195,7 @@ dpc_status_t dpc_pi_adv_limits_f64(dpc_pi_adv_f64_t *adv, dpc_f64_t lower, dpc_f
  */
 void dpc_pi_adv_freeze_f64(dpc_pi_adv_f64_t *adv, uint16_t frozen);
 
-/** @brief 无扰在线更新高级 PI 增益与输出限幅，保留积分与模式状态。
+/** @brief 在线更新高级 PI 增益与输出限幅，保留积分与模式状态（非零误差无扰衔接请配合 track）。
  *  @param[in,out] adv 已初始化实例；失败时保持原配置和状态不变。
  *  @param[in] cfg 新的连续域参数。
  *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。

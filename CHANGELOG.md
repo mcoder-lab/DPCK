@@ -4,6 +4,50 @@
 
 ---
 
+## [1.6.0] - 2026-11-25
+
+全面代码深度审计与工程加固版本：综合外部两轮审计清单与本轮独立全量源码审查，一次性修复 L1/L2 核心控制器、L3 电源/新能源/电机扩展应用及 Python 调试/导出/发版工具中的全部 P0–P3 缺陷，严格按语义化版本（SemVer）完成含结构体布局更新的次版本升级，并沉淀模块扩展审查清单防止同类问题复发。
+
+### 新增（Added）
+
+- **L2 真正无扰在线改参接口（`dpc_pi_update_cfg_bumpless_f32` / `_f64`）**：在给定当前有限误差下反算新积分初值以消除非零误差切参跳变，同时严格维持 `integ ∈ [min(0, out_min), max(0, out_max)]` 快环抗饱和不变式与溢出保护。
+- **充电器 64 位整数节拍超时与计量饱和告警**：`dpc_charger_f32_t` 新增 `trk_ticks / elapsed_ticks / max_trk_ticks / max_chg_ticks`（彻底消除高频下 `f32` 累加 `2048 s` 停滞），新增 `DPC_CHG_ALARM_ENERGY_SAT` 告警位。
+- **CMake 版本配置导出**：`CMakeLists.txt` 新增生成并安装 `dpckConfigVersion.cmake`（`SameMajorVersion`），支持下游 `find_package(dpck 1.6 REQUIRED)` 版本校验。
+- **模块扩展工程审查清单**：新增 [docs/verification/extension_checklist.md](docs/verification/extension_checklist.md)，沉淀 L3 安全联锁、数值有限性、定点缩放、状态机切模与 Python 目录安全 10 条硬性门禁。
+
+### 修复（Fixed）
+
+- **L3 构网型 VSG / PCS（`dpc_vsg_pcs_f32`）**：
+  - 修复 `p_lpf` / `q_lpf` 初始化 `ts` 与 `power_tau` 传参写反导致功率低通滤波失效的问题；
+  - 修复预同步用额定值 `v_nom` 替代实测电容电压 `v_cap` 的缺陷，补齐本拍瞬时 `v_grid` / `v_cap` 向量幅值与相角新鲜度校验，拒绝未经预同步或网侧突变时的并网合闸。
+- **L3 多段电池充电器（`dpc_charger_f32`）**：
+  - 改用 64 位整数节拍计时，修复 `ts = 100 us` 时超时保护卡死在 `2048 s` 的安全缺陷；
+  - 复充门限随温度补偿后的 `v_cv_t` 同向平移并钳位，消除高温下 `CC → CV → COMPLETE → CC` 振荡；
+  - CV 截止判据增加 `i_bat >= 0` 与 `v_bat >= v_cv_t - v_cv_tol` 校验（防负电流误判充满），并将 `FLOAT` 浮充纳入 Wh/Ah 计量、不再吞掉能量累计饱和错误。
+- **L3 双向 DC-DC（`dpc_bidir_dcdc_f32`）**：
+  - 首次使能与电流斜坡输出均严格受动态功率限幅 `p_max / v_lv` 约束；
+  - 补齐 `CURRENT / HV_REG / LV_REG` 模式切换比例项补偿，实现受积分边界保护的无扰切模。
+- **L3 电源拓扑扩展（`FSBB / Buck_IL / PSFB / Inv_1ph / Vienna / Boost / DAB / LLC / Grid_Tie`）**：
+  - 修复 `dpc_fsbb_f32` 三区过渡边界，保证全工作区 `duty_buck <= duty_buck_max` 且两端 C0 连续；
+  - 统一 `FSBB / Buck_IL / PSFB / VSG / Inv_1ph` 在 `in == NULL` 或 `enable > 1` 时保持 `armed = 1`，杜绝绕过停机确认直接清故障；
+  - 统一全线 L3 PI 增益上界（`<= 1e6`）与输出有限性兜底，修复 `dpc_inv_1ph_f32` 丢弃 `dpc_spwm_1ph_run_f32` 返回值及 `dpc_pi_adv_run_f32` 溢出污染积分的问题。
+- **L3 电机/伺服与 MPPT（`HFI / BLDC / Servo / MTPA_FW / MPPT`）**：
+  - 修复 `dpc_mc_hfi_f32` 极性辨识切入 `RUN` 未清零 `has_prev` 导致直流残余脉冲干扰首拍二阶高频解调的问题；
+  - 修复 `dpc_mc_bldc_f32` 霍尔模式换相方向与转速符号直接绑定指令符号的反接制动风险，补齐 `v_phase` 过压上限与多步 `ramp_angle` 回绕；
+  - 修复 `dpc_mc_servo_f32` 速度→位置切换以零初速重置 S 曲线规划器的问题；
+  - 补齐 `dpc_mc_mtpa_fw_f32` 过速保护与跨率并发契约注释；修复 `dpc_mppt_f32` 全局阴影扫描未等 `v_ramp` 到位即采样的问题。
+- **L2 定点 PI 与公共契约**：
+  - 修复 `dpc_pi_q31` 在 `kp_shift / ki_shift > 0` 时“先除 `2^31` 再左移”丢失最多 15 bit 小误差精度的问题，改为 `2^(31 - shift)` 单步缩放；
+  - 明确 `dpc_pi_update_cfg_*` 保持积分连续语义及 `dpc_param_shadow` 单核 SPSC 并发契约。
+- **Python 工具链、文档与 CI/Release**：
+  - `make_release.py` 禁止删除受保护目录及未加 `--force` 的非空输出目录，改为暂存原子提交、修复 `--allow-dirty` 源码包与平台包不一致、并按 `HEAD` 提交时间固定 ZIP 时间戳实现确定性 SHA-256；
+  - DPCK Studio 全部 6 种导出器改为暂存校验成功后再备份/替换目标目录，导出失败自动回滚不丢用户数据；
+  - `dpck_tools.debug` 协议层补齐 `depth <= 65535 / decimation >= 1 / fs_hz > 0 / pre_trigger < depth` 显式校验，Bode 分析补齐相位解缠（`unwrap`）与空通道防护；
+  - `build_chm.py` 改用独立临时暂存目录并补收录 `docs/porting/cortex_m.md`；`.github/workflows/release.yml` 增加发布前 CMake/CTest 验证并拒绝 `--clobber` 覆写已有 tag 资产；`.gitignore` 增补 `/vitis_pid*.str`。
+- 版本号升级至 `1.6.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`、`STUDIO_VERSION`、`modules.json`；`dpc_version_get() == 0x00010600`）。
+
+---
+
 ## [1.5.0] - 2026-11-24
 
 核心实时性能优化、无扰在线调参、Q15/Q31 定点核落地、**ARM Cortex-M（STM32G4 / F4 / H7）移植层**、**DPCK Studio 可视化配置与一键工程导出工具**与开源工程化体系升级：完成 **8 项深度架构与验证增强**（内联数学后端与原生 `sincos` 加速、L1/L2 核心控制器无扰在线改参、高压/高速工程参数边界放宽、Q15/Q31 定点核心核、L3 统一生命周期状态与故障契约、SSOT 模块元数据单点真相源、跨平台 23 模块性能基准报告、非理想硬件效应高保真 SIL 鲁棒性套件），全面升级四大目标平台开发体验与在线文档站。

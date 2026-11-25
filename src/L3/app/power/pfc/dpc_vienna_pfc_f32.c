@@ -90,7 +90,10 @@ dpc_status_t dpc_vienna_pfc_init_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vie
         (cfg->lock_samples > 20000u) || (cfg->pll.ts < cfg->ts) || (cfg->pll.ts > cfg->ts) ||
         (cfg->vbus_pi.ts < cfg->ts) || (cfg->vbus_pi.ts > cfg->ts) || (cfg->np_pi.ts < cfg->ts) ||
         (cfg->np_pi.ts > cfg->ts) || (cfg->id_pi.ts < cfg->ts) || (cfg->id_pi.ts > cfg->ts) ||
-        (cfg->iq_pi.ts < cfg->ts) || (cfg->iq_pi.ts > cfg->ts) ||
+        (cfg->iq_pi.ts < cfg->ts) || (cfg->iq_pi.ts > cfg->ts) || (cfg->vbus_pi.kp > 1.0e6f) ||
+        (cfg->vbus_pi.ki > 1.0e6f) || (cfg->np_pi.kp > 1.0e6f) || (cfg->np_pi.ki > 1.0e6f) ||
+        (cfg->id_pi.kp > 1.0e6f) || (cfg->id_pi.ki > 1.0e6f) || (cfg->iq_pi.kp > 1.0e6f) ||
+        (cfg->iq_pi.ki > 1.0e6f) ||
         (dpc_srf_pll_init_f32(&vienna->pll, &cfg->pll) != DPC_OK) ||
         (dpc_pi_init_f32(&vienna->vbus_pi, &cfg->vbus_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&vienna->np_pi, &cfg->np_pi) != DPC_OK) ||

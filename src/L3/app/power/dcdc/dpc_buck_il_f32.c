@@ -47,8 +47,9 @@ dpc_status_t dpc_buck_il_init_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_
         (cfg->phase_current_trip <= 0.0f) || (cfg->phase_current_trip > 1.0e6f) || (cfg->shed_down_per_phase < 0.0f) ||
         (cfg->shed_up_per_phase <= cfg->shed_down_per_phase) || (cfg->shed_up_per_phase >= cfg->phase_current_trip) ||
         (cfg->outer.ts < cfg->ts) || (cfg->outer.ts > cfg->ts) || (cfg->inner.ts < cfg->ts) ||
-        (cfg->inner.ts > cfg->ts) || (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) ||
-        (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > 1.0f) ||
+        (cfg->inner.ts > cfg->ts) || (cfg->outer.kp > 1.0e6f) || (cfg->outer.ki > 1.0e6f) ||
+        (cfg->inner.kp > 1.0e6f) || (cfg->inner.ki > 1.0e6f) || (cfg->outer.out_min > 0.0f) ||
+        (cfg->outer.out_max < 0.0f) || (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > 1.0f) ||
         (dpc_pi_init_f32(&il_buck->outer, &cfg->outer) != DPC_OK) ||
         (dpc_softstart_init_f32(&il_buck->start, cfg->slew, cfg->ts) != DPC_OK) ||
         (dpc_interleave_init_f32(&il_buck->interleave, cfg->phase_count) != DPC_OK))
@@ -150,23 +151,30 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
         out->faults = DPC_FAULT_INPUT;
         return;
     }
-    if (in == NULL)
+    if ((in == NULL) || (in->enable > 1u))
     {
+        il_buck->armed = 1u;
         dpc_fault_set(&il_buck->fault, DPC_FAULT_INPUT);
+        dpc_priv_il_reset(il_buck);
+        out->faults = il_buck->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
         dpc_priv_il_reset(il_buck);
         il_buck->armed = 0u;
         out->faults    = il_buck->fault.active;
         return;
     }
 
+    il_buck->armed              = 1u;
     const uint32_t sample_fault = dpc_priv_il_check(il_buck, in);
     if (sample_fault != 0u)
     {
         dpc_fault_set(&il_buck->fault, sample_fault);
     }
-    il_buck->armed = (in->enable == 1u) ? 1u : 0u;
 
-    if ((il_buck->fault.active != 0u) || (il_buck->armed == 0u))
+    if (il_buck->fault.active != 0u)
     {
         dpc_priv_il_reset(il_buck);
         out->faults = il_buck->fault.active;
@@ -184,11 +192,25 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
     }
 
     const dpc_f32_t i_phase_ref = i_total_ref / (dpc_f32_t)il_buck->active_phases;
+    uint32_t        finite_ok   = (uint32_t)(dpc_isfinite_f32(v_ref) && dpc_isfinite_f32(i_total_ref) &&
+                                             dpc_isfinite_f32(i_phase_ref));
     for (uint32_t k = 0u; k < il_buck->active_phases; ++k)
     {
         out->duty[k]         = dpc_pi_run_f32(&il_buck->inner[k], i_phase_ref - in->i_phase[k]);
         out->phase_offset[k] = dpc_interleave_phase_f32(&il_buck->interleave, k, 0.0f);
         out->phase_enable[k] = 1u;
+        if (!dpc_isfinite_f32(out->duty[k]) || !dpc_isfinite_f32(out->phase_offset[k]))
+        {
+            finite_ok = 0u;
+        }
+    }
+    if (finite_ok == 0u)
+    {
+        dpc_fault_set(&il_buck->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_il_reset(il_buck);
+        *out        = zero_out;
+        out->faults = il_buck->fault.active;
+        return;
     }
 
     out->ramp_ref          = v_ref;

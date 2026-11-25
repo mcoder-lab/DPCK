@@ -39,7 +39,8 @@ dpc_status_t dpc_grid_tie_init_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_
         (cfg->ride_reactive < 0.0f) || (cfg->ride_reactive > 100.0f) || (cfg->duty_guard < 0.0f) ||
         (cfg->duty_guard > 0.1f) || (cfg->lock_tol < 0.005f) || (cfg->lock_tol > 0.2f) || (cfg->lock_samples < 10u) ||
         (cfg->lock_samples > 20000u) || (cfg->pll.ts < cfg->ts) || (cfg->pll.ts > cfg->ts) || (cfg->d.ts < cfg->ts) ||
-        (cfg->d.ts > cfg->ts) || (cfg->q.ts < cfg->ts) || (cfg->q.ts > cfg->ts) ||
+        (cfg->d.ts > cfg->ts) || (cfg->q.ts < cfg->ts) || (cfg->q.ts > cfg->ts) || (cfg->d.kp > 1.0e6f) ||
+        (cfg->d.ki > 1.0e6f) || (cfg->q.kp > 1.0e6f) || (cfg->q.ki > 1.0e6f) ||
         (dpc_srf_pll_init_f32(&grid->pll, &cfg->pll) != DPC_OK) || (dpc_pi_init_f32(&grid->d, &cfg->d) != DPC_OK) ||
         (dpc_pi_init_f32(&grid->q, &cfg->q) != DPC_OK))
     {

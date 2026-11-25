@@ -34,16 +34,37 @@ static uint32_t dpc_priv_chg_cfg_finite(const dpc_charger_cfg_f32_t *cfg)
                       dpc_isfinite_f32(cfg->max_trickle_s) && dpc_isfinite_f32(cfg->max_charge_s));
 }
 
+static uint64_t dpc_priv_chg_sec_to_ticks(dpc_f32_t seconds, dpc_f32_t ts)
+{
+    if (seconds <= 0.0f)
+    {
+        return 0u;
+    }
+    const dpc_f32_t ratio = seconds / ts;
+    if (!dpc_isfinite_f32(ratio) || (ratio <= 0.0f))
+    {
+        return 0u;
+    }
+    const uint64_t floor_ticks = (uint64_t)ratio;
+    if (((dpc_f32_t)floor_ticks * ts) + (0.5f * ts) < seconds)
+    {
+        return floor_ticks + 1u;
+    }
+    return (floor_ticks > 0u) ? floor_ticks : 1u;
+}
+
 static void dpc_priv_chg_reset(dpc_charger_f32_t *chg)
 {
     dpc_energy_reset_f32(&chg->energy);
-    chg->ah_sum    = 0.0f;
-    chg->ah_comp   = 0.0f;
-    chg->trk_s     = 0.0f;
-    chg->elapsed_s = 0.0f;
-    chg->term_cnt  = 0u;
-    chg->stage     = DPC_CHG_STAGE_IDLE;
-    chg->alarms    = 0u;
+    chg->ah_sum        = 0.0f;
+    chg->ah_comp       = 0.0f;
+    chg->trk_s         = 0.0f;
+    chg->elapsed_s     = 0.0f;
+    chg->trk_ticks     = 0u;
+    chg->elapsed_ticks = 0u;
+    chg->term_cnt      = 0u;
+    chg->stage         = DPC_CHG_STAGE_IDLE;
+    chg->alarms        = 0u;
 }
 
 dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_f32_t *cfg)
@@ -69,7 +90,8 @@ dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_
         (cfg->i_trip <= cfg->i_cc) || (cfg->i_trip > 1.0e4f) || (cfg->temp_comp_v_c < -5.0f) ||
         (cfg->temp_comp_v_c > 5.0f) || (cfg->temp_min_c < -50.0f) || (cfg->derate_start_c <= cfg->temp_min_c) ||
         (cfg->derate_end_c <= cfg->derate_start_c) || (cfg->temp_max_c <= cfg->derate_end_c) ||
-        (cfg->temp_max_c > 200.0f) || (cfg->max_trickle_s < 0.0f) || (cfg->max_charge_s < 0.0f) ||
+        (cfg->temp_max_c > 200.0f) || (cfg->max_trickle_s < 0.0f) || (cfg->max_trickle_s > 1.0e7f) ||
+        (cfg->max_charge_s < 0.0f) || (cfg->max_charge_s > 1.0e7f) ||
         (cfg->term_confirm < 1u) || (cfg->term_confirm > 100000u) ||
         (dpc_energy_init_f32(&chg->energy, cfg->ts) != DPC_OK) ||
         (dpc_derate_init_f32(&chg->derate, cfg->derate_start_c, cfg->derate_end_c, cfg->derate_min) != DPC_OK))
@@ -95,9 +117,11 @@ dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_
     chg->t_comp    = cfg->temp_comp_v_c;
     chg->t_min_c   = cfg->temp_min_c;
     chg->t_max_c   = cfg->temp_max_c;
-    chg->max_trk_s = cfg->max_trickle_s;
-    chg->max_chg_s = cfg->max_charge_s;
-    chg->term_req  = cfg->term_confirm;
+    chg->max_trk_s     = cfg->max_trickle_s;
+    chg->max_chg_s     = cfg->max_charge_s;
+    chg->max_trk_ticks = dpc_priv_chg_sec_to_ticks(cfg->max_trickle_s, cfg->ts);
+    chg->max_chg_ticks = dpc_priv_chg_sec_to_ticks(cfg->max_charge_s, cfg->ts);
+    chg->term_req      = cfg->term_confirm;
     dpc_priv_chg_reset(chg);
     chg->ready = 1u;
     return DPC_OK;
@@ -141,18 +165,40 @@ static dpc_f32_t dpc_priv_chg_comp_v(const dpc_charger_f32_t *chg, dpc_f32_t v_n
     return dpc_priv_chg_clamp(v_comp, chg->v_pre, 0.98f * chg->v_trip);
 }
 
-static void dpc_priv_chg_accumulate(dpc_charger_f32_t *chg, dpc_f32_t v_bat, dpc_f32_t i_bat)
+static void dpc_priv_chg_accumulate(dpc_charger_f32_t *chg, dpc_f32_t v_bat, dpc_f32_t i_bat, uint32_t count_time)
 {
-    const dpc_f32_t i_pos = (i_bat > 0.0f) ? i_bat : 0.0f;
-    const dpc_f32_t power = dpc_priv_chg_clamp(v_bat * i_pos, 0.0f, 1.0e6f);
-    (void)dpc_energy_run_f32(&chg->energy, power);
+    const dpc_f32_t i_pos   = (i_bat > 0.0f) ? i_bat : 0.0f;
+    const dpc_f32_t p_raw   = v_bat * i_pos;
+    if (!dpc_isfinite_f32(p_raw) || (p_raw > 1.0e6f))
+    {
+        chg->alarms |= DPC_CHG_ALARM_ENERGY_SAT;
+    }
+    const dpc_f32_t power = dpc_priv_chg_clamp(dpc_isfinite_f32(p_raw) ? p_raw : 1.0e6f, 0.0f, 1.0e6f);
+    if (dpc_energy_run_f32(&chg->energy, power) != DPC_OK)
+    {
+        chg->alarms |= DPC_CHG_ALARM_ENERGY_SAT;
+    }
 
     /* Kahan 补偿安时累加，避免高频长时充电下小增量被浮点舍入吞没。 */
     const dpc_f32_t y = (i_pos * chg->ts) - chg->ah_comp;
     const dpc_f32_t t = chg->ah_sum + y;
-    chg->ah_comp      = (t - chg->ah_sum) - y;
-    chg->ah_sum       = t;
-    chg->elapsed_s += chg->ts;
+    if (dpc_isfinite_f32(t))
+    {
+        chg->ah_comp = (t - chg->ah_sum) - y;
+        chg->ah_sum  = t;
+    }
+    else
+    {
+        chg->alarms |= DPC_CHG_ALARM_ENERGY_SAT;
+    }
+    if (count_time != 0u)
+    {
+        if (chg->elapsed_ticks < UINT64_MAX)
+        {
+            ++chg->elapsed_ticks;
+        }
+        chg->elapsed_s = (dpc_f32_t)chg->elapsed_ticks * chg->ts;
+    }
 }
 
 void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_t *in, dpc_charger_out_f32_t *out)
@@ -200,27 +246,43 @@ void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_
 
     const dpc_f32_t df     = dpc_derate_run_f32(&chg->derate, in->temp_c);
     const dpc_f32_t v_cv_t = dpc_priv_chg_comp_v(chg, chg->v_cv, in->temp_c);
-    const dpc_f32_t v_fl_t = (chg->v_float > 0.0f) ? dpc_priv_chg_comp_v(chg, chg->v_float, in->temp_c) : 0.0f;
-    uint32_t        alarms = chg->alarms;
-    if (df < 0.9999f)
+    dpc_f32_t       v_fl_t = (chg->v_float > 0.0f) ? dpc_priv_chg_comp_v(chg, chg->v_float, in->temp_c) : 0.0f;
+    if ((chg->v_float > 0.0f) && (v_fl_t > v_cv_t))
     {
-        alarms |= DPC_CHG_ALARM_DERATING;
+        v_fl_t = v_cv_t;
+    }
+    /* 复充门限随温补后的恒压目标同向平移并严格低于 v_cv_t，防止高温下 CC->CV->COMPLETE->CC 振荡。 */
+    const dpc_f32_t rechg_margin = chg->v_cv - chg->v_rechg;
+    const dpc_f32_t v_rechg_max  = v_cv_t - chg->v_cv_tol - 1.0e-3f;
+    dpc_f32_t       v_rechg_t    = v_cv_t - rechg_margin;
+    if (v_rechg_t > v_rechg_max)
+    {
+        v_rechg_t = v_rechg_max;
+    }
+    if (v_rechg_t < chg->v_min)
+    {
+        v_rechg_t = chg->v_min;
     }
 
     if (chg->stage == DPC_CHG_STAGE_IDLE)
     {
-        chg->term_cnt = 0u;
-        chg->trk_s    = 0.0f;
-        chg->stage    = (in->v_bat < chg->v_pre) ? DPC_CHG_STAGE_TRICKLE : DPC_CHG_STAGE_CC;
+        chg->term_cnt  = 0u;
+        chg->trk_ticks = 0u;
+        chg->trk_s     = 0.0f;
+        chg->stage     = (in->v_bat < chg->v_pre) ? DPC_CHG_STAGE_TRICKLE : DPC_CHG_STAGE_CC;
     }
     else if (chg->stage == DPC_CHG_STAGE_TRICKLE)
     {
-        chg->trk_s += chg->ts;
+        if (chg->trk_ticks < UINT64_MAX)
+        {
+            ++chg->trk_ticks;
+        }
+        chg->trk_s = (dpc_f32_t)chg->trk_ticks * chg->ts;
         if (in->v_bat >= chg->v_pre)
         {
             chg->stage = DPC_CHG_STAGE_CC;
         }
-        else if ((chg->max_trk_s > 0.0f) && (chg->trk_s >= chg->max_trk_s))
+        else if ((chg->max_trk_ticks > 0u) && (chg->trk_ticks >= chg->max_trk_ticks))
         {
             chg->alarms |= DPC_CHG_ALARM_TIMEOUT;
             dpc_fault_set(&chg->fault, DPC_FAULT_BUS);
@@ -236,7 +298,8 @@ void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_
     }
     else if (chg->stage == DPC_CHG_STAGE_CV)
     {
-        if (in->i_bat <= chg->i_term)
+        /* 仅当充电电流为非负且低于尾电流且端电压已达恒压容差带内时，才计入截止确认，防止负电流倒灌误判充满。 */
+        if ((in->i_bat >= 0.0f) && (in->i_bat <= chg->i_term) && (in->v_bat >= (v_cv_t - chg->v_cv_tol)))
         {
             if (chg->term_cnt < chg->term_req)
             {
@@ -254,22 +317,32 @@ void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_
     }
     else if ((chg->stage == DPC_CHG_STAGE_FLOAT) || (chg->stage == DPC_CHG_STAGE_COMPLETE))
     {
-        if (in->v_bat <= chg->v_rechg)
+        if (in->v_bat <= v_rechg_t)
         {
-            chg->term_cnt = 0u;
-            chg->stage    = (in->v_bat < chg->v_pre) ? DPC_CHG_STAGE_TRICKLE : DPC_CHG_STAGE_CC;
+            chg->term_cnt  = 0u;
+            chg->trk_ticks = 0u;
+            chg->trk_s     = 0.0f;
+            chg->stage     = (in->v_bat < chg->v_pre) ? DPC_CHG_STAGE_TRICKLE : DPC_CHG_STAGE_CC;
         }
     }
 
     if ((chg->fault.active == 0u) &&
-        ((chg->stage == DPC_CHG_STAGE_TRICKLE) || (chg->stage == DPC_CHG_STAGE_CC) || (chg->stage == DPC_CHG_STAGE_CV)))
+        ((chg->stage == DPC_CHG_STAGE_TRICKLE) || (chg->stage == DPC_CHG_STAGE_CC) ||
+         (chg->stage == DPC_CHG_STAGE_CV) || (chg->stage == DPC_CHG_STAGE_FLOAT)))
     {
-        dpc_priv_chg_accumulate(chg, in->v_bat, in->i_bat);
-        if ((chg->max_chg_s > 0.0f) && (chg->elapsed_s >= chg->max_chg_s))
+        const uint32_t count_chg_time = (chg->stage != DPC_CHG_STAGE_FLOAT) ? 1u : 0u;
+        dpc_priv_chg_accumulate(chg, in->v_bat, in->i_bat, count_chg_time);
+        if ((count_chg_time != 0u) && (chg->max_chg_ticks > 0u) && (chg->elapsed_ticks >= chg->max_chg_ticks))
         {
             chg->alarms |= DPC_CHG_ALARM_TIMEOUT;
             dpc_fault_set(&chg->fault, DPC_FAULT_BUS);
         }
+    }
+
+    uint32_t alarms = chg->alarms;
+    if (df < 0.9999f)
+    {
+        alarms |= DPC_CHG_ALARM_DERATING;
     }
 
     if (chg->fault.active != 0u)

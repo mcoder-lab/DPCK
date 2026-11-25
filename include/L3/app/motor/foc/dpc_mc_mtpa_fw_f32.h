@@ -112,7 +112,10 @@ typedef struct
 /** @brief 初始化 IPMSM MTPA + 弱磁 + 过调制驱动器；失败清零实例。 */
 dpc_status_t dpc_mc_mtpa_fw_init_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa_fw_cfg_f32_t *cfg);
 
-/** @brief 慢环速度外环计算（仅在 DPC_MTPA_MODE_SPEED 下使用）；不得与快环并发写。 */
+/** @brief 慢环速度外环计算（仅在 DPC_MTPA_MODE_SPEED 下使用）；不得与快环并发写。
+ *  @note 跨率共享字段（is_speed / omega_m_fb）遵循同核分频契约；
+ *        多核并发场景须通过外部同步或 dpc_param_shadow 隔离。
+ */
 void dpc_mc_mtpa_fw_slow_step_f32(dpc_mc_mtpa_fw_f32_t *motor, dpc_f32_t omega_m_ref);
 
 /** @brief 快环单拍执行 MTPA 分配、电压圆闭环弱磁、dq 解耦电流环、过调制与 SVPWM。

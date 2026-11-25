@@ -83,7 +83,9 @@ dpc_status_t dpc_mc_hfi_init_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_cfg_f32
         (cfg->duty_guard < 0.0f) || (cfg->duty_guard > 0.15f) || (cfg->dead_fraction < 0.0f) ||
         (cfg->dead_fraction > 0.1f) || (cfg->dead_band < 0.0f) || (cfg->id_pi.ts < cfg->ts) ||
         (cfg->id_pi.ts > cfg->ts) || (cfg->iq_pi.ts < cfg->ts) || (cfg->iq_pi.ts > cfg->ts) ||
-        (cfg->speed_pi.ts < cfg->ts) || (cfg->speed_pi.ts > cfg->ts) || (cfg->ato.ts < cfg->ts) ||
+        (cfg->speed_pi.ts < cfg->ts) || (cfg->speed_pi.ts > cfg->ts) || (cfg->id_pi.kp > 1.0e6f) ||
+        (cfg->id_pi.ki > 1.0e6f) || (cfg->iq_pi.kp > 1.0e6f) || (cfg->iq_pi.ki > 1.0e6f) ||
+        (cfg->speed_pi.kp > 1.0e6f) || (cfg->speed_pi.ki > 1.0e6f) || (cfg->ato.ts < cfg->ts) ||
         (cfg->ato.ts > cfg->ts) || (cfg->smo.pll.ts < cfg->ts) || (cfg->smo.pll.ts > cfg->ts) ||
         (dpc_pi_init_f32(&hfi->id_pi, &cfg->id_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&hfi->iq_pi, &cfg->iq_pi) != DPC_OK) ||
@@ -219,11 +221,12 @@ void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *
         (void)dpc_ato_run_f32(&hfi->ato, th_meas);
     }
 
-    dpc_f32_t vd_fund = 0.0f;
-    dpc_f32_t vq_fund = 0.0f;
-    dpc_f32_t v_inj_d = 0.0f;
-    dpc_f32_t theta_e = hfi->ato.theta;
-    dpc_f32_t omega_e = hfi->ato.omega;
+    dpc_f32_t vd_fund        = 0.0f;
+    dpc_f32_t vq_fund        = 0.0f;
+    dpc_f32_t v_inj_d        = 0.0f;
+    dpc_f32_t theta_e        = hfi->ato.theta;
+    dpc_f32_t omega_e        = hfi->ato.omega;
+    uint32_t  clear_hfi_hist = 0u;
 
     if (hfi->state == DPC_HFI_STATE_LOCK)
     {
@@ -291,6 +294,7 @@ void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *
             }
             hfi->state_cnt = 0u;
             hfi->state     = DPC_HFI_STATE_RUN;
+            clear_hfi_hist = 1u;
         }
         theta_e = hfi->ato.theta;
         omega_e = 0.0f;
@@ -403,17 +407,31 @@ void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *
     out->duty.b = dpc_deadtime_comp_run_f32(&hfi->deadtime, out->duty.b, in->currents.b, hfi->guard);
     out->duty.c = dpc_deadtime_comp_run_f32(&hfi->deadtime, out->duty.c, in->currents.c, hfi->guard);
 
-    if (hfi->has_prev != 0u)
+    if (clear_hfi_hist != 0u)
     {
-        hfi->prev_di_ab.alpha = di_a;
-        hfi->prev_di_ab.beta  = di_b;
+        /* 极性辨识直流脉冲结束后清空高频差分历史，防止残余直流衰减电流干扰 RUN 首拍解调。 */
+        hfi->prev_i_ab.alpha  = 0.0f;
+        hfi->prev_i_ab.beta   = 0.0f;
+        hfi->prev_di_ab.alpha = 0.0f;
+        hfi->prev_di_ab.beta  = 0.0f;
+        hfi->inj_sign         = 1.0f;
+        hfi->prev_sign        = 1.0f;
+        hfi->has_prev         = 0u;
     }
-    hfi->prev_i_ab = i_ab;
-    hfi->prev_sign = hfi->inj_sign;
-    hfi->inj_sign  = -hfi->inj_sign;
-    if (hfi->has_prev < 2u)
+    else
     {
-        ++hfi->has_prev;
+        if (hfi->has_prev != 0u)
+        {
+            hfi->prev_di_ab.alpha = di_a;
+            hfi->prev_di_ab.beta  = di_b;
+        }
+        hfi->prev_i_ab = i_ab;
+        hfi->prev_sign = hfi->inj_sign;
+        hfi->inj_sign  = -hfi->inj_sign;
+        if (hfi->has_prev < 2u)
+        {
+            ++hfi->has_prev;
+        }
     }
 
     if (!dpc_isfinite_f32(out->duty.a) || !dpc_isfinite_f32(out->duty.b) || !dpc_isfinite_f32(out->duty.c) ||

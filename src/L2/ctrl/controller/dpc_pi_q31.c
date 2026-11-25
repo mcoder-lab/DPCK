@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_pi_q31.c
- *  @brief Q31 定点 PI 初始化、无扰在线改参与复位实现。
+ *  @brief Q31 定点 PI 初始化、在线改参与复位实现。
  */
 #include "L2/ctrl/controller/dpc_pi_q31.h"
 

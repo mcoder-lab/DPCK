@@ -561,6 +561,123 @@ static void test_vsg_pcs_island_droop_and_presync(void)
     dpc_vsg_pcs_fast_step_f32(&pcs, &stop, NULL);
 }
 
+static void test_v160_power_ext_audit_regressions(void)
+{
+    /* 1. DPCK-01: FSBB duty_buck must strictly stay <= duty_buck_max=0.80 across all regions. */
+    dpc_fsbb_f32_t     fsbb;
+    dpc_fsbb_cfg_f32_t fcfg = make_fsbb_cfg();
+    fcfg.duty_buck_max      = 0.80f;
+    fcfg.blend_band         = 0.08f;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_fsbb_init_f32(&fsbb, &fcfg));
+    dpc_fsbb_out_f32_t fout = {0};
+    for (uint32_t k = 0u; k < 500u; ++k)
+    {
+        const dpc_fsbb_in_f32_t fin = {24.0f, 10.0f, 0.0f, 24.0f, 1u, 1u};
+        dpc_fsbb_fast_step_f32(&fsbb, &fin, &fout);
+        TEST_ASSERT_EQUAL_UINT32(0u, fout.faults);
+        TEST_ASSERT_TRUE(fout.duty_buck <= (fcfg.duty_buck_max + 1.0e-6f));
+        TEST_ASSERT_TRUE(fout.duty_boost <= (fcfg.duty_boost_max + 1.0e-6f));
+    }
+
+    /* 2. DPCK-10 & DPCK-04: in==NULL / enable==2 keeps armed=1 (blocks clear), huge kp rejected at init. */
+    dpc_fsbb_fast_step_f32(&fsbb, NULL, &fout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_fsbb_clear_f32(&fsbb));
+    const dpc_fsbb_in_f32_t fstop = {24.0f, 24.0f, 0.0f, 24.0f, 1u, 0u};
+    dpc_fsbb_fast_step_f32(&fsbb, &fstop, &fout);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_fsbb_clear_f32(&fsbb));
+    fcfg.outer.kp = 1.0e9f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_fsbb_init_f32(&fsbb, &fcfg));
+
+    /* Buck_IL, PSFB, Inv_1ph: in==NULL & enable==2 must keep armed=1 until explicit enable==0. */
+    dpc_buck_il_f32_t     b;
+    dpc_buck_il_cfg_f32_t bcfg = make_buck_il_cfg();
+    dpc_buck_il_out_f32_t bout = {0};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_buck_il_init_f32(&b, &bcfg));
+    dpc_buck_il_fast_step_f32(&b, NULL, &bout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_buck_il_clear_f32(&b));
+    dpc_buck_il_in_f32_t bbad = {48.0f, 12.0f, {0.0f, 0.0f, 0.0f, 0.0f}, 12.0f, 1u, 2u};
+    dpc_buck_il_fast_step_f32(&b, &bbad, &bout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_buck_il_clear_f32(&b));
+    bbad.enable = 0u;
+    dpc_buck_il_fast_step_f32(&b, &bbad, &bout);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_buck_il_clear_f32(&b));
+
+    dpc_psfb_f32_t     psfb;
+    dpc_psfb_cfg_f32_t pcfg = make_psfb_cfg();
+    dpc_psfb_out_f32_t pout = {0};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_psfb_init_f32(&psfb, &pcfg));
+    dpc_psfb_fast_step_f32(&psfb, NULL, &pout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_psfb_clear_f32(&psfb));
+    const dpc_psfb_in_f32_t pstop = {400.0f, 48.0f, 0.0f, 0.0f, 48.0f, 1u, 1u, 0u};
+    dpc_psfb_fast_step_f32(&psfb, &pstop, &pout);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_psfb_clear_f32(&psfb));
+
+    dpc_inv_1ph_f32_t     inv;
+    dpc_inv_1ph_cfg_f32_t icfg = make_inv1_cfg(DPC_INV_1PH_OFFGRID);
+    dpc_inv_1ph_out_f32_t iout = {0};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_inv_1ph_init_f32(&inv, &icfg));
+    dpc_inv_1ph_fast_step_f32(&inv, NULL, &iout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_inv_1ph_clear_f32(&inv));
+    const dpc_inv_1ph_in_f32_t istop = {400.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1u, 1u, 1u, 0u};
+    dpc_inv_1ph_fast_step_f32(&inv, &istop, &iout);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_inv_1ph_clear_f32(&inv));
+
+    /* 3. R06 + DPCK-05 + R01 + R02: VSG power LPF alpha, zero v_cap presync block, direct & stale grid-tie reject. */
+    dpc_vsg_pcs_f32_t     pcs;
+    dpc_vsg_pcs_cfg_f32_t vcfg = make_vsg_cfg();
+    dpc_vsg_pcs_out_f32_t vout = {0};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_vsg_pcs_init_f32(&pcs, &vcfg));
+    /* Expected LPF alpha = ts / (ts + tau) = 1e-4 / (1e-4 + 5e-3) ≈ 0.019608 (old swapped bug gave 0.9804!). */
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, vcfg.ts / (vcfg.ts + vcfg.power_tau), pcs.p_lpf.alpha);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, vcfg.ts / (vcfg.ts + vcfg.power_tau), pcs.q_lpf.alpha);
+
+    /* Direct GRID_TIED with zero grid voltage without presync must fault and block PWM. */
+    const dpc_abc_f32_t        z3  = {0.0f, 0.0f, 0.0f};
+    const dpc_vsg_pcs_in_f32_t dir = {z3, z3, z3, 750.0f, 0.0f, 0.0f, DPC_VSG_MODE_GRID_TIED, 1u, 1u, 1u};
+    dpc_vsg_pcs_fast_step_f32(&pcs, &dir, &vout);
+    TEST_ASSERT_EQUAL_UINT32(0u, vout.pwm_enable);
+    TEST_ASSERT_EQUAL_UINT32(0u, vout.sync_ready);
+    TEST_ASSERT_TRUE((vout.faults & DPC_FAULT_BUS) != 0u);
+
+    /* PRESYNC with zero inverter capacitor voltage v_cap={0,0,0} must NEVER assert sync_ready=1 (R01). */
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_vsg_pcs_init_f32(&pcs, &vcfg));
+    dpc_f32_t gth = 0.0f;
+    for (uint32_t k = 0u; k < 400u; ++k)
+    {
+        gth += vcfg.omega_nom * vcfg.ts;
+        const dpc_abc_f32_t        vg = make_balanced_3ph(vcfg.v_nom, gth);
+        const dpc_vsg_pcs_in_f32_t in = {z3, z3, vg, 750.0f, 0.0f, 0.0f, DPC_VSG_MODE_PRESYNC, 1u, 1u, 1u};
+        dpc_vsg_pcs_fast_step_f32(&pcs, &in, &vout);
+        TEST_ASSERT_EQUAL_UINT32(0u, vout.sync_ready);
+    }
+
+    /* Freshness check (R02): after valid PRESYNC, a sudden 90 deg grid phase jump on GRID_TIED entry must fault. */
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_vsg_pcs_init_f32(&pcs, &vcfg));
+    gth = 0.0f;
+    for (uint32_t k = 0u; k < 2000u; ++k)
+    {
+        gth += vcfg.omega_nom * vcfg.ts;
+        const dpc_abc_f32_t        vg = make_balanced_3ph(vcfg.v_nom, gth);
+        const dpc_abc_f32_t        vc = make_balanced_3ph(vcfg.v_nom, vout.theta);
+        const dpc_vsg_pcs_in_f32_t in = {vc, z3, vg, 750.0f, 0.0f, 0.0f, DPC_VSG_MODE_PRESYNC, 1u, 1u, 1u};
+        dpc_vsg_pcs_fast_step_f32(&pcs, &in, &vout);
+        if (vout.sync_ready == 1u)
+        {
+            break;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT32(1u, vout.sync_ready);
+    const dpc_abc_f32_t        vg_jump = make_balanced_3ph(vcfg.v_nom, gth + 1.5707963f);
+    const dpc_abc_f32_t        vc_old  = make_balanced_3ph(vcfg.v_nom, vout.theta);
+    const dpc_vsg_pcs_in_f32_t bad_gt  = {vc_old, z3, vg_jump, 750.0f, 0.0f, 0.0f, DPC_VSG_MODE_GRID_TIED, 1u, 1u, 1u};
+    dpc_vsg_pcs_fast_step_f32(&pcs, &bad_gt, &vout);
+    TEST_ASSERT_EQUAL_UINT32(0u, vout.pwm_enable);
+    TEST_ASSERT_TRUE((vout.faults & DPC_FAULT_BUS) != 0u);
+    /* in==NULL keeps armed=1 until enable==0. */
+    dpc_vsg_pcs_fast_step_f32(&pcs, NULL, &vout);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_vsg_pcs_clear_f32(&pcs));
+}
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -573,5 +690,6 @@ int main(void)
     RUN_TEST(test_psfb_closed_loop_burst_and_faults);
     RUN_TEST(test_inv_1ph_offgrid_and_grid_tie);
     RUN_TEST(test_vsg_pcs_island_droop_and_presync);
+    RUN_TEST(test_v160_power_ext_audit_regressions);
     return UNITY_END();
 }

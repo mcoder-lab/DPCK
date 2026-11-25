@@ -44,8 +44,9 @@ dpc_status_t dpc_psfb_init_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_cfg_f32_t *c
         (cfg->duty_eff_max <= 0.1f) || (cfg->duty_eff_max > 0.90f) || (cfg->burst_ref_max <= 0.0f) ||
         (cfg->burst_ref_max > 1.0e6f) || (cfg->burst_enable > 1u) || (cfg->outer.ts < cfg->ts) ||
         (cfg->outer.ts > cfg->ts) || (cfg->inner.ts < cfg->ts) || (cfg->inner.ts > cfg->ts) ||
-        (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) || (cfg->inner.out_min < 0.0f) ||
-        (cfg->inner.out_max > cfg->duty_eff_max) ||
+        (cfg->outer.kp > 1.0e6f) || (cfg->outer.ki > 1.0e6f) || (cfg->inner.kp > 1.0e6f) ||
+        (cfg->inner.ki > 1.0e6f) || (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) ||
+        (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > cfg->duty_eff_max) ||
         (dpc_pi_init_f32(&psfb->outer, &cfg->outer) != DPC_OK) ||
         (dpc_pi_init_f32(&psfb->inner, &cfg->inner) != DPC_OK) ||
         (dpc_softstart_init_f32(&psfb->start, cfg->slew, cfg->ts) != DPC_OK))
@@ -110,23 +111,30 @@ void dpc_psfb_fast_step_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_in_f32_t *in, d
         out->faults = DPC_FAULT_INPUT;
         return;
     }
-    if (in == NULL)
+    if ((in == NULL) || (in->enable > 1u))
     {
+        psfb->armed = 1u;
         dpc_fault_set(&psfb->fault, DPC_FAULT_INPUT);
+        dpc_priv_psfb_reset(psfb);
+        out->faults = psfb->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
         dpc_priv_psfb_reset(psfb);
         psfb->armed = 0u;
         out->faults = psfb->fault.active;
         return;
     }
 
+    psfb->armed                 = 1u;
     const uint32_t sample_fault = dpc_priv_psfb_check(psfb, in);
     if (sample_fault != 0u)
     {
         dpc_fault_set(&psfb->fault, sample_fault);
     }
-    psfb->armed = (in->enable == 1u) ? 1u : 0u;
 
-    if ((psfb->fault.active != 0u) || (psfb->armed == 0u))
+    if (psfb->fault.active != 0u)
     {
         dpc_priv_psfb_reset(psfb);
         out->faults = psfb->fault.active;
@@ -135,6 +143,14 @@ void dpc_psfb_fast_step_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_in_f32_t *in, d
 
     const dpc_f32_t v_ref = dpc_softstart_run_f32(&psfb->start, in->reference, 1u);
     const dpc_f32_t i_ref = dpc_pi_run_f32(&psfb->outer, v_ref - in->vout);
+    if (!dpc_isfinite_f32(v_ref) || !dpc_isfinite_f32(i_ref))
+    {
+        dpc_fault_set(&psfb->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_psfb_reset(psfb);
+        *out        = zero_out;
+        out->faults = psfb->fault.active;
+        return;
+    }
 
     uint32_t gate = 1u;
     if ((psfb->burst_enable == 1u) && (v_ref >= in->reference))
@@ -162,6 +178,14 @@ void dpc_psfb_fast_step_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_in_f32_t *in, d
     }
 
     dpc_f32_t d_eff = dpc_pi_run_f32(&psfb->inner, i_ref - in->i_out);
+    if (!dpc_isfinite_f32(d_eff))
+    {
+        dpc_fault_set(&psfb->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_psfb_reset(psfb);
+        *out        = zero_out;
+        out->faults = psfb->fault.active;
+        return;
+    }
     if (d_eff < 0.0f)
     {
         d_eff = 0.0f;

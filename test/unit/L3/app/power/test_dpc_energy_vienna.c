@@ -729,6 +729,117 @@ static void test_vienna_pfc_closed_loop_np_balance_and_faults(void)
     dpc_vienna_pfc_fast_step_f32(&vn, &uv_in, NULL);
 }
 
+static void test_v160_energy_audit_regressions(void)
+{
+    /* 1. DPCK-06: 64-bit tick safety timeout must fire cleanly beyond f32 stagnation (2048 s @ 100 us). */
+    dpc_charger_f32_t     chg;
+    dpc_charger_cfg_f32_t ccfg = make_charger_cfg(0.0f);
+    ccfg.ts                    = 1.0e-4f;
+    ccfg.max_charge_s          = 2500.0f;
+    ccfg.max_trickle_s         = 0.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_charger_init_f32(&chg, &ccfg));
+    TEST_ASSERT_EQUAL_UINT64(25000000ULL, chg.max_chg_ticks);
+    chg.elapsed_ticks          = 24999995ULL;
+    dpc_charger_out_f32_t cout = {0};
+    for (int k = 0; k < 10; ++k)
+    {
+        dpc_charger_in_f32_t cin = {48.0f, 5.0f, 25.0f, 1u, 1u, 1u};
+        dpc_charger_fast_step_f32(&chg, &cin, &cout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_BUS, cout.faults);
+    TEST_ASSERT_NOT_EQUAL(0u, cout.alarm_flags & DPC_CHG_ALARM_TIMEOUT);
+    TEST_ASSERT_GREATER_OR_EQUAL_FLOAT(2500.0f, chg.elapsed_s);
+
+    /* 2. R03: High-temperature compensation must shift recharge threshold below v_cv_t (no COMPLETE->CC chatter). */
+    ccfg = make_charger_cfg(0.0f);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_charger_init_f32(&chg, &ccfg));
+    /* At 65 C: v_cv_t = 54.6 - 0.08 * 40 = 51.4 V (< nominal v_recharge=52.0 V!). */
+    const dpc_f32_t v_cv_hot = 51.4f;
+    for (int k = 0; k < 12; ++k)
+    {
+        dpc_charger_in_f32_t cin = {v_cv_hot, 0.5f, 65.0f, 1u, 1u, 1u};
+        dpc_charger_fast_step_f32(&chg, &cin, &cout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_CHG_STAGE_COMPLETE, cout.stage);
+    /* Staying at v_cv_hot in COMPLETE must NOT bounce back to CC. */
+    dpc_charger_in_f32_t rest_hot = {v_cv_hot, 0.0f, 65.0f, 1u, 1u, 1u};
+    dpc_charger_fast_step_f32(&chg, &rest_hot, &cout);
+    TEST_ASSERT_EQUAL_UINT32(DPC_CHG_STAGE_COMPLETE, cout.stage);
+
+    /* 3. DPCK-15: Negative battery current during CV must NOT falsely terminate charging. */
+    ccfg = make_charger_cfg(0.0f);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_charger_init_f32(&chg, &ccfg));
+    dpc_charger_in_f32_t cv_enter = {54.5f, 5.0f, 25.0f, 1u, 1u, 1u};
+    dpc_charger_fast_step_f32(&chg, &cv_enter, &cout); /* IDLE -> CC */
+    dpc_charger_fast_step_f32(&chg, &cv_enter, &cout); /* CC -> CV */
+    TEST_ASSERT_EQUAL_UINT32(DPC_CHG_STAGE_CV, cout.stage);
+    for (int k = 0; k < 20; ++k)
+    {
+        dpc_charger_in_f32_t neg_i = {54.5f, -1.0f, 25.0f, 1u, 1u, 1u};
+        dpc_charger_fast_step_f32(&chg, &neg_i, &cout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_CHG_STAGE_CV, cout.stage);
+
+    /* 4. R04: FLOAT stage must accumulate Wh and Ah. */
+    ccfg = make_charger_cfg(53.5f);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_charger_init_f32(&chg, &ccfg));
+    for (int k = 0; k < 10; ++k)
+    {
+        dpc_charger_in_f32_t fl_in = {54.5f, 0.8f, 25.0f, 1u, 1u, 1u};
+        dpc_charger_fast_step_f32(&chg, &fl_in, &cout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_CHG_STAGE_FLOAT, cout.stage);
+    const dpc_f32_t wh_before = cout.energy_wh;
+    const dpc_f32_t ah_before = cout.charge_ah;
+    for (int k = 0; k < 200; ++k)
+    {
+        dpc_charger_in_f32_t fl_in = {53.5f, 2.0f, 25.0f, 1u, 1u, 1u};
+        dpc_charger_fast_step_f32(&chg, &fl_in, &cout);
+    }
+    TEST_ASSERT_GREATER_THAN_FLOAT(wh_before + 0.01f, cout.energy_wh);
+    TEST_ASSERT_GREATER_THAN_FLOAT(ah_before + 1.0e-4f, cout.charge_ah);
+
+    /* 5. R07 + R08 + R09: Bidir DC-DC dynamic power limit on arming & ramp + bumpless mode switch + gain cap. */
+    dpc_bidir_dcdc_f32_t     dc;
+    dpc_bidir_dcdc_cfg_f32_t bcfg = make_bidir_cfg();
+    bcfg.i_pi.kp                  = 1.0e9f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_bidir_dcdc_init_f32(&dc, &bcfg));
+    bcfg = make_bidir_cfg();
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_bidir_dcdc_init_f32(&dc, &bcfg));
+    dpc_bidir_dcdc_out_f32_t bout = {0};
+    /* Arming at i_l=28A, v_lv=50V, p_max=1200W -> i_hi = 24A must cap i_ref_active immediately! */
+    dpc_bidir_dcdc_in_f32_t bin = {400.0f, 50.0f, 28.0f, 30.0f, 400.0f, 50.0f, DPC_BIDIR_MODE_CURRENT, 1u, 1u, 1u};
+    dpc_bidir_dcdc_fast_step_f32(&dc, &bin, &bout);
+    TEST_ASSERT_LESS_OR_EQUAL_FLOAT(24.01f, bout.i_ref_active);
+    /* Sudden v_lv rise to 60 V -> p_max / 60 = 20 A; ramp output must immediately obey 20 A cap. */
+    bin.v_lv = 60.0f;
+    dpc_bidir_dcdc_fast_step_f32(&dc, &bin, &bout);
+    TEST_ASSERT_LESS_OR_EQUAL_FLOAT(20.01f, bout.i_ref_active);
+    /* Bumpless switch to HV_REG with non-zero voltage error (v_hv=395 vs ref=400, within PI integ bounds). */
+    const dpc_f32_t prev_iref = bout.i_ref_active;
+    bin.mode                  = DPC_BIDIR_MODE_HV_REG;
+    bin.v_hv                  = 395.0f;
+    dpc_bidir_dcdc_fast_step_f32(&dc, &bin, &bout);
+    TEST_ASSERT_FLOAT_WITHIN(0.25f, prev_iref, bout.i_ref_active);
+    TEST_ASSERT_TRUE((dc.v_hv_pi.integ >= dc.v_hv_pi.out_min) && (dc.v_hv_pi.integ <= dc.v_hv_pi.out_max));
+
+    /* 6. NEW-06: MPPT slow-slew scan must wait for v_ramp to reach v_min before capturing best_scan_v. */
+    dpc_mppt_f32_t     mppt;
+    dpc_mppt_cfg_f32_t mcfg = make_mppt_cfg(DPC_MPPT_ALGO_PO);
+    mcfg.v_init             = 300.0f;
+    mcfg.v_slew             = 1000.0f; /* 1 V/tick -> takes 180 ticks to reach v_min=120 V */
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mppt_init_f32(&mppt, &mcfg));
+    dpc_mppt_out_f32_t mout = {0};
+    for (int k = 0; k < 50; ++k)
+    {
+        dpc_mppt_in_f32_t min = {mppt.v_ramp.value, pv_single_peak_i(mppt.v_ramp.value), 0.0f, (k < 15) ? 1u : 0u, 1u,
+                                 1u, 1u};
+        dpc_mppt_fast_step_f32(&mppt, &min, &mout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_MPPT_STATE_SCAN, mout.state);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-3f, mcfg.v_min, mout.v_target);
+}
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -740,5 +851,6 @@ int main(void)
     RUN_TEST(test_charger_full_profile_derate_energy_and_faults);
     RUN_TEST(test_bidir_dcdc_zero_cross_hv_reg_and_power_limit);
     RUN_TEST(test_vienna_pfc_closed_loop_np_balance_and_faults);
+    RUN_TEST(test_v160_energy_audit_regressions);
     return UNITY_END();
 }

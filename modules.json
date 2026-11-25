@@ -1319,7 +1319,7 @@
       "source_f64": null,
       "header_only": false,
       "kconfig_file": "src/L3/app/common/Kconfig",
-      "brief": "跨上下文（后台写、快环读）无锁双缓冲参数影子更新。",
+      "brief": "跨上下文（后台单写者、快环 ISR 单读者）无锁双缓冲参数影子更新。",
       "selects": []
     },
     {

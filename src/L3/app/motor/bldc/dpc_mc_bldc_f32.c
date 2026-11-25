@@ -85,14 +85,16 @@ dpc_status_t dpc_mc_bldc_init_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_cfg
         (cfg->pole_pairs < 1u) || (cfg->pole_pairs > 128u) || (cfg->align_duty <= 0.0f) || (cfg->align_duty > 0.5f) ||
         (cfg->align_ticks < 10u) || (cfg->align_ticks > 50000u) || (cfg->ramp_duty <= 0.0f) ||
         (cfg->ramp_duty > 0.8f) || (cfg->omega_e_start <= 0.0f) || (cfg->omega_e_handover <= cfg->omega_e_start) ||
-        (cfg->ramp_accel <= 0.0f) || (cfg->zcd_hyst_v < 0.0f) || (cfg->demag_blank_ticks < 1u) ||
-        (cfg->demag_blank_ticks > 500u) || (cfg->zcd_timeout_ticks < 20u) || (cfg->zcd_timeout_ticks > 200000u) ||
-        (cfg->speed_slew <= 0.0f) || (cfg->speed_slew > 1.0e6f) || (cfg->speed_limit <= 0.0f) ||
+        (cfg->omega_e_handover > 1.0e5f) || (cfg->ramp_accel <= 0.0f) || (cfg->ramp_accel > 1.0e6f) ||
+        (cfg->zcd_hyst_v < 0.0f) || (cfg->demag_blank_ticks < 1u) || (cfg->demag_blank_ticks > 500u) ||
+        (cfg->zcd_timeout_ticks < 20u) || (cfg->zcd_timeout_ticks > 200000u) || (cfg->speed_slew <= 0.0f) ||
+        (cfg->speed_slew > 1.0e6f) || (cfg->speed_limit <= 0.0f) || (cfg->speed_limit > 1.0e5f) ||
         (cfg->i_limit <= 0.0f) || (cfg->i_trip <= cfg->i_limit) || (cfg->i_trip > 1.0e4f) || (cfg->bus_min <= 0.0f) ||
         (cfg->bus_max <= cfg->bus_min) || (cfg->bus_max > 3000.0f) || (cfg->duty_min < 0.0f) ||
         (cfg->duty_min > 0.2f) || (cfg->duty_max < 0.2f) || (cfg->duty_max > 0.98f) ||
         (cfg->duty_max <= cfg->duty_min) || (cfg->speed_pi.ts < cfg->ts) || (cfg->speed_pi.ts > cfg->ts) ||
-        (cfg->current_pi.ts < cfg->ts) || (cfg->current_pi.ts > cfg->ts) ||
+        (cfg->current_pi.ts < cfg->ts) || (cfg->current_pi.ts > cfg->ts) || (cfg->speed_pi.kp > 1.0e6f) ||
+        (cfg->speed_pi.ki > 1.0e6f) || (cfg->current_pi.kp > 1.0e6f) || (cfg->current_pi.ki > 1.0e6f) ||
         (dpc_pi_init_f32(&bldc->speed_pi, &cfg->speed_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&bldc->current_pi, &cfg->current_pi) != DPC_OK) ||
         (dpc_ramp_init_f32(&bldc->speed_ramp, cfg->speed_slew, cfg->speed_slew, cfg->ts) != DPC_OK))
@@ -136,6 +138,12 @@ static uint32_t dpc_priv_bl_check(const dpc_mc_bldc_f32_t *bldc, const dpc_mc_bl
     if ((in->vdc < bldc->bus_min) || (in->vdc >= bldc->bus_max))
     {
         return (in->vdc >= bldc->bus_max) ? DPC_FAULT_OVERVOLTAGE : DPC_FAULT_BUS;
+    }
+    const dpc_f32_t vp_limit = 2.0f * bldc->bus_max;
+    if ((dpc_priv_bl_abs(in->v_phase.a) > vp_limit) || (dpc_priv_bl_abs(in->v_phase.b) > vp_limit) ||
+        (dpc_priv_bl_abs(in->v_phase.c) > vp_limit))
+    {
+        return DPC_FAULT_OVERVOLTAGE;
     }
     if (dpc_priv_bl_abs(in->i_bus) >= bldc->i_trip)
     {
@@ -253,27 +261,47 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
             out->faults = bldc->fault.active;
             return;
         }
-        bldc->state     = DPC_BLDC_STATE_CLOSED;
-        bldc->direction = (in->omega_m_ref < 0.0f) ? -1 : 1;
+        bldc->state             = DPC_BLDC_STATE_CLOSED;
         const uint32_t raw_step = (uint32_t)dpc_priv_hall_to_step[in->hall_code];
-        bldc->step              = (bldc->direction >= 0) ? raw_step : ((raw_step + 3u) % 6u);
+        const int32_t  cmd_dir  = (in->omega_m_ref < 0.0f) ? -1 : 1;
         ++bldc->ticks_in_step;
         if ((bldc->prev_hall != 0u) && (in->hall_code != bldc->prev_hall))
         {
+            /* 按霍尔扇区真实跳变顺序推断转向与转速符号，不盲目绑定指令符号。 */
+            const uint32_t prev_step = (uint32_t)dpc_priv_hall_to_step[bldc->prev_hall];
+            const uint32_t delta     = (raw_step + 6u - prev_step) % 6u;
+            int32_t        meas_dir  = bldc->direction;
+            if ((delta == 1u) || (delta == 2u))
+            {
+                meas_dir = 1;
+            }
+            else if ((delta == 4u) || (delta == 5u))
+            {
+                meas_dir = -1;
+            }
             const dpc_f32_t p_new = (dpc_f32_t)bldc->ticks_in_step;
             bldc->step_period_f   = 0.5f * bldc->step_period_f + 0.5f * p_new;
             bldc->omega_e_est =
-                (dpc_f32_t)bldc->direction * (DPC_BLDC_PI_OVER_3_F32 / (bldc->step_period_f * bldc->ts));
-            bldc->ticks_in_step   = 0u;
+                (dpc_f32_t)meas_dir * (DPC_BLDC_PI_OVER_3_F32 / (bldc->step_period_f * bldc->ts));
+            bldc->ticks_in_step = 0u;
         }
         else if (bldc->ticks_in_step >= bldc->zcd_timeout)
         {
             bldc->omega_e_est = 0.0f;
         }
+        /* 仅在静止/近零速时允许翻转六步换相方向；高速收到反向指令先减速至零，防止瞬间反接制动。 */
+        const dpc_f32_t w_e_abs = dpc_priv_bl_abs(bldc->omega_e_est);
+        if ((bldc->prev_hall == 0u) || (w_e_abs <= bldc->omega_e_start))
+        {
+            bldc->direction = cmd_dir;
+        }
+        bldc->step      = (bldc->direction >= 0) ? raw_step : ((raw_step + 3u) % 6u);
         bldc->prev_hall = in->hall_code;
 
-        const dpc_f32_t w_m_abs = dpc_priv_bl_abs(bldc->omega_e_est) / (dpc_f32_t)bldc->pole_pairs;
-        duty = dpc_priv_bl_closed_duty(bldc, dpc_priv_bl_abs(in->omega_m_ref), w_m_abs, in->i_bus, &i_ref);
+        const dpc_f32_t w_m_abs = w_e_abs / (dpc_f32_t)bldc->pole_pairs;
+        const dpc_f32_t w_ref_abs =
+            (cmd_dir == bldc->direction) ? dpc_priv_bl_abs(in->omega_m_ref) : 0.0f;
+        duty = dpc_priv_bl_closed_duty(bldc, w_ref_abs, w_m_abs, in->i_bus, &i_ref);
     }
     else
     {
@@ -307,8 +335,17 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
             ++bldc->ticks_in_step;
             if (bldc->ramp_angle >= DPC_BLDC_PI_OVER_3_F32)
             {
-                bldc->ramp_angle -= DPC_BLDC_PI_OVER_3_F32;
-                bldc->step          = (bldc->step + 1u) % 6u;
+                uint32_t wraps = 0u;
+                while ((bldc->ramp_angle >= DPC_BLDC_PI_OVER_3_F32) && (wraps < 6u))
+                {
+                    bldc->ramp_angle -= DPC_BLDC_PI_OVER_3_F32;
+                    bldc->step = (bldc->step + 1u) % 6u;
+                    ++wraps;
+                }
+                if (bldc->ramp_angle >= DPC_BLDC_PI_OVER_3_F32)
+                {
+                    bldc->ramp_angle = 0.0f;
+                }
                 bldc->ticks_in_step = 0u;
                 if (bldc->omega_e_est >= bldc->omega_e_handover)
                 {
