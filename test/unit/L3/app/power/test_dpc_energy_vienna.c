@@ -739,8 +739,8 @@ static void test_v160_energy_audit_regressions(void)
     ccfg.max_trickle_s         = 0.0f;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_charger_init_f32(&chg, &ccfg));
     TEST_ASSERT_EQUAL_UINT64(25000000ULL, chg.max_chg_ticks);
-    chg.elapsed_ticks = 24999995ULL;
-    dpc_charger_out_f32_t cout;
+    chg.elapsed_ticks          = 24999995ULL;
+    dpc_charger_out_f32_t cout = {0};
     for (int k = 0; k < 10; ++k)
     {
         dpc_charger_in_f32_t cin = {48.0f, 5.0f, 25.0f, 1u, 1u, 1u};
@@ -806,7 +806,7 @@ static void test_v160_energy_audit_regressions(void)
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_bidir_dcdc_init_f32(&dc, &bcfg));
     bcfg = make_bidir_cfg();
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_bidir_dcdc_init_f32(&dc, &bcfg));
-    dpc_bidir_dcdc_out_f32_t bout;
+    dpc_bidir_dcdc_out_f32_t bout = {0};
     /* Arming at i_l=28A, v_lv=50V, p_max=1200W -> i_hi = 24A must cap i_ref_active immediately! */
     dpc_bidir_dcdc_in_f32_t bin = {400.0f, 50.0f, 28.0f, 30.0f, 400.0f, 50.0f, DPC_BIDIR_MODE_CURRENT, 1u, 1u, 1u};
     dpc_bidir_dcdc_fast_step_f32(&dc, &bin, &bout);
@@ -829,7 +829,7 @@ static void test_v160_energy_audit_regressions(void)
     mcfg.v_init             = 300.0f;
     mcfg.v_slew             = 1000.0f; /* 1 V/tick -> takes 180 ticks to reach v_min=120 V */
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mppt_init_f32(&mppt, &mcfg));
-    dpc_mppt_out_f32_t mout;
+    dpc_mppt_out_f32_t mout = {0};
     for (int k = 0; k < 50; ++k)
     {
         dpc_mppt_in_f32_t min = {mppt.v_ramp.value, pv_single_peak_i(mppt.v_ramp.value), 0.0f, (k < 15) ? 1u : 0u, 1u,

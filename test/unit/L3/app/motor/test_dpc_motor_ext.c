@@ -707,7 +707,7 @@ static void test_v160_motor_ext_audit_regressions(void)
     hcfg.lock_ticks     = 20u;
     hcfg.polarity_ticks = 16u;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_hfi_init_f32(&hfi, &hcfg));
-    dpc_mc_hfi_out_f32_t hout;
+    dpc_mc_hfi_out_f32_t hout   = {0};
     const dpc_abc_f32_t  i_zero = {0.0f, 0.0f, 0.0f};
     for (uint32_t k = 0u; k < (hcfg.lock_ticks + hcfg.polarity_ticks); ++k)
     {
@@ -721,7 +721,7 @@ static void test_v160_motor_ext_audit_regressions(void)
     dpc_mc_bldc_f32_t     bl;
     dpc_mc_bldc_cfg_f32_t bcfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_bldc_init_f32(&bl, &bcfg));
-    dpc_mc_bldc_out_f32_t bout;
+    dpc_mc_bldc_out_f32_t bout  = {0};
     const dpc_abc_f32_t   vp_ok = {12.0f, 12.0f, 12.0f};
     /* Spin forward across Hall sequence 5 -> 1 -> 3 at high speed (20 ticks/step -> ~1047 rad/s elec). */
     const uint32_t fwd_seq[4] = {5u, 1u, 3u, 2u};
@@ -749,7 +749,7 @@ static void test_v160_motor_ext_audit_regressions(void)
     dpc_mc_servo_f32_t     sv;
     dpc_mc_servo_cfg_f32_t scfg = make_servo_cfg();
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_servo_init_f32(&sv, &scfg));
-    dpc_mc_servo_out_f32_t sout;
+    dpc_mc_servo_out_f32_t sout   = {0};
     dpc_mc_servo_in_f32_t  sv_vel = {i_zero, 5.0f, 30.0f, 0.0f, 48.0f, 5.0f, 30.0f, 0.0f, DPC_SERVO_MODE_VELOCITY, 1u,
                                      1u, 1u};
     dpc_mc_servo_fast_step_f32(&sv, &sv_vel, &sout);
@@ -767,7 +767,7 @@ static void test_v160_motor_ext_audit_regressions(void)
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_mtpa_fw_init_f32(&m, &mcfg));
     mcfg = make_mtpa_cfg();
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_mtpa_fw_init_f32(&m, &mcfg));
-    dpc_mc_mtpa_fw_out_f32_t mout;
+    dpc_mc_mtpa_fw_out_f32_t mout  = {0};
     dpc_mc_mtpa_fw_in_f32_t  os_in = {i_zero, 0.0f, 500.0f, 48.0f, 0.0f, DPC_MTPA_MODE_TORQUE, 1u, 1u, 1u};
     dpc_mc_mtpa_fw_fast_step_f32(&m, &os_in, &mout);
     TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_ENCODER, mout.faults);
