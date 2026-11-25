@@ -216,6 +216,11 @@ static uint32_t dpc_priv_mppt_decide(dpc_mppt_f32_t *mppt, dpc_f32_t v_f, dpc_f3
 
     if (mppt->scanning != 0u)
     {
+        /* 等待输出斜坡到位后再评估功率与推进下一步，避免在电压回落过渡期锁存虚假峰值。 */
+        if (dpc_priv_mppt_abs(mppt->v_ramp.value - mppt->v_target) > 1.0e-3f)
+        {
+            return DPC_MPPT_STATE_SCAN;
+        }
         if (mppt->scan_started != 0u)
         {
             if (p_f > mppt->best_scan_p)

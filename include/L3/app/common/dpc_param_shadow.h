@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_param_shadow.h
- *  @brief 跨上下文（后台写、快环读）无锁双缓冲参数影子更新。
- *  @details 以 32 位定宽字为单位拷贝，兼容 C28x 16 位寻址及 Cortex-A9 弱序内存模型。
- *           仅支持同核单写者与单读者，不用于多核跨 Cache 共享。
+ *  @brief 跨上下文（后台单写者、快环 ISR 单读者）无锁双缓冲参数影子更新。
+ *  @details 以 32 位定宽字为单位拷贝，兼容 C99、C28x 16 位寻址及 Cortex-A9/M 内存模型。
+ *           严格并发契约（SPSC）：
+ *           1) 仅允许唯一后台写者串行调用 publish，禁止多个任务/线程并发发布；
+ *           2) 仅允许唯一快环读者调用 consume/active；
+ *           3) 仅适用于同核主循环与中断上下文（或已由外部关闭/维护 Cache 一致性的单写单读共享区），
+ *              不作为 SMP 多核通用原子互斥原语。
  */
 #ifndef DPC_PARAM_SHADOW_H
 #define DPC_PARAM_SHADOW_H

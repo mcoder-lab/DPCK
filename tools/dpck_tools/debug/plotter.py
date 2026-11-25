@@ -12,8 +12,12 @@ PALETTE = ("#0b5cab", "#dc2626", "#15803d", "#9333ea")
 
 def analyze_scope(frame: ScopeFrame, names: Optional[Sequence[str]] = None) -> List[Dict[str, float]]:
     """Compute per-channel summary metrics (min, max, mean, final, peak-to-peak)."""
+    if not frame.channels:
+        raise ValueError("ScopeFrame contains no channels")
     stats = []
     for idx, ch in enumerate(frame.channels):
+        if not ch:
+            raise ValueError(f"ScopeFrame channel {idx} is empty")
         label = names[idx] if names and idx < len(names) else f"CH{idx}"
         lo = min(ch)
         hi = max(ch)
@@ -25,33 +29,55 @@ def analyze_scope(frame: ScopeFrame, names: Optional[Sequence[str]] = None) -> L
             "mean": mean,
             "final": ch[-1],
             "vpp": hi - lo,
-            "trigger_val": ch[min(frame.pre_trigger, len(ch) - 1)],
+            "trigger_val": ch[min(max(0, frame.pre_trigger), len(ch) - 1)],
         })
     return stats
 
 
+def _unwrap_phases_deg(raw_phases: Sequence[float]) -> List[float]:
+    """Unwrap phase sequence in degrees so adjacent jumps stay within (-180, +180]."""
+    if not raw_phases:
+        return []
+    unwrapped = [float(raw_phases[0])]
+    for raw in raw_phases[1:]:
+        prev = unwrapped[-1]
+        delta = ((float(raw) - prev + 180.0) % 360.0) - 180.0
+        unwrapped.append(prev + delta)
+    return unwrapped
+
+
 def analyze_bode(points: Sequence[FraPoint]) -> Dict[str, Optional[float]]:
-    """Interpolate gain crossover frequency (0 dB), phase margin, and gain margin."""
+    """Interpolate gain crossover frequency (0 dB), phase margin, and gain margin with unwrapped phase."""
     pts = sorted(points, key=lambda p: p.freq_hz)
+    for pt in pts:
+        if not (math.isfinite(pt.freq_hz) and pt.freq_hz > 0.0 and math.isfinite(pt.mag_db) and math.isfinite(pt.phase_deg)):
+            raise ValueError("FRA points must have finite positive freq_hz and finite mag/phase")
+
+    phases = _unwrap_phases_deg([p.phase_deg for p in pts])
     fc_hz: Optional[float] = None
     phase_at_fc: Optional[float] = None
     pm_deg: Optional[float] = None
     f_180_hz: Optional[float] = None
     gm_db: Optional[float] = None
 
-    for a, b in zip(pts, pts[1:]):
+    for idx in range(len(pts) - 1):
+        a, b = pts[idx], pts[idx + 1]
+        pa, pb = phases[idx], phases[idx + 1]
         if fc_hz is None and ((a.mag_db >= 0.0 >= b.mag_db) or (a.mag_db <= 0.0 <= b.mag_db)):
             dm = b.mag_db - a.mag_db
             t = 0.0 if abs(dm) < 1e-12 else (0.0 - a.mag_db) / dm
             fc_hz = 10.0 ** (math.log10(a.freq_hz) + t * (math.log10(b.freq_hz) - math.log10(a.freq_hz)))
-            phase_at_fc = a.phase_deg + t * (b.phase_deg - a.phase_deg)
+            phase_at_fc = pa + t * (pb - pa)
             pm_deg = 180.0 + phase_at_fc
-        if f_180_hz is None and ((a.phase_deg >= -180.0 >= b.phase_deg) or (a.phase_deg <= -180.0 <= b.phase_deg)):
-            dp = b.phase_deg - a.phase_deg
-            t = 0.0 if abs(dp) < 1e-12 else (-180.0 - a.phase_deg) / dp
-            f_180_hz = 10.0 ** (math.log10(a.freq_hz) + t * (math.log10(b.freq_hz) - math.log10(a.freq_hz)))
-            mag_at_180 = a.mag_db + t * (b.mag_db - a.mag_db)
-            gm_db = -mag_at_180
+        if f_180_hz is None:
+            for target_phase in (-180.0, 180.0):
+                if (pa >= target_phase >= pb) or (pa <= target_phase <= pb):
+                    dp = pb - pa
+                    t = 0.0 if abs(dp) < 1e-12 else (target_phase - pa) / dp
+                    f_180_hz = 10.0 ** (math.log10(a.freq_hz) + t * (math.log10(b.freq_hz) - math.log10(a.freq_hz)))
+                    mag_at_180 = a.mag_db + t * (b.mag_db - a.mag_db)
+                    gm_db = -mag_at_180
+                    break
 
     return {
         "fc_hz": fc_hz,

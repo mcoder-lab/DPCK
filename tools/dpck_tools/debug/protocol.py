@@ -2,6 +2,7 @@
 """Binary 32-bit word-framed protocol matching examples/common/dpc_dbg_proto.h."""
 
 from dataclasses import dataclass
+import math
 import struct
 from typing import List, Sequence, Union
 
@@ -93,11 +94,21 @@ def encode_scope_frame(
     if ch_cnt < 1 or ch_cnt > 4:
         raise ValueError("channel_count must be in [1, 4]")
     depth = len(channels[0])
-    if depth < 1 or any(len(c) != depth for c in channels):
-        raise ValueError("all channels must have equal positive depth")
+    if depth < 1 or depth > 0xFFFF or any(len(c) != depth for c in channels):
+        raise ValueError("all channels must have equal depth in [1, 65535]")
+    if pre_trigger < 0 or pre_trigger >= depth:
+        raise ValueError("pre_trigger must be in [0, depth - 1]")
+    if decimation < 1 or decimation > 0xFFFF:
+        raise ValueError("decimation must be in [1, 65535]")
+    if not math.isfinite(fs_hz) or fs_hz <= 0.0:
+        raise ValueError("fs_hz must be finite and > 0")
+    if not math.isfinite(trigger_level):
+        raise ValueError("trigger_level must be finite")
+    if seq < 0 or seq > 0xFFFF:
+        raise ValueError("seq must be in [0, 65535]")
     payload = [
-        ((ch_cnt & 0xFFFF) << 16) | (depth & 0xFFFF),
-        ((pre_trigger & 0xFFFF) << 16) | (decimation & 0xFFFF),
+        (ch_cnt << 16) | depth,
+        (pre_trigger << 16) | decimation,
         _f32_to_u32(fs_hz),
         _f32_to_u32(trigger_level),
     ]
@@ -110,16 +121,24 @@ def encode_scope_frame(
 def encode_fra_frame(points: Sequence[FraPoint], seq: int = 0) -> bytes:
     if not points:
         raise ValueError("FRA frame requires at least one point")
+    if seq < 0 or seq > 0xFFFF:
+        raise ValueError("seq must be in [0, 65535]")
     payload = [len(points)]
     for pt in points:
+        if not (math.isfinite(pt.freq_hz) and pt.freq_hz > 0.0 and math.isfinite(pt.mag_db) and math.isfinite(pt.phase_deg)):
+            raise ValueError("FRA point must have finite positive freq_hz and finite mag/phase")
         payload.extend((_f32_to_u32(pt.freq_hz), _f32_to_u32(pt.mag_db), _f32_to_u32(pt.phase_deg)))
     return _pack_words(DPC_DBG_TYPE_FRA, seq, payload)
 
 
 def encode_param_frame(param_id: int, words: Sequence[int], seq: int = 0) -> bytes:
-    if not words:
-        raise ValueError("PARAM frame requires at least one 32-bit word")
-    payload = [((param_id & 0xFFFF) << 16) | (len(words) & 0xFFFF), *(w & 0xFFFFFFFF for w in words)]
+    if not words or len(words) > 0xFFFF:
+        raise ValueError("PARAM frame requires [1, 65535] 32-bit words")
+    if param_id < 0 or param_id > 0xFFFF:
+        raise ValueError("param_id must be in [0, 65535]")
+    if seq < 0 or seq > 0xFFFF:
+        raise ValueError("seq must be in [0, 65535]")
+    payload = [(param_id << 16) | len(words), *(w & 0xFFFFFFFF for w in words)]
     return _pack_words(DPC_DBG_TYPE_PARAM, seq, payload)
 
 
@@ -157,6 +176,12 @@ def decode_frames(blob: bytes) -> List[DebugFrame]:
             decimation = words[1] & 0xFFFF
             fs_hz = _u32_to_f32(words[2])
             trigger_level = _u32_to_f32(words[3])
+            if ch_cnt < 1 or ch_cnt > 4 or depth < 1:
+                raise ValueError(f"invalid SCOPE header: ch_cnt={ch_cnt}, depth={depth}")
+            if pre_trigger >= depth or decimation < 1:
+                raise ValueError(f"invalid SCOPE timing: pre_trigger={pre_trigger}, decimation={decimation}")
+            if not math.isfinite(fs_hz) or fs_hz <= 0.0 or not math.isfinite(trigger_level):
+                raise ValueError(f"invalid SCOPE sampling metadata: fs_hz={fs_hz}, trigger={trigger_level}")
             expected = 4 + ch_cnt * depth
             if payload_words != expected:
                 raise ValueError(f"SCOPE payload length mismatch: {payload_words} != {expected}")

@@ -696,6 +696,84 @@ static void test_mc_bldc_hall_and_sensorless_zcd_and_faults(void)
     dpc_mc_bldc_fast_step_f32(&bl, &oc_in, NULL);
 }
 
+static void test_v160_motor_ext_audit_regressions(void)
+{
+    /* 1. NEW-01: HFI POLARITY -> RUN must clear has_prev so DC pulse decay does not corrupt first RUN ticks. */
+    dpc_mc_hfi_f32_t     hfi;
+    dpc_mc_hfi_cfg_f32_t hcfg = make_hfi_cfg();
+    hcfg.id_pi.kp             = 1.0e9f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_hfi_init_f32(&hfi, &hcfg));
+    hcfg                = make_hfi_cfg();
+    hcfg.lock_ticks     = 20u;
+    hcfg.polarity_ticks = 16u;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_hfi_init_f32(&hfi, &hcfg));
+    dpc_mc_hfi_out_f32_t hout;
+    const dpc_abc_f32_t  i_zero = {0.0f, 0.0f, 0.0f};
+    for (uint32_t k = 0u; k < (hcfg.lock_ticks + hcfg.polarity_ticks); ++k)
+    {
+        dpc_mc_hfi_in_f32_t hin = {i_zero, 48.0f, 0.0f, 0.0f, DPC_HFI_MODE_TORQUE, 1u, 1u, 1u};
+        dpc_mc_hfi_fast_step_f32(&hfi, &hin, &hout);
+    }
+    TEST_ASSERT_EQUAL_UINT32(DPC_HFI_STATE_RUN, hout.state);
+    TEST_ASSERT_EQUAL_UINT32(0u, hfi.has_prev);
+
+    /* 2. NEW-02: BLDC Hall mode must not immediately flip commutation direction when spinning forward. */
+    dpc_mc_bldc_f32_t     bl;
+    dpc_mc_bldc_cfg_f32_t bcfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_bldc_init_f32(&bl, &bcfg));
+    dpc_mc_bldc_out_f32_t bout;
+    const dpc_abc_f32_t   vp_ok = {12.0f, 12.0f, 12.0f};
+    /* Spin forward across Hall sequence 5 -> 1 -> 3 at high speed (20 ticks/step -> ~1047 rad/s elec). */
+    const uint32_t fwd_seq[4] = {5u, 1u, 3u, 2u};
+    for (int s = 0; s < 4; ++s)
+    {
+        for (int t = 0; t < 20; ++t)
+        {
+            dpc_mc_bldc_in_f32_t bin = {vp_ok, 1.0f, 24.0f, 80.0f, fwd_seq[s], 1u, 1u, 1u};
+            dpc_mc_bldc_fast_step_f32(&bl, &bin, &bout);
+        }
+    }
+    TEST_ASSERT_GREATER_THAN_FLOAT(100.0f, bout.omega_e);
+    TEST_ASSERT_EQUAL_INT32(1, bl.direction);
+    /* Now suddenly command reverse (-80 rad/s) while still spinning fast forward -> direction stays +1! */
+    dpc_mc_bldc_in_f32_t rev_cmd = {vp_ok, 1.0f, 24.0f, -80.0f, 2u, 1u, 1u, 1u};
+    dpc_mc_bldc_fast_step_f32(&bl, &rev_cmd, &bout);
+    TEST_ASSERT_EQUAL_INT32(1, bl.direction);
+    /* Huge v_phase must trigger DPC_FAULT_OVERVOLTAGE. */
+    const dpc_abc_f32_t  vp_huge = {1.0e5f, 0.0f, 0.0f};
+    dpc_mc_bldc_in_f32_t bad_vp  = {vp_huge, 1.0f, 24.0f, 80.0f, 2u, 1u, 1u, 1u};
+    dpc_mc_bldc_fast_step_f32(&bl, &bad_vp, &bout);
+    TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_OVERVOLTAGE, bout.faults);
+
+    /* 3. NEW-03: Servo VELOCITY -> POSITION mode switch preserves non-zero traj.velocity without tripping pos_err. */
+    dpc_mc_servo_f32_t     sv;
+    dpc_mc_servo_cfg_f32_t scfg = make_servo_cfg();
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_servo_init_f32(&sv, &scfg));
+    dpc_mc_servo_out_f32_t sout;
+    dpc_mc_servo_in_f32_t  sv_vel = {i_zero, 5.0f, 30.0f, 0.0f, 48.0f, 5.0f, 30.0f, 0.0f, DPC_SERVO_MODE_VELOCITY, 1u,
+                                     1u, 1u};
+    dpc_mc_servo_fast_step_f32(&sv, &sv_vel, &sout);
+    TEST_ASSERT_EQUAL_UINT32(0u, sout.faults);
+    sv_vel.mode    = DPC_SERVO_MODE_POSITION;
+    sv_vel.pos_cmd = 10.0f;
+    dpc_mc_servo_fast_step_f32(&sv, &sv_vel, &sout);
+    TEST_ASSERT_EQUAL_UINT32(0u, sout.faults);
+    TEST_ASSERT_GREATER_THAN_FLOAT(25.0f, sv.traj.velocity);
+
+    /* 4. NEW-04: MTPA/FW overspeed guard and PI gain cap. */
+    dpc_mc_mtpa_fw_f32_t     m;
+    dpc_mc_mtpa_fw_cfg_f32_t mcfg = make_mtpa_cfg();
+    mcfg.id_pi.kp                 = 1.0e9f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_mtpa_fw_init_f32(&m, &mcfg));
+    mcfg = make_mtpa_cfg();
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_mtpa_fw_init_f32(&m, &mcfg));
+    dpc_mc_mtpa_fw_out_f32_t mout;
+    dpc_mc_mtpa_fw_in_f32_t  os_in = {i_zero, 0.0f, 500.0f, 48.0f, 0.0f, DPC_MTPA_MODE_TORQUE, 1u, 1u, 1u};
+    dpc_mc_mtpa_fw_fast_step_f32(&m, &os_in, &mout);
+    TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_ENCODER, mout.faults);
+    TEST_ASSERT_EQUAL_UINT32(0u, mout.pwm_enable);
+}
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -707,5 +785,6 @@ int main(void)
     RUN_TEST(test_mc_servo_position_scurve_notch_modes_and_faults);
     RUN_TEST(test_mc_hfi_zero_speed_lock_polarity_and_smo_blend);
     RUN_TEST(test_mc_bldc_hall_and_sensorless_zcd_and_faults);
+    RUN_TEST(test_v160_motor_ext_audit_regressions);
     return UNITY_END();
 }

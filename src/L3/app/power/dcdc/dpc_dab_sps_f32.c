@@ -28,6 +28,7 @@ dpc_status_t dpc_dab_sps_init_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_cfg_
         (cfg->phase_limit <= 0.0f) || (cfg->phase_limit > 0.25f) || (cfg->voltage.ts < cfg->ts) ||
         (cfg->voltage.ts > cfg->ts) || (cfg->voltage.out_min >= 0.0f) || (cfg->voltage.out_min < -cfg->phase_limit) ||
         (cfg->voltage.out_max <= 0.0f) || (cfg->voltage.out_max > cfg->phase_limit) ||
+        (cfg->voltage.kp > 1.0e6f) || (cfg->voltage.ki > 1.0e6f) ||
         (dpc_pi_init_f32(&dab->voltage, &cfg->voltage) != DPC_OK) ||
         (dpc_softstart_init_f32(&dab->start, cfg->slew, cfg->ts) != DPC_OK))
     {

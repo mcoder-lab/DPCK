@@ -291,6 +291,75 @@ class StudioExporterTests(unittest.TestCase):
             summary2 = session2.load_config_file(saved)
             self.assertEqual(summary2.platform, "zynq7000")
 
+    def test_atomic_overwrite_preserves_existing_dir_on_failure_and_blocks_repo_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            session = StudioSession(tmp_path / "session")
+            session.load_config_file(ROOT / "configs" / "f2837xs_m3_defconfig")
+
+            # DPCK-08: Refusing to overwrite repository root or protected directories.
+            with self.assertRaises(ValueError):
+                export_project(
+                    session,
+                    ExportRequest(
+                        export_kind="generic",
+                        project_name="bad_root",
+                        output_dir=ROOT,
+                        overwrite=True,
+                    ),
+                )
+
+            # DPCK-08: When overwrite=True and export fails mid-flight (e.g., verify_build without cl2000),
+            # existing destination contents must remain completely intact!
+            existing = tmp_path / "important_proj"
+            existing.mkdir()
+            sentinel = existing / "keep_me.txt"
+            sentinel.write_text("precious user data", encoding="utf-8")
+
+            with patch("dpck_tools.studio.exporters.detect_ti_cgt", return_value=None):
+                with self.assertRaises(FileNotFoundError):
+                    export_project(
+                        session,
+                        ExportRequest(
+                            export_kind="ccs",
+                            project_name="fail_midway",
+                            output_dir=existing,
+                            overwrite=True,
+                            verify_build=True,
+                        ),
+                    )
+            self.assertTrue(sentinel.is_file())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "precious user data")
+
+    def test_make_release_safe_out_dir_and_deterministic_zip(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("dpck_make_release", ROOT / "tools/release/make_release.py")
+        rel_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rel_mod)
+
+        # DPCK-07: Repo root and non-empty dir without --force must be rejected.
+        with self.assertRaises(ValueError):
+            rel_mod.validate_out_dir(ROOT, force=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            non_empty = tmp_path / "existing"
+            non_empty.mkdir()
+            (non_empty / "a.txt").write_text("data", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                rel_mod.validate_out_dir(non_empty, force=False)
+            rel_mod.validate_out_dir(non_empty, force=True)
+
+            # DPCK-16: Deterministic zip_directory produces identical SHA256 across calls.
+            src = tmp_path / "src"
+            src.mkdir()
+            (src / "hello.txt").write_text("deterministic", encoding="utf-8")
+            z1 = tmp_path / "z1.zip"
+            z2 = tmp_path / "z2.zip"
+            rel_mod.zip_directory(src, z1, "pkg", date_time=(2026, 1, 1, 0, 0, 0))
+            rel_mod.zip_directory(src, z2, "pkg", date_time=(2026, 1, 1, 0, 0, 0))
+            self.assertEqual(rel_mod.sha256_file(z1), rel_mod.sha256_file(z2))
+
 
 if __name__ == "__main__":
     unittest.main()

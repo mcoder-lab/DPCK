@@ -31,9 +31,10 @@ static void dpc_priv_vsg_reset(dpc_vsg_pcs_f32_t *pcs)
     dpc_lpf1_reset_f32(&pcs->p_lpf, 0.0f);
     dpc_lpf1_reset_f32(&pcs->q_lpf, 0.0f);
     dpc_dsogi_pll_reset_f32(&pcs->grid_pll);
-    pcs->omega    = pcs->omega_nom;
-    pcs->theta    = 0.0f;
-    pcs->sync_cnt = 0u;
+    pcs->omega          = pcs->omega_nom;
+    pcs->theta          = 0.0f;
+    pcs->sync_cnt       = 0u;
+    pcs->grid_connected = 0u;
 }
 
 dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_f32_t *cfg)
@@ -64,13 +65,14 @@ dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_
         (cfg->vac_trip > 1.0e6f) || (cfg->current_limit <= 0.0f) || (cfg->current_trip <= cfg->current_limit) ||
         (cfg->current_trip > 1.0e5f) || (cfg->duty_guard < 0.0f) || (cfg->duty_guard > 0.1f) ||
         (cfg->v_pi.ts < cfg->ts) || (cfg->v_pi.ts > cfg->ts) || (cfg->i_pi.ts < cfg->ts) || (cfg->i_pi.ts > cfg->ts) ||
+        (cfg->v_pi.kp > 1.0e6f) || (cfg->v_pi.ki > 1.0e6f) || (cfg->i_pi.kp > 1.0e6f) || (cfg->i_pi.ki > 1.0e6f) ||
         (cfg->grid_pll.srf.ts < cfg->ts) || (cfg->grid_pll.srf.ts > cfg->ts) ||
         (dpc_pi_init_f32(&pcs->vd_pi, &cfg->v_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&pcs->vq_pi, &cfg->v_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&pcs->id_pi, &cfg->i_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&pcs->iq_pi, &cfg->i_pi) != DPC_OK) ||
-        (dpc_lpf1_init_f32(&pcs->p_lpf, cfg->power_tau, cfg->ts) != DPC_OK) ||
-        (dpc_lpf1_init_f32(&pcs->q_lpf, cfg->power_tau, cfg->ts) != DPC_OK) ||
+        (dpc_lpf1_init_f32(&pcs->p_lpf, cfg->ts, cfg->power_tau) != DPC_OK) ||
+        (dpc_lpf1_init_f32(&pcs->q_lpf, cfg->ts, cfg->power_tau) != DPC_OK) ||
         (dpc_dsogi_pll_init_f32(&pcs->grid_pll, &cfg->grid_pll) != DPC_OK))
     {
         *pcs = empty;
@@ -152,23 +154,31 @@ void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_
         out->faults = DPC_FAULT_INPUT;
         return;
     }
-    if (in == NULL)
+    if ((in == NULL) || (in->enable > 1u))
     {
+        /* 输入缺失或使能非法时保持 armed=1，须明确观测到 enable==0 停机后才允许清故障。 */
+        pcs->armed = 1u;
         dpc_fault_set(&pcs->fault, DPC_FAULT_INPUT);
+        dpc_priv_vsg_reset(pcs);
+        out->faults = pcs->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
         dpc_priv_vsg_reset(pcs);
         pcs->armed  = 0u;
         out->faults = pcs->fault.active;
         return;
     }
 
+    pcs->armed                  = 1u;
     const uint32_t sample_fault = dpc_priv_vsg_check(pcs, in);
     if (sample_fault != 0u)
     {
         dpc_fault_set(&pcs->fault, sample_fault);
     }
-    pcs->armed = (in->enable == 1u) ? 1u : 0u;
 
-    if ((pcs->fault.active != 0u) || (pcs->armed == 0u))
+    if (pcs->fault.active != 0u)
     {
         dpc_priv_vsg_reset(pcs);
         out->faults = pcs->fault.active;
@@ -184,30 +194,74 @@ void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_
     const dpc_f32_t q_inst = 1.5f * (v_ab.beta * i_ab.alpha - v_ab.alpha * i_ab.beta);
     const dpc_f32_t p_meas = dpc_lpf1_run_f32(&pcs->p_lpf, p_inst);
     const dpc_f32_t q_meas = dpc_lpf1_run_f32(&pcs->q_lpf, q_inst);
+    const dpc_f32_t vc_mag = dpc_port_sqrt_f32(v_ab.alpha * v_ab.alpha + v_ab.beta * v_ab.beta);
 
-    /* 2. VSG 摇摆方程与 Q-V 无功下垂 */
+    /* 2. VSG 摇摆方程与 Q-V 无功下垂；预同步与并网切入均基于实测电容电压与本拍网侧实时校验 */
     dpc_f32_t sync_dw = 0.0f;
     dpc_f32_t sync_dv = 0.0f;
 
-    if (in->mode == DPC_VSG_MODE_PRESYNC)
+    if ((in->mode == DPC_VSG_MODE_PRESYNC) || (in->mode == DPC_VSG_MODE_GRID_TIED))
     {
         dpc_ab_f32_t vg_ab;
         dpc_clarke_f32(&in->v_grid, &vg_ab);
         const dpc_ab_f32_t vg_pu = {dpc_clamp_f32(vg_ab.alpha * pcs->inv_v_nom, -1.9f, 1.9f),
                                     dpc_clamp_f32(vg_ab.beta * pcs->inv_v_nom, -1.9f, 1.9f)};
-        if ((dpc_dsogi_pll_run_f32(&pcs->grid_pll, &vg_pu) == DPC_OK) && (pcs->grid_pll.valid != 0u))
+        const uint32_t     pll_ok =
+            (uint32_t)((dpc_dsogi_pll_run_f32(&pcs->grid_pll, &vg_pu) == DPC_OK) && (pcs->grid_pll.valid != 0u));
+        dpc_f32_t vg_pos_mag  = 0.0f;
+        dpc_f32_t vg_mag      = 0.0f;
+        dpc_f32_t ang_err     = 0.0f;
+        dpc_f32_t v_err       = 0.0f;
+        uint32_t  sync_ok_now = 0u;
+
+        if (pll_ok != 0u)
         {
-            const dpc_f32_t ang_err = dpc_angle_diff_f32(pcs->grid_pll.pll.theta, pcs->theta);
-            const dpc_f32_t vg_mag  = pcs->v_nom *
-                dpc_port_sqrt_f32(pcs->grid_pll.positive.alpha * pcs->grid_pll.positive.alpha +
-                                  pcs->grid_pll.positive.beta * pcs->grid_pll.positive.beta);
-            const dpc_f32_t v_err   = vg_mag - pcs->v_nom;
-            sync_dw                 = dpc_clamp_f32(pcs->sync_kp_angle * ang_err, -20.0f, 20.0f);
-            sync_dv                 = pcs->sync_kp_volt * v_err;
-            out->sync_angle_err     = ang_err;
-            out->sync_volt_err      = v_err;
-            if ((ang_err > -pcs->sync_angle_tol) && (ang_err < pcs->sync_angle_tol) && (v_err > -pcs->sync_volt_tol) &&
-                (v_err < pcs->sync_volt_tol))
+            vg_pos_mag = dpc_port_sqrt_f32(pcs->grid_pll.positive.alpha * pcs->grid_pll.positive.alpha +
+                                           pcs->grid_pll.positive.beta * pcs->grid_pll.positive.beta);
+            vg_mag     = pcs->v_nom * vg_pos_mag;
+            ang_err    = dpc_angle_diff_f32(pcs->grid_pll.pll.theta, pcs->theta);
+            v_err      = vg_mag - vc_mag;
+            out->sync_angle_err = ang_err;
+            out->sync_volt_err  = v_err;
+
+            dpc_sincos_f32_t tol_sc;
+            dpc_trig_sincos_f32(pcs->sync_angle_tol, &tol_sc);
+            /* 同时校验滤波后正序向量与本拍瞬时 vg_ab/v_ab 向量，防止网侧瞬时跳相在 PLL 滞后窗口内漏检。 */
+            const dpc_f32_t vg_inst_mag = dpc_port_sqrt_f32(vg_ab.alpha * vg_ab.alpha + vg_ab.beta * vg_ab.beta);
+            const dpc_f32_t v_inst_err  = vg_inst_mag - vc_mag;
+            const dpc_f32_t denom       = vg_pos_mag * vc_mag;
+            const dpc_f32_t inst_denom  = vg_inst_mag * vc_mag;
+            dpc_f32_t       cos_vc      = -1.0f;
+            dpc_f32_t       cos_inst    = -1.0f;
+            if (denom > 1.0e-3f)
+            {
+                cos_vc = (pcs->grid_pll.positive.alpha * v_ab.alpha + pcs->grid_pll.positive.beta * v_ab.beta) / denom;
+            }
+            if (inst_denom > 1.0e-3f)
+            {
+                cos_inst = (vg_ab.alpha * v_ab.alpha + vg_ab.beta * v_ab.beta) / inst_denom;
+            }
+            const dpc_f32_t w_diff = pcs->grid_pll.pll.omega - pcs->omega;
+            const dpc_f32_t w_tol  = 0.05f * pcs->omega_nom;
+            if ((vg_mag >= pcs->v_min) && (vg_inst_mag >= pcs->v_min) && (vc_mag >= pcs->v_min) &&
+                (ang_err > -pcs->sync_angle_tol) && (ang_err < pcs->sync_angle_tol) &&
+                (v_err > -pcs->sync_volt_tol) && (v_err < pcs->sync_volt_tol) &&
+                (v_inst_err > -pcs->sync_volt_tol) && (v_inst_err < pcs->sync_volt_tol) &&
+                (cos_vc >= tol_sc.cos) && (cos_inst >= tol_sc.cos) && (w_diff > -w_tol) && (w_diff < w_tol))
+            {
+                sync_ok_now = 1u;
+            }
+        }
+
+        if (in->mode == DPC_VSG_MODE_PRESYNC)
+        {
+            pcs->grid_connected = 0u;
+            if (pll_ok != 0u)
+            {
+                sync_dw = dpc_clamp_f32(pcs->sync_kp_angle * ang_err, -20.0f, 20.0f);
+                sync_dv = pcs->sync_kp_volt * v_err;
+            }
+            if (sync_ok_now != 0u)
             {
                 if (pcs->sync_cnt < pcs->sync_confirm)
                 {
@@ -218,17 +272,42 @@ void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_
             {
                 pcs->sync_cnt = 0u;
             }
+            out->sync_ready = (pcs->sync_cnt >= pcs->sync_confirm) ? 1u : 0u;
         }
         else
         {
-            pcs->sync_cnt = 0u;
+            /* 切入并网当拍必须同时满足已完成连续预同步计数且本拍实时电压/相角/频率合格。 */
+            if (pcs->grid_connected == 0u)
+            {
+                if ((pcs->sync_cnt >= pcs->sync_confirm) && (sync_ok_now != 0u))
+                {
+                    pcs->grid_connected = 1u;
+                }
+                else
+                {
+                    dpc_fault_set(&pcs->fault, DPC_FAULT_BUS);
+                    dpc_priv_vsg_reset(pcs);
+                    *out        = zero_out;
+                    out->faults = pcs->fault.active;
+                    return;
+                }
+            }
+            else if ((pll_ok == 0u) || (vg_mag < (0.5f * pcs->v_min)))
+            {
+                dpc_fault_set(&pcs->fault, DPC_FAULT_BUS);
+                dpc_priv_vsg_reset(pcs);
+                *out        = zero_out;
+                out->faults = pcs->fault.active;
+                return;
+            }
+            out->sync_ready = 1u;
         }
-        out->sync_ready = (pcs->sync_cnt >= pcs->sync_confirm) ? 1u : 0u;
     }
     else
     {
-        pcs->sync_cnt   = 0u;
-        out->sync_ready = (in->mode == DPC_VSG_MODE_GRID_TIED) ? 1u : 0u;
+        pcs->sync_cnt       = 0u;
+        pcs->grid_connected = 0u;
+        out->sync_ready     = 0u;
     }
 
     const dpc_f32_t domega = ((in->p_ref - p_meas) - pcs->damping_dp * (pcs->omega - pcs->omega_nom)) *
@@ -263,6 +342,17 @@ void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_
     dpc_ab_f32_t       v_ab_norm;
     dpc_park_inv_f32(&v_norm, &trig, &v_ab_norm);
     dpc_svpwm_run_f32(&v_ab_norm, pcs->guard, &out->duty);
+
+    if (!dpc_isfinite_f32(out->duty.a) || !dpc_isfinite_f32(out->duty.b) || !dpc_isfinite_f32(out->duty.c) ||
+        !dpc_isfinite_f32(w_eff) || !dpc_isfinite_f32(pcs->theta) || !dpc_isfinite_f32(e_mag) ||
+        !dpc_isfinite_f32(p_meas) || !dpc_isfinite_f32(q_meas))
+    {
+        dpc_fault_set(&pcs->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_vsg_reset(pcs);
+        *out        = zero_out;
+        out->faults = pcs->fault.active;
+        return;
+    }
 
     out->omega      = w_eff;
     out->theta      = pcs->theta;

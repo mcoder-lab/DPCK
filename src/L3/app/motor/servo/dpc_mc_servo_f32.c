@@ -70,6 +70,8 @@ dpc_status_t dpc_mc_servo_init_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo
         (cfg->i_trip <= cfg->i_limit) || (cfg->i_trip > 1.0e4f) || (cfg->bus_min <= 0.0f) ||
         (cfg->bus_max <= cfg->bus_min) || (cfg->bus_max > 3000.0f) || (cfg->traj.ts < cfg->ts) ||
         (cfg->traj.ts > cfg->ts) || (cfg->vel_pi.ts < cfg->ts) || (cfg->vel_pi.ts > cfg->ts) ||
+        (cfg->vel_pi.kp > 1.0e6f) || (cfg->vel_pi.ki > 1.0e6f) || (cfg->current.d.kp > 1.0e6f) ||
+        (cfg->current.d.ki > 1.0e6f) || (cfg->current.q.kp > 1.0e6f) || (cfg->current.q.ki > 1.0e6f) ||
         (cfg->current.d.ts < cfg->ts) || (cfg->current.d.ts > cfg->ts) || (cfg->current.q.ts < cfg->ts) ||
         (cfg->current.q.ts > cfg->ts) || (dpc_foc_current_init_f32(&servo->current, &cfg->current) != DPC_OK) ||
         (dpc_scurve_init_f32(&servo->traj, &cfg->traj) != DPC_OK) ||
@@ -180,8 +182,24 @@ void dpc_mc_servo_fast_step_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in
     }
     else if (in->mode != servo->last_mode)
     {
+        /* 切入位置模式时继承当前实测速度而非归零，同时对速度环 PI 抵消比例项以实现无扰切模。 */
         dpc_scurve_reset_f32(&servo->traj, dpc_priv_sv_clamp(in->pos_fb, -1.0e6f, 1.0e6f));
-        dpc_pi_reset_f32(&servo->vel_pi, servo->last_iq_ref);
+        if (in->mode == DPC_SERVO_MODE_POSITION)
+        {
+            servo->traj.velocity = dpc_priv_sv_clamp(in->vel_fb, -servo->traj.v_max, servo->traj.v_max);
+            const dpc_f32_t vel_est = dpc_priv_sv_clamp(servo->kff_vel * servo->traj.velocity, -servo->vel_limit,
+                                                        servo->vel_limit);
+            dpc_pi_reset_f32(&servo->vel_pi, servo->last_iq_ref - servo->vel_pi.kp * (vel_est - in->vel_fb));
+        }
+        else if (in->mode == DPC_SERVO_MODE_VELOCITY)
+        {
+            const dpc_f32_t vel_cmd_c = dpc_priv_sv_clamp(in->vel_cmd, -servo->vel_limit, servo->vel_limit);
+            dpc_pi_reset_f32(&servo->vel_pi, servo->last_iq_ref - servo->vel_pi.kp * (vel_cmd_c - in->vel_fb));
+        }
+        else
+        {
+            dpc_pi_reset_f32(&servo->vel_pi, servo->last_iq_ref);
+        }
         servo->last_mode = in->mode;
     }
 

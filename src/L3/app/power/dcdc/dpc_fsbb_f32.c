@@ -34,17 +34,20 @@ dpc_status_t dpc_fsbb_init_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_cfg_f32_t *c
     {
         return DPC_ERR_PARAM;
     }
-    const dpc_f32_t u_cap = 1.0f + cfg->duty_boost_max;
+    const dpc_f32_t u_cap = cfg->duty_buck_max + cfg->duty_boost_max;
     if ((cfg->ts < 1.0e-6f) || (cfg->ts > 1.0e-3f) || (cfg->slew <= 0.0f) || (cfg->slew > 1.0e6f) ||
         (cfg->v_in_min < 1.0e-3f) || (cfg->v_in_max <= cfg->v_in_min) || (cfg->v_in_max > 1.0e6f) ||
         (cfg->v_out_trip <= 0.0f) || (cfg->v_out_trip > 1.0e6f) || (cfg->current_trip <= 0.0f) ||
         (cfg->current_trip > 1.0e6f) || (cfg->duty_min < 0.0f) || (cfg->duty_min > 0.2f) ||
         (cfg->duty_buck_max < 0.8f) || (cfg->duty_buck_max > 1.0f) || (cfg->duty_boost_max < 0.1f) ||
         (cfg->duty_boost_max > 0.85f) || (cfg->blend_band < 0.02f) || (cfg->blend_band > 0.25f) ||
-        ((1.0f - cfg->blend_band) <= cfg->duty_min) || (cfg->blend_band > cfg->duty_boost_max) ||
+        ((cfg->duty_buck_max - cfg->blend_band) <= cfg->duty_min) || (cfg->blend_band > cfg->duty_boost_max) ||
         (cfg->outer.ts < cfg->ts) || (cfg->outer.ts > cfg->ts) || (cfg->inner.ts < cfg->ts) ||
-        (cfg->inner.ts > cfg->ts) || (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) ||
-        (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > u_cap) ||
+        (cfg->inner.ts > cfg->ts) || (cfg->outer.kp > 1.0e6f) || (cfg->outer.ki > 1.0e6f) ||
+        (cfg->inner.kp > 1.0e6f) || (cfg->inner.ki > 1.0e6f) ||
+        (cfg->outer.out_min > 0.0f) || (cfg->outer.out_max < 0.0f) ||
+        (cfg->inner.out_min < 0.0f) || (cfg->inner.out_max > (1.0f + cfg->duty_boost_max)) ||
+        (u_cap <= 0.0f) ||
         (dpc_pi_init_f32(&fsbb->outer, &cfg->outer) != DPC_OK) ||
         (dpc_pi_init_f32(&fsbb->inner, &cfg->inner) != DPC_OK) ||
         (dpc_softstart_init_f32(&fsbb->start, cfg->slew, cfg->ts) != DPC_OK))
@@ -103,23 +106,30 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
         out->faults = DPC_FAULT_INPUT;
         return;
     }
-    if (in == NULL)
+    if ((in == NULL) || (in->enable > 1u))
     {
+        fsbb->armed = 1u;
         dpc_fault_set(&fsbb->fault, DPC_FAULT_INPUT);
+        dpc_priv_fsbb_reset(fsbb);
+        out->faults = fsbb->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
         dpc_priv_fsbb_reset(fsbb);
         fsbb->armed = 0u;
         out->faults = fsbb->fault.active;
         return;
     }
 
+    fsbb->armed                 = 1u;
     const uint32_t sample_fault = dpc_priv_fsbb_check(fsbb, in);
     if (sample_fault != 0u)
     {
         dpc_fault_set(&fsbb->fault, sample_fault);
     }
-    fsbb->armed = (in->enable == 1u) ? 1u : 0u;
 
-    if ((fsbb->fault.active != 0u) || (fsbb->armed == 0u))
+    if (fsbb->fault.active != 0u)
     {
         dpc_priv_fsbb_reset(fsbb);
         out->faults = fsbb->fault.active;
@@ -130,8 +140,9 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
     const dpc_f32_t i_ref = dpc_pi_run_f32(&fsbb->outer, v_ref - in->vout);
     const dpc_f32_t u     = dpc_pi_run_f32(&fsbb->inner, i_ref - in->il);
 
-    const dpc_f32_t u_lo = 1.0f - fsbb->band;
-    const dpc_f32_t u_hi = 1.0f + fsbb->band;
+    /* 将过渡带锚定在 duty_buck_max 附近，保证全工作区 duty_buck 严格 ≤ duty_buck_max 且两端 C0 连续。 */
+    const dpc_f32_t u_lo = fsbb->d_buck_max - fsbb->band;
+    const dpc_f32_t u_hi = fsbb->d_buck_max + fsbb->band;
     dpc_f32_t       d_bk;
     dpc_f32_t       d_bs;
     uint32_t        region;
@@ -140,22 +151,35 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
     {
         region = DPC_FSBB_REGION_BUCK;
         d_bk   = (u < fsbb->d_min) ? fsbb->d_min : u;
-        d_bs   = 0.0f;
+        if (d_bk > fsbb->d_buck_max)
+        {
+            d_bk = fsbb->d_buck_max;
+        }
+        d_bs = 0.0f;
     }
     else if (u < u_hi)
     {
-        /* 线性重叠过渡区：在 u = 1-band 与 u = 1+band 两端严格连续，消除模式切换抖动。 */
         const dpc_f32_t t = (u - u_lo) * fsbb->inv_2band;
         region            = DPC_FSBB_REGION_BUCK_BOOST;
-        d_bk              = u_lo + t * (fsbb->d_buck_max - u_lo);
+        d_bk              = u_lo + t * fsbb->band;
         d_bs              = t * fsbb->band;
     }
     else
     {
-        const dpc_f32_t raw_bs = u - 1.0f;
+        const dpc_f32_t raw_bs = u - fsbb->d_buck_max;
         region                 = DPC_FSBB_REGION_BOOST;
         d_bk                   = fsbb->d_buck_max;
         d_bs                   = (raw_bs > fsbb->d_boost_max) ? fsbb->d_boost_max : raw_bs;
+    }
+
+    if (!dpc_isfinite_f32(d_bk) || !dpc_isfinite_f32(d_bs) || !dpc_isfinite_f32(u) || !dpc_isfinite_f32(v_ref) ||
+        !dpc_isfinite_f32(i_ref))
+    {
+        dpc_fault_set(&fsbb->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_fsbb_reset(fsbb);
+        *out        = zero_out;
+        out->faults = fsbb->fault.active;
+        return;
     }
 
     out->duty_buck   = d_bk;

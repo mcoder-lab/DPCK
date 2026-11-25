@@ -356,6 +356,52 @@ static void test_l3_unified_app_lifecycle(void)
     TEST_ASSERT_EQUAL_UINT16(0u, dpc_app_is_faulted(&lc));
 }
 
+/* ---------- v1.6.0 Audit Regressions: Bumpless PI invariant, Adv-PI overflow, Q31 shift precision ---------- */
+static void test_v160_pi_bumpless_and_q31_shift_precision(void)
+{
+    /* 1. dpc_pi_update_cfg_bumpless_f32 maintains output continuity AND integral invariant (no R05 regression). */
+    const dpc_pi_cfg_f32_t c1 = {1.0f, 10.0f, 0.001f, -10.0f, 10.0f};
+    const dpc_pi_cfg_f32_t c2 = {3.0f, 20.0f, 0.001f, -10.0f, 10.0f};
+    dpc_pi_f32_t           pi;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_init_f32(&pi, &c1));
+    for (int k = 0; k < 100; ++k)
+    {
+        (void)dpc_pi_run_f32(&pi, 1.0f);
+    }
+    const dpc_f32_t u_before = pi.out;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_update_cfg_bumpless_f32(&pi, &c2, 1.0f));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, u_before, pi.out);
+    TEST_ASSERT_TRUE((pi.integ >= -10.0f) && (pi.integ <= 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.03f, u_before, dpc_pi_run_f32(&pi, 1.0f));
+
+    /* Huge kp_new * err must clamp integ inside [min(0, out_min), max(0, out_max)]. */
+    const dpc_pi_cfg_f32_t c3 = {100.0f, 10.0f, 0.001f, 0.0f, 10.0f};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_update_cfg_bumpless_f32(&pi, &c3, 5.0f));
+    TEST_ASSERT_TRUE((pi.integ >= 0.0f) && (pi.integ <= 10.0f));
+
+    /* Overflowing kp_new * err must return DPC_ERR_RANGE without mutating pi. */
+    const dpc_pi_cfg_f32_t c_huge = {1.0e38f, 0.0f, 0.001f, -10.0f, 10.0f};
+    const dpc_f32_t        kp_old = pi.kp;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_pi_update_cfg_bumpless_f32(&pi, &c_huge, 100.0f));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, kp_old, pi.kp);
+
+    /* 2. dpc_pi_adv_run_f32 must not poison integ with -Inf/NaN on huge intermediate product. */
+    const dpc_pi_cfg_f32_t adv_cfg = {1.0e30f, 0.0f, 0.001f, -10.0f, 10.0f};
+    dpc_pi_adv_f32_t       adv;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_adv_init_f32(&adv, &adv_cfg, DPC_PI_AW_CLAMP, 0.5f));
+    const dpc_f32_t u_adv = dpc_pi_adv_run_f32(&adv, 1.0e20f);
+    TEST_ASSERT_TRUE(isfinite(u_adv));
+    TEST_ASSERT_TRUE(isfinite(adv.integ));
+
+    /* 3. NEW-05: Q31 PI with kp_shift=8 must preserve fractional bits for small errors (no 8-bit deadzone). */
+    const dpc_pi_cfg_q31_t qcfg = {dpc_f32_to_q31(0.5f), 0, 8u, 0u, -DPC_Q31_MAX, DPC_Q31_MAX};
+    dpc_pi_q31_t           qpi;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_pi_init_q31(&qpi, &qcfg));
+    /* Effective Kp = 0.5 * 2^8 = 128. Small error = 100 LSB -> expected ~12800 LSB (old code truncated to 0!). */
+    const dpc_q31_t q_out = dpc_pi_run_q31(&qpi, 100);
+    TEST_ASSERT_INT32_WITHIN(4, 12800, q_out);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -364,5 +410,6 @@ int main(void)
     RUN_TEST(test_widened_engineering_bounds);
     RUN_TEST(test_fixed_point_q15_q31_core_kit);
     RUN_TEST(test_l3_unified_app_lifecycle);
+    RUN_TEST(test_v160_pi_bumpless_and_q31_shift_precision);
     return UNITY_END();
 }

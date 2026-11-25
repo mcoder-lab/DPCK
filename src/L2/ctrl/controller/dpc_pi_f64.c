@@ -76,6 +76,38 @@ dpc_status_t dpc_pi_update_cfg_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg
     return DPC_OK;
 }
 
+dpc_status_t dpc_pi_update_cfg_bumpless_f64(dpc_pi_f64_t *pi, const dpc_pi_cfg_f64_t *cfg, dpc_f64_t current_err)
+{
+    if ((pi == NULL) || !dpc_isfinite_f64(current_err))
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_pi_f64_t       checked;
+    const dpc_status_t status = dpc_pi_init_f64(&checked, cfg);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    const dpc_f64_t new_p  = checked.kp * current_err;
+    const dpc_f64_t u_prev = dpc_isfinite_f64(pi->out)
+                                 ? dpc_clamp_f64(pi->out, checked.out_min, checked.out_max)
+                                 : dpc_clamp_f64(0.0, checked.out_min, checked.out_max);
+    const dpc_f64_t target_integ = u_prev - new_p;
+    if (!dpc_isfinite_f64(new_p) || !dpc_isfinite_f64(target_integ))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t integ_min = dpc_min_f64(0.0, checked.out_min);
+    const dpc_f64_t integ_max = dpc_max_f64(0.0, checked.out_max);
+    pi->kp                    = checked.kp;
+    pi->ki_ts                 = checked.ki_ts;
+    pi->out_min               = checked.out_min;
+    pi->out_max               = checked.out_max;
+    pi->integ                 = dpc_clamp_f64(target_integ, integ_min, integ_max);
+    pi->out                   = dpc_clamp_f64(new_p + pi->integ, pi->out_min, pi->out_max);
+    return DPC_OK;
+}
+
 void dpc_pi_reset_f64(dpc_pi_f64_t *pi, dpc_f64_t preset)
 {
     DPC_ASSERT(pi != NULL);
@@ -152,6 +184,13 @@ dpc_f64_t dpc_pi_adv_run_f64(dpc_pi_adv_f64_t *adv, dpc_f64_t error)
                                   0.0 : adv->ki_ts * error);
     adv->track_pending = 0u;
     const dpc_f64_t raw = p + candidate;
+    if (!dpc_isfinite_f64(p) || !dpc_isfinite_f64(candidate) || !dpc_isfinite_f64(raw))
+    {
+        /* 中间量溢出时不污染积分状态，保持已有安全状态并限幅输出。 */
+        const dpc_f64_t fallback = dpc_isfinite_f64(adv->out) ? adv->out : 0.0;
+        adv->out                 = dpc_clamp_f64(fallback, adv->out_min, adv->out_max);
+        return adv->out;
+    }
     const dpc_f64_t applied = dpc_clamp_f64(raw, adv->out_min, adv->out_max);
     if (adv->frozen == 0u)
     {
@@ -176,9 +215,19 @@ dpc_f64_t dpc_pi_adv_run_f64(dpc_pi_adv_f64_t *adv, dpc_f64_t error)
 
 void dpc_pi_adv_track_f64(dpc_pi_adv_f64_t *adv, dpc_f64_t error, dpc_f64_t applied)
 {
-    const dpc_f64_t value = dpc_clamp_f64(applied, adv->out_min, adv->out_max);
-    adv->integ = value - adv->kp * error;
-    adv->out = value;
+    const dpc_f64_t safe_applied = dpc_isfinite_f64(applied) ? applied : 0.0;
+    const dpc_f64_t value        = dpc_clamp_f64(safe_applied, adv->out_min, adv->out_max);
+    const dpc_f64_t p_term       = dpc_isfinite_f64(error) ? (adv->kp * error) : 0.0;
+    const dpc_f64_t candidate    = value - p_term;
+    if (dpc_isfinite_f64(candidate))
+    {
+        adv->integ = dpc_clamp_f64(candidate, dpc_min_f64(0.0, adv->out_min), dpc_max_f64(0.0, adv->out_max));
+    }
+    else
+    {
+        adv->integ = dpc_clamp_f64(value, dpc_min_f64(0.0, adv->out_min), dpc_max_f64(0.0, adv->out_max));
+    }
+    adv->out           = value;
     adv->track_pending = 1u;
 }
 

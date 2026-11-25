@@ -135,23 +135,30 @@ void dpc_inv_1ph_fast_step_f32(dpc_inv_1ph_f32_t *inv, const dpc_inv_1ph_in_f32_
         out->faults = DPC_FAULT_INPUT;
         return;
     }
-    if (in == NULL)
+    if ((in == NULL) || (in->enable > 1u))
     {
+        inv->armed = 1u;
         dpc_fault_set(&inv->fault, DPC_FAULT_INPUT);
+        dpc_priv_inv1_reset(inv);
+        out->faults = inv->fault.active;
+        return;
+    }
+    if (in->enable == 0u)
+    {
         dpc_priv_inv1_reset(inv);
         inv->armed  = 0u;
         out->faults = inv->fault.active;
         return;
     }
 
+    inv->armed                  = 1u;
     const uint32_t sample_fault = dpc_priv_inv1_check(inv, in);
     if (sample_fault != 0u)
     {
         dpc_fault_set(&inv->fault, sample_fault);
     }
-    inv->armed = (in->enable == 1u) ? 1u : 0u;
 
-    if ((inv->fault.active != 0u) || (inv->armed == 0u))
+    if (inv->fault.active != 0u)
     {
         dpc_priv_inv1_reset(inv);
         out->faults = inv->fault.active;
@@ -214,8 +221,23 @@ void dpc_inv_1ph_fast_step_f32(dpc_inv_1ph_f32_t *inv, const dpc_inv_1ph_in_f32_
     }
 
     const dpc_f32_t v_ctrl = dpc_pr_run_f32(&inv->i_pr, i_ref - in->il) + in->vac;
-    const dpc_f32_t mod    = dpc_clamp_f32(v_ctrl / in->vbus, -1.0f, 1.0f);
-    (void)dpc_spwm_1ph_run_f32(mod, inv->guard, inv->spwm_mode, &out->spwm);
+    if (!dpc_isfinite_f32(v_ctrl) || !dpc_isfinite_f32(i_ref) || !dpc_isfinite_f32(v_ref) || !dpc_isfinite_f32(theta))
+    {
+        dpc_fault_set(&inv->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_inv1_reset(inv);
+        *out        = zero_out;
+        out->faults = inv->fault.active;
+        return;
+    }
+    const dpc_f32_t mod = dpc_clamp_f32(v_ctrl / in->vbus, -1.0f, 1.0f);
+    if (!dpc_isfinite_f32(mod) || (dpc_spwm_1ph_run_f32(mod, inv->guard, inv->spwm_mode, &out->spwm) != DPC_OK))
+    {
+        dpc_fault_set(&inv->fault, DPC_FAULT_NUMERIC);
+        dpc_priv_inv1_reset(inv);
+        *out        = zero_out;
+        out->faults = inv->fault.active;
+        return;
+    }
 
     out->mod        = mod;
     out->v_ref      = v_ref;

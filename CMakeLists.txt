@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 cmake_minimum_required(VERSION 3.20)
-project(dpck VERSION 1.5.0 LANGUAGES NONE)
+project(dpck VERSION 1.6.0 LANGUAGES NONE)
 
 set(DPC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(DPC_BUILD "${CMAKE_CURRENT_BINARY_DIR}")
@@ -101,4 +101,11 @@ else()
             PATTERN "*_f64.h" EXCLUDE)
 endif()
 install(FILES "${DPC_BUILD}/generated/L0/core/dpc_autoconf.h" DESTINATION include/L0/core)
+include(CMakePackageConfigHelpers)
+write_basic_package_version_file(
+    "${DPC_BUILD}/dpckConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY SameMajorVersion
+)
 install(EXPORT dpckTargets NAMESPACE dpck:: FILE dpckConfig.cmake DESTINATION lib/cmake/dpck)
+install(FILES "${DPC_BUILD}/dpckConfigVersion.cmake" DESTINATION lib/cmake/dpck)

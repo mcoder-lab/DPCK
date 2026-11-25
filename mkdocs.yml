@@ -69,6 +69,7 @@ nav:
       - Zynq-7020 实板报告: verification/zynq7020_ps_board.md
       - MISRA C:2012 偏离声明: verification/misra_deviations.md
   - 工程规范:
+      - 模块扩展审查清单: verification/extension_checklist.md
       - 设计决策 D1-D14: spec/DPCK_Decisions.md
       - C99 编码规范: spec/DPCK_Coding_Standard.md
       - Kconfig 体系规范: spec/DPCK_Kconfig.md

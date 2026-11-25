@@ -125,6 +125,7 @@ typedef struct
     dpc_f32_t           theta;              /**< 当前内部电角度 [rad]。 */
     uint32_t            sync_confirm;       /**< 预同步连续确认拍数。 */
     uint32_t            sync_cnt;           /**< 当前连续预同步计数。 */
+    uint32_t            grid_connected;     /**< 已通过实时预同步校验进入并网态标志。 */
     uint32_t            ready;              /**< 初始化就绪。 */
     uint32_t            armed;              /**< 上拍使能状态。 */
 } dpc_vsg_pcs_f32_t;

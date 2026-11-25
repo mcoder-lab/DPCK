@@ -2,6 +2,7 @@
 """Build searchable Chinese Windows CHM manual (docs + C API reference) for DPCK."""
 
 import argparse
+import atexit
 import html
 import importlib.util
 from pathlib import Path
@@ -9,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_HHC = Path(r"C:\Program Files (x86)\HTML Help Workshop\hhc.exe")
@@ -860,10 +862,8 @@ def main():
             sys.exit(f"hhc.exe not found at {hhc_exe}; install Microsoft HTML Help Workshop")
 
     out_chm = (ROOT / args.out).resolve() if not Path(args.out).is_absolute() else Path(args.out).resolve()
-    stage = out_chm.parent / "chm_stage"
-    if stage.exists():
-        shutil.rmtree(stage)
-    stage.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix="dpck-chm-stage-"))
+    atexit.register(shutil.rmtree, stage, True)
     (stage / "style.css").write_text(CSS, encoding="utf-8")
 
     # User-facing manual documents (curated, clean, zero internal batch jargon)
@@ -887,6 +887,7 @@ def main():
     platform_guides = [
         ("docs/porting/zynq7000.md", "Xilinx Zynq-7000 移植与集成"),
         ("docs/porting/f2837xs.md", "TI TMS320F28377S (C28x/CLA1) 移植与集成"),
+        ("docs/porting/cortex_m.md", "ARM Cortex-M (STM32G4 / F4 / H7) 移植与集成"),
         ("docs/verification/zynq7020_ps_board.md", "Zynq-7020 真实开发板综合测试报告（PS-only）"),
         ("docs/verification/misra_deviations.md", "MISRA C:2012 偏离声明"),
     ]

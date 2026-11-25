@@ -62,7 +62,10 @@ dpc_status_t dpc_mc_mtpa_fw_init_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_m
         (cfg->duty_guard > 0.15f) || (cfg->dead_fraction < 0.0f) || (cfg->dead_fraction > 0.1f) ||
         (cfg->dead_band < 0.0f) || (cfg->id_pi.ts < cfg->ts) || (cfg->id_pi.ts > cfg->ts) ||
         (cfg->iq_pi.ts < cfg->ts) || (cfg->iq_pi.ts > cfg->ts) || (cfg->fw_pi.ts < cfg->ts) ||
-        (cfg->fw_pi.ts > cfg->ts) || (dpc_pi_init_f32(&motor->id_pi, &cfg->id_pi) != DPC_OK) ||
+        (cfg->fw_pi.ts > cfg->ts) || (cfg->id_pi.kp > 1.0e6f) || (cfg->id_pi.ki > 1.0e6f) ||
+        (cfg->iq_pi.kp > 1.0e6f) || (cfg->iq_pi.ki > 1.0e6f) || (cfg->fw_pi.kp > 1.0e6f) ||
+        (cfg->fw_pi.ki > 1.0e6f) || (cfg->speed_pi.kp > 1.0e6f) || (cfg->speed_pi.ki > 1.0e6f) ||
+        (dpc_pi_init_f32(&motor->id_pi, &cfg->id_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&motor->iq_pi, &cfg->iq_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&motor->fw_pi, &cfg->fw_pi) != DPC_OK) ||
         (dpc_pi_init_f32(&motor->speed_pi, &cfg->speed_pi) != DPC_OK) ||
@@ -143,6 +146,11 @@ static uint32_t dpc_priv_mtpa_check(const dpc_mc_mtpa_fw_f32_t *motor, const dpc
         (in->currents.c >= motor->i_trip) || (in->currents.c <= -motor->i_trip))
     {
         return DPC_FAULT_OVERCURRENT;
+    }
+    const dpc_f32_t speed_trip = 1.5f * motor->speed_limit;
+    if ((in->omega_m >= speed_trip) || (in->omega_m <= -speed_trip))
+    {
+        return DPC_FAULT_ENCODER;
     }
     return 0u;
 }

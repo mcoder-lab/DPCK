@@ -45,10 +45,11 @@ typedef struct
  */
 dpc_status_t dpc_pi_init_q31(dpc_pi_q31_t *pi, const dpc_pi_cfg_q31_t *cfg);
 
-/** @brief 无扰在线更新 Q31 PI 增益与输出限幅，保留当前积分状态。
+/** @brief 在线更新 Q31 PI 增益与输出限幅，保持积分状态连续（不重算积分）。
  *  @param[in,out] pi 已初始化实例；失败时保持原配置和状态不变。
  *  @param[in] cfg 新配置。
  *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_RANGE。
+ *  @note 零误差时输出无跳变；非零误差下调整比例增益时输出会随比例项差值变化。
  */
 dpc_status_t dpc_pi_update_cfg_q31(dpc_pi_q31_t *pi, const dpc_pi_cfg_q31_t *cfg);
 
@@ -58,7 +59,7 @@ dpc_status_t dpc_pi_update_cfg_q31(dpc_pi_q31_t *pi, const dpc_pi_cfg_q31_t *cfg
  */
 void dpc_pi_reset_q31(dpc_pi_q31_t *pi, dpc_q31_t preset);
 
-/** @brief 执行一拍 Q31 并联 PI 与条件积分抗饱和（零浮点、零除法）。
+/** @brief 执行一拍 Q31 并联 PI 与条件积分抗饱和（零浮点、2 的幂单步缩放）。
  *  @param[in,out] pi 已初始化实例，非空。
  *  @param[in] err 误差 Q31（参考减反馈）。
  *  @return 饱和限幅后的控制输出 Q31。
@@ -66,13 +67,15 @@ void dpc_pi_reset_q31(dpc_pi_q31_t *pi, dpc_q31_t preset);
 DPC_FORCE_INLINE dpc_q31_t dpc_pi_run_q31(dpc_pi_q31_t *pi, dpc_q31_t err)
 {
     DPC_ASSERT(pi != NULL);
-    const int64_t p_scale = (int64_t)1 << pi->kp_shift;
-    const int64_t i_scale = (int64_t)1 << pi->ki_shift;
-    const int64_t divisor = (int64_t)1 << 31;
-    const int64_t p_prod  = (int64_t)pi->kp_q31 * (int64_t)err;
-    const int64_t i_prod  = (int64_t)pi->ki_ts_q31 * (int64_t)err;
-    const int64_t p_term  = (p_prod / divisor) * p_scale;
-    const int64_t i_delta = (i_prod / divisor) * i_scale;
+    /* 直接按 2^(31 - shift) 一步缩减，保留全部 shift 位有效小数精度，避免先除 2^31 再左移产生的低位死区。 */
+    const uint32_t p_rshift = 31u - (uint32_t)pi->kp_shift;
+    const uint32_t i_rshift = 31u - (uint32_t)pi->ki_shift;
+    const int64_t  p_div    = (int64_t)1 << p_rshift;
+    const int64_t  i_div    = (int64_t)1 << i_rshift;
+    const int64_t  p_prod   = (int64_t)pi->kp_q31 * (int64_t)err;
+    const int64_t  i_prod   = (int64_t)pi->ki_ts_q31 * (int64_t)err;
+    const int64_t  p_term   = p_prod / p_div;
+    const int64_t  i_delta  = i_prod / i_div;
     const int64_t integ64 = (int64_t)pi->integ + i_delta;
     const int64_t raw     = p_term + integ64;
 

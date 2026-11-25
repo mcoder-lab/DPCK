@@ -28,6 +28,7 @@ dpc_status_t dpc_llc_init_f32(dpc_llc_f32_t *llc, const dpc_llc_cfg_f32_t *cfg)
         (cfg->voltage.ts < cfg->frequency.ts) || (cfg->voltage.ts > cfg->frequency.ts) ||
         (cfg->voltage.out_min < 0.0f) || (cfg->voltage.out_min > 0.0f) ||
         (cfg->voltage.out_max > cfg->frequency.freq_max - cfg->frequency.freq_min) ||
+        (cfg->voltage.kp > 1.0e6f) || (cfg->voltage.ki > 1.0e6f) ||
         (dpc_pfm_init_f32(&llc->frequency, &cfg->frequency) != DPC_OK) ||
         (dpc_burst_init_f32(&llc->burst, &cfg->burst) != DPC_OK) ||
         (dpc_pi_init_f32(&llc->voltage, &cfg->voltage) != DPC_OK) ||

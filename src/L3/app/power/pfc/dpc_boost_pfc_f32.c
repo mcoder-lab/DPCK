@@ -42,7 +42,8 @@ dpc_status_t dpc_boost_pfc_init_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pf
         (cfg->current.ts > cfg->ts) || (cfg->voltage.ts < voltage_ts * 0.99999f) ||
         (cfg->voltage.ts > voltage_ts * 1.00001f) || (cfg->voltage.out_min < 0.0f) || (cfg->voltage.out_min > 0.0f) ||
         (cfg->voltage.out_max > cfg->current_trip) || (cfg->current.out_min > 0.0f) || (cfg->current.out_max < 0.0f) ||
-        (cfg->current.out_min < -0.95f) || (cfg->current.out_max > 0.95f) ||
+        (cfg->current.out_min < -0.95f) || (cfg->current.out_max > 0.95f) || (cfg->voltage.kp > 1.0e6f) ||
+        (cfg->voltage.ki > 1.0e6f) || (cfg->current.kp > 1.0e6f) || (cfg->current.ki > 1.0e6f) ||
         (dpc_sogi_pll_init_f32(&pfc->grid, &cfg->grid) != DPC_OK) ||
         (dpc_pi_init_f32(&pfc->voltage, &cfg->voltage) != DPC_OK) ||
         (dpc_pi_init_f32(&pfc->current, &cfg->current) != DPC_OK) ||
