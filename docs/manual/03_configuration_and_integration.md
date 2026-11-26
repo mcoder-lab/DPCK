@@ -2,7 +2,7 @@
 
 DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 **DPCK Studio 桌面工具**、TI CCS、Xilinx Vitis、STM32CubeIDE / Keil / IAR 还是 CMake，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
 
-> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步即可完成芯片选择、可视化裁剪与一键导出自包含工程（CCS / Vitis / STM32 Cortex-M / Host CMake），默认采用 UTF-8 工程编码，无需敲任何命令。
+> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步即可完成芯片选择、可视化裁剪、**从 `examples/catalog.json` 自由选择目标框架示例（支持一键补齐缺失依赖）**并一键导出自包含工程（CCS / Vitis / STM32 Cortex-M / Host CMake），默认采用 UTF-8 工程编码。命令行用户也支持直接运行 `PYTHONPATH=tools python -m dpck_tools.studio --list-examples` 或 `--export --example <id> --auto-deps`。
 
 ---
 
@@ -27,9 +27,9 @@ DPCK 以 Kconfig 为**唯一配置源**，会自动生成 `generated/L0/core/dpc
 ```text
 ├── 平台与硬件后端       # 目标平台（Host / Zynq-7000 / F28377S / ARM Cortex-M）、核心选择、数学后端、CLA、RAMFUNC
 ├── L0 核心             # 双精度开关（ENABLE_F64）、次正规数冲零（SAFE_DENORMAL）、调试断言级别
-├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块
-├── L2 控制与观测       # 12 个控制器 + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
-├── L2 电力电子基础     # 13 个调制器 + 7 个测量模块 + 5 个软件保护模块
+├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块 + 1 个 Q15/Q31 定点核
+├── L2 控制与观测       # 12 个浮点控制器 + 1 个 Q31 PI + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
+├── L2 电力电子基础     # 13 个浮点调制器 + 1 个 Q15 SVPWM + 7 个测量模块 + 5 个软件保护模块
 ├── L3 控制应用         # 6 个公共框架 + 16 个电源/新能源应用(4 子类) + 8 个电机/伺服应用(5 子类)
 └── 主机验证            # 单元测试、闭环 SIL 与性能基准（仅选择 Host 平台时可见）
 ```

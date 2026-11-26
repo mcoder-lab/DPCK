@@ -55,5 +55,7 @@
 
 1. **禁止先删目标目录再执行导出/打包**：所有目录生成工具（`make_release.py`、DPCK Studio 导出器、`build_chm.py`）必须使用独立临时目录完整生成并校验通过后，再以“备份旧目录 → 原子替换 → 失败回滚”策略提交，且必须硬编码拦截系统根目录、用户家目录与本仓库根目录。
 2. **协议编解码全字段显式边界校验，禁止静默位掩码截断**：`depth / pre_trigger / decimation / fs_hz / seq` 在编码端与解码端均须严格校验范围；Bode 裕度分析必须先对相位做连续解缠（`unwrap`），同时兼容 `[-180°, 180°]` 折叠与连续相位输入。
-3. **语义化版本与 ABI 严守边界**：任何修改公开 C 头文件结构体布局/字段大小的改动，必须升级次版本号（`1.x.0`），严禁在修订号（`1.x.y`）内静默破坏 ABI；CMake 安装必须同步导出 `dpckConfigVersion.cmake`；新增目标平台或文档时同步检查 `mkdocs.yml` 与 `tools/docs/build_chm.py`。
+3. **语义化版本与 ABI 严守边界**：任何修改公开 C 头文件结构体布局/字段大小的改动，必须升级次版本号（`1.x.0`）或主版本号（`2.0.0`），严禁在修订号（`x.y.z`）内静默破坏 ABI；CMake 安装必须同步导出 `dpckConfigVersion.cmake`。
 4. **跨平台依赖与不可变发版门禁**：`tools/requirements.txt` 必须保持 Linux/Windows 跨平台可安装（不得写入单平台局部 wheel hash）；GitHub Release 工作流在发布 tag 前必须执行 C + Python 自动化测试，且禁止 `--clobber` 静默覆盖已发布版本资产。
+5. **L3 注释规范自动门禁（`tools/ci/check_code_style.py`）**：`src/L3/*.c` 中所有非静态公开 `dpc_*` 函数必须紧贴（0 空行）标准 `/** ... */` Doxygen 注释块；`src/L3/` 与 `include/L3/` 禁止在函数注释 `*/` 与函数签名间残留空行。
+6. **文档与工具单点事实源防漂移门禁（`tools/ci/check_docs_sync.py`）**：新增模块、配置预设、示例工程或文档后，必须同步通过 `python tools/ci/check_docs_sync.py`——自动校验版本号五处一致（`CMakeLists.txt` / `dpc_version.h` / `STUDIO_VERSION` / `CHANGELOG.md` / `docs/index.md`）、`examples/catalog.json` 与 `examples/host_*` 及 `modules.json` 完整对齐、`mkdocs.yml` 与 `tools/docs/build_chm.py` 文档覆盖一致、以及零失效 `*_defconfig` 引用。

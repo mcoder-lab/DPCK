@@ -13,10 +13,7 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 参数校验与初始化
- * ============================================================================ */
-
+/* 内部辅助：校验单相 Boost PFC 交流幅值、母线窗口、过流与分频配置范围。 */
 static uint16_t dpc_priv_pfc_config(const dpc_boost_pfc_cfg_f32_t *cfg)
 {
     return (uint16_t)(dpc_isfinite_f32(cfg->ts) && (cfg->ts >= 1.0e-6f) && (cfg->ts <= 1.0e-3f) &&
@@ -31,6 +28,13 @@ static uint16_t dpc_priv_pfc_config(const dpc_boost_pfc_cfg_f32_t *cfg)
                       (cfg->voltage_div <= 1000u));
 }
 
+/** @brief 初始化单相桥式 Boost PFC（SOGI-PLL + 慢速母线外环 + 快速电感电流内环）。
+ *  @details 校验电压外环分频周期一致、双环 PI 限幅与保护门限，并初始化软启动与功率计量；失败清零。
+ *  @param[out] pfc Boost PFC 实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（支持高压/大功率参数上限 ac_peak<=1500V, bus_trip<=3000V）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_RANGE 参数越界或子模块初始化失败。
+ *  @note 初始化阶段调用；电压外环带宽建议 10~15 Hz 以抑制 100 Hz 母线纹波耦合。
+ */
 dpc_status_t dpc_boost_pfc_init_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_cfg_f32_t *cfg)
 {
     if (pfc == NULL)
@@ -117,6 +121,17 @@ static uint32_t dpc_priv_pfc_sample(const dpc_boost_pfc_f32_t *pfc, const dpc_bo
     return 0u;
 }
 
+/** @brief 单相 Boost PFC 快环单拍执行（分频电压外环 + SOGI-PLL + 前馈电流内环与抗饱和）。
+ *  @details
+ *    阶段 1：安全封波初始化、采样/电网/母线欠过压（含 vbus > |vac|+5V 升压约束）与过流保护；
+ *    阶段 2：首拍以实测预充母线 vbus 起坡软启，每 voltage_div 拍更新母线外环电流幅值 current_peak；
+ *    阶段 3：更新 SOGI-PLL 与功率估算（含 PLL 有限性保护），避开过零死区 zero_band；
+ *    阶段 4：按 |vac|/ac_peak 合成正弦电流指令，叠加前馈 (1 - |vac|/vbus) 与外环方向抗饱和。
+ *  @param[in,out] pfc 已初始化的 Boost PFC 实例（单写者）。
+ *  @param[in]     in  本拍交流输入电压、直流母线电压、整流电感电流、母线给定与使能信号。
+ *  @param[out]    out 完全覆写的占空比、电流参考、锁相角、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；逐周期硬件峰值限流与防浪涌预充继电器须由外部保障。
+ */
 void dpc_boost_pfc_fast_step_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_in_f32_t *in,
                                  dpc_boost_pfc_out_f32_t *out)
 {
@@ -214,6 +229,11 @@ void dpc_boost_pfc_fast_step_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_i
     out->faults = pfc->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除 Boost PFC 故障锁存并复位 PLL 与双环状态。
+ *  @param[in,out] pfc 已初始化的 Boost PFC 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 后再显式调用。
+ */
 dpc_status_t dpc_boost_pfc_clear_f32(dpc_boost_pfc_f32_t *pfc)
 {
     if (pfc == NULL)

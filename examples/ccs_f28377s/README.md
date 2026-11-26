@@ -24,7 +24,7 @@
 ## 调试与波形导出
 
 1. 在 CCS Debug 视图运行至稳定后，可在 **Expressions** 窗口观察：
-   - `g_dpck_version`（`0x00010500` 表示 `v1.5.0`）
+   - `g_dpck_version`（`0x00020000` 表示 `v2.0.0`）
    - `g_dpck_demo_done`（完成标志 `0xC0DE1100`）
    - `g_dpck_final_vout` / `g_dpck_final_il` / `g_dpck_demo_faults`
 2. 在 **Memory Browser** 中定位 `g_dpck_scope_frame`，点击 **Save Memory** 保存 `g_dpck_scope_frame_words * 2` 个 16 位字为原始二进制 `ccs_scope.dpck`，再用 PC 上位机一键绘波形：

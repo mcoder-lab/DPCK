@@ -840,6 +840,7 @@ def render_host_cmakelists(
     if include_starter:
         app_block = f"""
 add_executable({project_name} src/main.c)
+target_include_directories({project_name} PRIVATE "${{CMAKE_CURRENT_SOURCE_DIR}}/src")
 target_link_libraries({project_name} PRIVATE dpck)
 set_target_properties({project_name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 """
@@ -901,13 +902,16 @@ def render_open_guide_zh(
     summary: ConfigSummary,
     output_dir: Path,
     extra_notes: str = "",
+    example_label: str = "",
 ) -> str:
     """Generate a foolproof Chinese '如何打开本工程.txt' instruction file."""
+    ex_row = f"工程示例：{example_label}\n" if example_label else ""
     header = (
         f"================================================================\n"
         f"  DPCK Studio 工程导入与使用指南\n"
         f"================================================================\n"
         f"工程名称：{project_name}\n"
+        f"{ex_row}"
         f"目标平台：{summary.platform_label}\n"
         f"数学后端：{summary.trig_backend_label}\n"
         f"双精度 f64：{'已开启' if summary.enable_f64 else '关闭（仅 f32）'}\n"

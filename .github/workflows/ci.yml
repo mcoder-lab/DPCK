@@ -60,6 +60,7 @@ jobs:
           python tools/dpck_tools/ref/L2/ctrl/observer/b6.py --check
           python tools/dpck_tools/ref/L2/pe/b7.py --check
           python tools/ci/check_code_style.py --check
+          python tools/ci/check_docs_sync.py
           python -m unittest discover -s tools/ci -p 'test_*.py'
           python tools/codegen/gen_precision.py --check
           python tools/ci/check_configs.py

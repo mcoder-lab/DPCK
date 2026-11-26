@@ -66,7 +66,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪、常用参数快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、本机工具链检测与多平台工程导出整合为三步向导，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
+告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪、常用参数快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、**15 套可选框架示例模板**（由 `examples/catalog.json` 单点驱动，支持缺失依赖一键补齐及 CLI `--export --example <id> --auto-deps`）、本机工具链检测与多平台工程导出整合为三步向导，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
 
 <p align="center">
   <picture>

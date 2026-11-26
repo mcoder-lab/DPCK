@@ -8,10 +8,13 @@
 #include "L3/app/common/dpc_ratediv.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 初始化与相位复位
- * ============================================================================ */
-
+/** @brief 初始化多速率分频调度器并校验分频周期与错峰初始相位。
+ *  @details 为不同慢环任务设置不同 phase（0 <= phase < period），可错峰调度消除 ISR 峰值叠加。
+ *  @param[out] div 分频器实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（period ∈ [1, DPC_RATEDIV_MAX_PERIOD]，phase < period）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用，失败时实例清零。
+ */
 dpc_status_t dpc_ratediv_init(dpc_ratediv_t *div, const dpc_ratediv_cfg_t *cfg)
 {
     if (div == NULL)
@@ -34,6 +37,12 @@ dpc_status_t dpc_ratediv_init(dpc_ratediv_t *div, const dpc_ratediv_cfg_t *cfg)
     return DPC_OK;
 }
 
+/** @brief 重置分频计数器到指定相位并清零累计触发次数。
+ *  @param[in,out] div   已初始化的分频器实例。
+ *  @param[in]     phase 新的初始相位（须满足 phase < period）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化；DPC_ERR_RANGE 相位越界。
+ *  @note 适用于系统重新同步多环节拍或停机复位。
+ */
 dpc_status_t dpc_ratediv_reset(dpc_ratediv_t *div, uint32_t phase)
 {
     if (div == NULL)
@@ -53,10 +62,12 @@ dpc_status_t dpc_ratediv_reset(dpc_ratediv_t *div, uint32_t phase)
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 快环单拍推进（O(1) 无除法，达到 period 触发 1 并回绕）
- * ============================================================================ */
-
+/** @brief 在主快环中推进一拍分频计数，判断本拍是否应执行对应慢环任务。
+ *  @details O(1) 纯加减比较（无除法/取模）；计满 period 时回绕归零并返回 1。
+ *  @param[in,out] div 已初始化的分频器实例。
+ *  @return 1 本拍触发慢环执行；0 本拍跳过或实例未就绪。
+ *  @note 快环热路径安全，单写者调用。
+ */
 uint32_t dpc_ratediv_step(dpc_ratediv_t *div)
 {
     if ((div == NULL) || (div->ready == 0u))

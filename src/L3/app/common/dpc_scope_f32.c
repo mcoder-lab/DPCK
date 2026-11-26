@@ -11,10 +11,13 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 初始化与武装（IDLE -> ARMED）
- * ============================================================================ */
-
+/** @brief 初始化多通道环形触发示波器并校验深度、预触发、抽取与通道参数。
+ *  @details 失败时自动清零实例；成功后处于 IDLE 态，须调用 dpc_scope_arm_f32() 后才开始采样。
+ *  @param[out] scope 示波器实例指针（静态分配，零堆内存）。
+ *  @param[in]  cfg   录波配置（4<=depth<=256, pre_trigger<depth, 1<=decim<=1000, 1<=ch<=4）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限触发门限；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；触发电平须为有限浮点值。
+ */
 dpc_status_t dpc_scope_init_f32(dpc_scope_f32_t *scope, const dpc_scope_cfg_f32_t *cfg)
 {
     if (scope == NULL)
@@ -46,6 +49,11 @@ dpc_status_t dpc_scope_init_f32(dpc_scope_f32_t *scope, const dpc_scope_cfg_f32_
     return DPC_OK;
 }
 
+/** @brief 清空采样指针并武装示波器（进入 ARMED 态等待预触发填满与边沿触发）。
+ *  @param[in,out] scope 已初始化的示波器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 由后台或上位机命令触发调用；重武装会覆写上一帧已完成数据。
+ */
 dpc_status_t dpc_scope_arm_f32(dpc_scope_f32_t *scope)
 {
     if (scope == NULL)
@@ -67,6 +75,17 @@ dpc_status_t dpc_scope_arm_f32(dpc_scope_f32_t *scope)
     return DPC_OK;
 }
 
+/** @brief 在快环中推入一拍多通道采样值，执行抽取、边沿检测与后触发采集。
+ *  @details
+ *    阶段 1：IDLE 或 COMPLETE 态 O(1) 直接返回；
+ *    阶段 2：先判抽取分频，满周期后校验全通道有限性再清零计数（防 NaN 错相）；
+ *    阶段 3：写入环形缓冲；ARMED 态填满 pre_trigger 后检测上升/下降/立即触发；
+ *    阶段 4：TRIGGERED 态收满 post_remaining 后经内存屏障发布 COMPLETE。
+ *  @param[in,out] scope   已初始化的示波器实例。
+ *  @param[in]     samples 长度为 channel_count 的本拍浮点采样数组。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或含 NaN/Inf；DPC_ERR_STATE 未初始化。
+ *  @note 快环单写者热路径调用。
+ */
 dpc_status_t dpc_scope_push_f32(dpc_scope_f32_t *scope, const dpc_f32_t *samples)
 {
     if ((scope == NULL) || (samples == NULL))
@@ -166,6 +185,12 @@ dpc_status_t dpc_scope_push_f32(dpc_scope_f32_t *scope, const dpc_f32_t *samples
     return DPC_OK;
 }
 
+/** @brief 在 ARMED 态执行软件手动强制触发，立即转入后触发采集。
+ *  @details 以当前已积累预触发点数（不超过 pre_trigger）为起点锁定 start_idx，无需等待边沿条件。
+ *  @param[in,out] scope 处于 ARMED 态的示波器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或非 ARMED 态。
+ *  @note 适用于超时未触发时抓拍当前现场波形。
+ */
 dpc_status_t dpc_scope_force_trigger_f32(dpc_scope_f32_t *scope)
 {
     if (scope == NULL)
@@ -192,6 +217,11 @@ dpc_status_t dpc_scope_force_trigger_f32(dpc_scope_f32_t *scope)
     return DPC_OK;
 }
 
+/** @brief 安全中止当前录波并将状态机退回 IDLE 态。
+ *  @param[in,out] scope 已初始化的示波器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 可在任意已初始化状态下调用以停止快环写入。
+ */
 dpc_status_t dpc_scope_abort_f32(dpc_scope_f32_t *scope)
 {
     if (scope == NULL)
@@ -206,6 +236,15 @@ dpc_status_t dpc_scope_abort_f32(dpc_scope_f32_t *scope)
     return DPC_OK;
 }
 
+/** @brief 按时间顺序读取 COMPLETE 态录波帧中的指定采样点与通道值。
+ *  @details 先对 *value 归零兜底，再经内存屏障按 (start_idx + sample_index) % depth 展开环形缓冲。
+ *  @param[in]  scope        处于 COMPLETE 态的示波器实例。
+ *  @param[in]  sample_index 时间序采样下标，范围 [0, depth - 1]。
+ *  @param[in]  channel      通道下标，范围 [0, channel_count - 1]。
+ *  @param[out] value        读出的浮点样本值（不可为 NULL）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未完成；DPC_ERR_RANGE 索引越界。
+ *  @note 后台导帧或上位机读取调用；在重武装前可重复读取。
+ */
 dpc_status_t dpc_scope_read_f32(const dpc_scope_f32_t *scope, uint32_t sample_index, uint16_t channel,
                                 dpc_f32_t *value)
 {

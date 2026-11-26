@@ -890,6 +890,7 @@ def main():
         ("docs/porting/cortex_m.md", "ARM Cortex-M (STM32G4 / F4 / H7) 移植与集成"),
         ("docs/verification/zynq7020_ps_board.md", "Zynq-7020 真实开发板综合测试报告（PS-only）"),
         ("docs/verification/misra_deviations.md", "MISRA C:2012 偏离声明"),
+        ("docs/verification/extension_checklist.md", "模块扩展工程审查清单与防漂移门禁"),
     ]
     meta_guides = [
         ("README.md", "项目总览（README）"),
@@ -1066,31 +1067,44 @@ def main():
     if motor_children:
         api_toc.append({"title": "L3 电机控制与工业伺服应用（L3/app/motor）", "children": motor_children})
 
+    # Load live module & example counts from SSOT JSON files (never hardcode stale counts!)
+    import json
+    mod_meta = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))
+    mod_sum = mod_meta["summary"]
+    l1_cnt = mod_sum["L1"]
+    l2_cnt = mod_sum["L2"]
+    l3_cnt = mod_sum["L3"]
+    cla_cnt = mod_sum["CLA"]
+    total_cnt = mod_sum["total"]
+    f64_cnt = mod_sum["f64_mirrored"]
+    fix_cnt = mod_sum["fixed_point"]
+    ex_cnt = len(json.loads((ROOT / "examples" / "catalog.json").read_text(encoding="utf-8"))["examples"])
+
     # Build landing index.html focused on architecture overview & core user questions
     hero = f"""
     <h1>DPCK（Digital Power Conversion Kit）v{html.escape(version)} 用户与 API 参考手册</h1>
-    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 伺服 / HFI / BLDC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪。</p>
+    <p>跨平台数字电源（DC-DC / AC-DC / DC-AC / 新能源储能）与电机伺服（PMSM FOC / MTPA 弱磁 / 伺服 / HFI / BLDC）C99 实时算法库。零动态内存分配、面向硬实时中断确定性设计、Kconfig 单一配置源按需裁剪，配合 DPCK Studio 一键生成 4 大平台可编译工程。</p>
     <table class="hero-grid"><tr>
-      <td><span class="hero-num">79</span>L1/L2 通用算法模块（f32/f64）</td>
-      <td><span class="hero-num">5 + 24</span>L3 公共框架与电源/新能源/电机应用</td>
+      <td><span class="hero-num">{total_cnt}</span>可配置模块（L1:{l1_cnt} / L2:{l2_cnt} / L3:{l3_cnt} / CLA:{cla_cnt}）</td>
+      <td><span class="hero-num">{ex_cnt}</span>DPCK Studio 可选框架示例模板</td>
       <td><span class="hero-num">{api_count}</span>C 头文件 API 参考页</td>
       <td><span class="hero-num">168/168</span>Zynq-7020 实板 PS-only 通过</td>
     </tr></table>
     <h2>四层单向依赖架构一览</h2>
     <div class="arch-box">
       <div class="arch-tier arch-tier-l3">
-        <div class="arch-title">L3 控制应用与公共运行框架（5 框架 + 16 电源/新能源 + 8 电机/伺服）</div>
-        <p class="arch-desc"><strong>公共框架：</strong>FSM · RateDiv · ParamShadow · Seq · Scope &nbsp;|&nbsp; <strong>电源与新能源：</strong>DC-DC (7) · PFC (3) · DC-AC (3) · 光伏/充电/双向储能 (3) &nbsp;|&nbsp; <strong>电机伺服：</strong>FOC (5) · 三环伺服 · BLDC · 参数辨识</p>
+        <div class="arch-title">L3 控制应用与公共运行框架（共 {l3_cnt} 模块：6 框架 + 16 电源/新能源 + 8 电机/伺服 + 3 电机核）</div>
+        <p class="arch-desc"><strong>公共框架 (6)：</strong>AppCommon · FSM · RateDiv · ParamShadow · Seq · Scope &nbsp;|&nbsp; <strong>电源与新能源 (16)：</strong>DC-DC (7) · PFC (3) · DC-AC (3) · 光伏/充电/双向储能 (3) &nbsp;|&nbsp; <strong>电机伺服 (8+3)：</strong>FOC (5) · 三环伺服 · BLDC · 参数辨识 · 电流环/传感核</p>
       </div>
       <div class="arch-arrow">&#9660; 仅向下调用（零外设寄存器依赖）</div>
       <div class="arch-tier arch-tier-l2">
-        <div class="arch-title">L2 通用控制与电力电子层（56 个独立可裁剪模块，f32 / f64）</div>
-        <p class="arch-desc"><strong>控制与参考 (16)：</strong>PI/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC/S曲线 &nbsp;|&nbsp; <strong>同步与观测 (15)：</strong>SRF/SOGI/DSOGI/DDSRF-PLL · SMO/ATO/Flux/EKF · FRA &nbsp;|&nbsp; <strong>调制与测保 (25)：</strong>SVPWM/DPWM/过调制/移相/PFM/交错/Burst · RMS/功率/电能/THD/NTC/I&sup2;t/故障锁存</p>
+        <div class="arch-title">L2 通用控制与电力电子层（共 {l2_cnt} 模块：56 浮点/通用 + 2 定点 Q15/Q31）</div>
+        <p class="arch-desc"><strong>控制与参考 (17)：</strong>PI/PI-Q31/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC/S曲线 &nbsp;|&nbsp; <strong>同步与观测 (15)：</strong>SRF/SOGI/DSOGI/DDSRF-PLL · SMO/ATO/Flux/EKF · FRA &nbsp;|&nbsp; <strong>调制与测保 (26)：</strong>SVPWM/SVPWM-Q15/DPWM/过调制/移相/PFM/交错/Burst · RMS/功率/电能/THD/NTC/I&sup2;t/故障锁存</p>
       </div>
       <div class="arch-arrow">&#9660; 仅向下调用</div>
       <div class="arch-tier arch-tier-l1">
-        <div class="arch-title">L1 基础数学与数字信号处理层（23 个纯算法积木，f32 / f64）</div>
-        <p class="arch-desc"><strong>基础数学 (10)：</strong>限幅/死区 · 角度回绕 · 三角/开方 · 1D/2D 查表 · 多项式 · 矩阵 · Welford 统计 &nbsp;|&nbsp; <strong>DSP (13)：</strong>Clarke/Park · LPF/HPF/Biquad/FIR · 滑动平均/中值 · Goertzel/SDFT · 对称分量</p>
+        <div class="arch-title">L1 基础数学与数字信号处理层（共 {l1_cnt} 模块：23 f32/f64 + 1 定点 Q15/Q31；全库 {f64_cnt} 模块镜像 f64，{fix_cnt} 个定点核）</div>
+        <p class="arch-desc"><strong>基础数学 (11)：</strong>限幅/死区 · 角度回绕 · 三角/开方 · 1D/2D 查表 · 多项式 · 矩阵 · Welford 统计 · QMath &nbsp;|&nbsp; <strong>DSP (13)：</strong>Clarke/Park · LPF/HPF/Biquad/FIR · 滑动平均/中值 · Goertzel/SDFT · 对称分量</p>
       </div>
       <div class="arch-arrow">&#9660; 仅向下调用</div>
       <div class="arch-tier arch-tier-l0">
@@ -1100,6 +1114,7 @@ def main():
       <div class="arch-chips">
         <strong>支持平台与工具链：</strong>
         <span class="arch-chip">Host PC（GCC / MSVC + Python 仿真）</span>
+        <span class="arch-chip">ARM Cortex-M（STM32G4 / F4 M4F &amp; STM32H7 M7F DP）</span>
         <span class="arch-chip">Xilinx Zynq-7000（Cortex-A9 VFPv3 / Vitis 2021.1）</span>
         <span class="arch-chip">TI F28377S（C28x FPU32 + TMU0 + CLA1 / CCS 12.8.0）</span>
       </div>
@@ -1108,18 +1123,19 @@ def main():
     <table>
       <tr><th style="width:28%">您想了解什么</th><th>直接阅读章节</th></tr>
       <tr><td><strong>1. 这个库是什么架构？</strong></td><td><a href="md/docs/manual/01_architecture.html">1. 库架构与设计原则</a>（四层分层图、核心设计原则、目录结构与安全边界）</td></tr>
-      <tr><td><strong>2. 库里有哪些模块与开关？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按 Kconfig 分类速查全部 79 个基础模块与 24 个应用）</td></tr>
-      <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（Kconfig 图形裁剪、一键导出至 TI CCS / Xilinx Vitis、CMake 集成）</td></tr>
+      <tr><td><strong>2. 库里有哪些模块与开关？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按 Kconfig 分类速查全部 {total_cnt} 个模块与依赖）</td></tr>
+      <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（DPCK Studio 选示例一键导出 / Kconfig 裁剪 / 四大平台集成）</td></tr>
       <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整范例）</td></tr>
-      <tr><td><strong>5. 有现成 IDE 工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（Vitis 2021.1 Zynq-7020 / CCS 12.8.0 F28377S / 示波与 Bode 绘图）</td></tr>
+      <tr><td><strong>5. 有现成示例工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（9 套完整工程、15 套 Studio 可选示例与示波/Bode 上位机）</td></tr>
       <tr><td><strong>6. 每个算法原理与参数怎么整定？</strong></td><td><a href="md/docs/manual/06_l1_l2_algorithm_reference.html">6. L1/L2 核心算法原理与整定详解</a> · <a href="md/docs/manual/07_l3_application_reference.html">7. L3 电源/新能源/电机应用控制详解</a></td></tr>
+      <tr><td><strong>7. 性能开销与 CPU 周期预算？</strong></td><td><a href="md/docs/manual/08_performance_benchmarks.html">9. 性能基准与 CPU 周期预算</a>（23 个热路径 <code>libm</code> vs 内联 <code>POLY</code> 实测对比）</td></tr>
     </table>
     <h2>平台移植、工具链与实板证据</h2>
     <ul>
       <li><a href="md/docs/verification/design_and_bindings.html">离线补偿器设计工具（PI / Type II / Type III / PR / Notch）与 Python 联合仿真</a></li>
-      <li><a href="md/docs/porting/zynq7000.html">Xilinx Zynq-7000（ARM Cortex-A9）移植与集成</a> · <a href="md/docs/porting/f2837xs.html">TI TMS320F28377S（C28x + CLA1）移植与集成</a></li>
+      <li><a href="md/docs/porting/cortex_m.html">ARM Cortex-M（STM32G4 / F4 / H7）移植与集成</a> · <a href="md/docs/porting/zynq7000.html">Xilinx Zynq-7000（ARM Cortex-A9）移植与集成</a> · <a href="md/docs/porting/f2837xs.html">TI TMS320F28377S（C28x + CLA1）移植与集成</a></li>
       <li><a href="md/docs/verification/zynq7020_ps_board.html"><strong>Zynq-7020 真实开发板综合测试报告（PS-only 168/168 PASS，PI 39.09 ns / FOC 540.71 ns）</strong></a></li>
-      <li><a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离声明</a> · <a href="md/changelog.html">v{html.escape(version)} 更新日志</a> · <a href="md/readme.html">项目总览</a></li>
+      <li><a href="md/docs/verification/misra_deviations.html">MISRA C:2012 偏离声明</a> · <a href="md/docs/verification/extension_checklist.html">模块扩展工程审查清单</a> · <a href="md/changelog.html">v{html.escape(version)} 更新日志</a> · <a href="md/readme.html">项目总览</a></li>
     </ul>
     <blockquote>
       提示：如需查询具体函数、参数表、Kconfig 开关及依赖，直接展开左侧「<strong>四、C API 参考手册（按功能分层分类）</strong>」，或切换到「<strong>索引 / 搜索</strong>」页输入 <code>dpc_*</code> / <code>APP_*</code> / <code>MOD_*</code> 即可直达。

@@ -15,6 +15,14 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
 from dpck_tools.studio import STUDIO_VERSION
+from dpck_tools.studio.catalog import (
+    ExampleEntry,
+    NO_STARTER_ID,
+    NO_STARTER_LABEL,
+    compute_dependency_overrides,
+    list_examples_for_platform,
+    missing_symbols,
+)
 from dpck_tools.studio.exporters import (
     ExportRequest,
     ExportResult,
@@ -188,6 +196,10 @@ class DPCKStudioApp:
         self.var_export_parent = tk.StringVar(value=default_out)
         self.var_final_path_preview = tk.StringVar(value="")
         self.var_include_starter = tk.BooleanVar(value=True)
+        self.var_example_label = tk.StringVar(value="")
+        self.var_example_desc = tk.StringVar(value="")
+        self.var_example_deps = tk.StringVar(value="")
+        self.current_examples: list[ExampleEntry] = []
         self.var_overwrite = tk.BooleanVar(value=False)
 
         # CCS options
@@ -509,18 +521,50 @@ class DPCKStudioApp:
             anchor="w",
         ).grid(row=3, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(0, 4))
 
-        # Common checkboxes
-        chk_row = tk.Frame(c3, bg=self.BG_CARD)
-        chk_row.pack(fill="x", pady=(4, 4))
-        self.chk_starter = ttk.Checkbutton(
-            chk_row,
-            text="包含最小可运行模板代码 (main.c，导入 IDE 即可直接编译)",
-            variable=self.var_include_starter,
-            command=self._refresh_dynamic_options,
+        # Row 4: Framework Example Selector (from examples/catalog.json)
+        tk.Label(form, text="工程示例：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).grid(row=4, column=0, sticky="w", pady=4)
+        self.combo_example = ttk.Combobox(
+            form,
+            textvariable=self.var_example_label,
+            values=[],
+            state="readonly",
         )
-        self.chk_starter.pack(side="left")
+        self.combo_example.grid(row=4, column=1, columnspan=2, sticky="ew", pady=4, padx=(6, 0))
+        self.combo_example.bind("<<ComboboxSelected>>", self._on_example_selected)
+
+        # Row 5: Selected example description
+        self.lbl_example_desc = tk.Label(
+            form,
+            textvariable=self.var_example_desc,
+            bg=self.BG_CARD,
+            fg=self.TEXT_MUTED,
+            font=(self.font_family, 8),
+            anchor="w",
+            wraplength=700,
+            justify="left",
+        )
+        self.lbl_example_desc.grid(row=5, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(0, 2))
+
+        # Row 6: Dependency status + one-click auto-fill + overwrite checkbox
+        dep_row = tk.Frame(c3, bg=self.BG_CARD)
+        dep_row.pack(fill="x", pady=(2, 4))
+        self.lbl_example_deps = tk.Label(
+            dep_row,
+            textvariable=self.var_example_deps,
+            bg=self.BG_CARD,
+            fg=self.SUCCESS,
+            font=(self.font_family, 8),
+            anchor="w",
+        )
+        self.lbl_example_deps.pack(side="left", fill="x", expand=True)
+        self.btn_autofill_deps = self._make_secondary_button(
+            dep_row,
+            "一键补齐依赖",
+            self._on_autofill_example_deps,
+        )
+        self.btn_autofill_deps.pack(side="left", padx=(6, 12))
         self.chk_overwrite = ttk.Checkbutton(
-            chk_row,
+            dep_row,
             text="目标目录已存在时直接覆盖",
             variable=self.var_overwrite,
         )
@@ -673,6 +717,7 @@ class DPCKStudioApp:
                 fg=self.SUCCESS,
             )
         self._rebuild_quick_bar(summary)
+        self._refresh_example_picker()
 
     def _rebuild_quick_bar(self, summary: ConfigSummary) -> None:
         self._syncing_quick = True
@@ -817,6 +862,83 @@ class DPCKStudioApp:
     def _current_export_kind(self) -> str:
         return EXPORT_KIND_BY_LABEL.get(self.var_export_format.get(), "generic")
 
+    def _selected_example(self) -> ExampleEntry | None:
+        label = self.var_example_label.get()
+        if label == NO_STARTER_LABEL:
+            return None
+        for entry in self.current_examples:
+            if entry.display_label == label:
+                return entry
+        return self.current_examples[0] if self.current_examples else None
+
+    def _refresh_example_picker(self) -> None:
+        summary = self.session.summary
+        platform = summary.platform if summary is not None else self.var_platform.get()
+        prev = self._selected_example()
+        prev_id = NO_STARTER_ID if self.var_example_label.get() == NO_STARTER_LABEL else (prev.id if prev else "minimal")
+
+        self.current_examples = list_examples_for_platform(platform)
+        labels = [e.display_label for e in self.current_examples] + [NO_STARTER_LABEL]
+        self.combo_example.configure(values=labels)
+
+        if prev_id == NO_STARTER_ID:
+            self.var_example_label.set(NO_STARTER_LABEL)
+        else:
+            matched = next((e.display_label for e in self.current_examples if e.id == prev_id), None)
+            self.var_example_label.set(matched or (labels[0] if labels else NO_STARTER_LABEL))
+        self._update_example_status()
+
+    def _update_example_status(self) -> None:
+        kind = self._current_export_kind()
+        if kind == "generic":
+            self.var_include_starter.set(False)
+            self.var_example_desc.set("通用源码包仅导出裁剪后的 include/、src/ 与编译清单，不生成示例主程序。")
+            self.var_example_deps.set("")
+            self.btn_autofill_deps.configure(state="disabled")
+            return
+
+        example = self._selected_example()
+        if example is None:
+            self.var_include_starter.set(False)
+            self.var_example_desc.set("仅导出裁剪算法库与 IDE 工程配置，不生成示例 main.c。")
+            self.var_example_deps.set("✓ 纯库模式（无额外示例依赖）")
+            self.lbl_example_deps.configure(fg=self.TEXT_MUTED)
+            self.btn_autofill_deps.configure(state="disabled")
+            return
+
+        self.var_include_starter.set(True)
+        self.var_example_desc.set(example.description)
+        summary = self.session.summary
+        if summary is None:
+            self.var_example_deps.set("")
+            self.btn_autofill_deps.configure(state="disabled")
+            return
+        missing = missing_symbols(example, summary)
+        if not missing:
+            self.var_example_deps.set(f"✓ 当前 Kconfig 配置已满足示例「{example.id}」所需全部模块")
+            self.lbl_example_deps.configure(fg=self.SUCCESS)
+            self.btn_autofill_deps.configure(state="disabled")
+        else:
+            shown = ", ".join(missing[:4]) + (f" 等 {len(missing)} 项" if len(missing) > 4 else "")
+            self.var_example_deps.set(f"⚠ 缺少模块：{shown}")
+            self.lbl_example_deps.configure(fg=self.WARN)
+            self.btn_autofill_deps.configure(state="normal")
+
+    def _on_example_selected(self, _event=None) -> None:
+        self._update_example_status()
+        self._refresh_dynamic_options()
+
+    def _on_autofill_example_deps(self) -> None:
+        if self.busy:
+            return
+        example = self._selected_example()
+        if example is None:
+            return
+        self._apply_quick_override(
+            compute_dependency_overrides(example),
+            f"已自动勾选示例「{example.id}」所需全部依赖模块。",
+        )
+
     def _refresh_dynamic_options(self) -> None:
         for child in self.dynamic_frame.winfo_children():
             child.destroy()
@@ -849,7 +971,8 @@ class DPCKStudioApp:
             ).grid(row=99, column=0, columnspan=3, sticky="ew", pady=(6, 0))
 
         if kind == "generic":
-            self.chk_starter.configure(state="disabled")
+            self.combo_example.configure(state="disabled")
+            self._update_example_status()
             tk.Label(
                 self.dynamic_frame,
                 text="将导出干净的 include/（含自动生成的 dpc_autoconf.h）、裁剪后的 src/ 与 port/、源文件清单与导入说明。",
@@ -860,7 +983,8 @@ class DPCKStudioApp:
             ).grid(row=0, column=0, columnspan=3, sticky="w")
             return
 
-        self.chk_starter.configure(state="normal")
+        self.combo_example.configure(state="readonly")
+        self._update_example_status()
 
         if kind == "ccs":
             ttk.Checkbutton(
@@ -988,6 +1112,9 @@ class DPCKStudioApp:
             btn.configure(state=state)
         self.combo_preset.configure(state=readonly_state)
         self.combo_format.configure(state=readonly_state)
+        self.combo_example.configure(
+            state="disabled" if (busy or self._current_export_kind() == "generic") else "readonly"
+        )
         for widget in (
             self.btn_import_cfg,
             self.btn_guiconfig,
@@ -1000,6 +1127,10 @@ class DPCKStudioApp:
             self.entry_export_parent,
         ):
             widget.configure(state=state)
+        if busy:
+            self.btn_autofill_deps.configure(state="disabled")
+        else:
+            self._update_example_status()
 
         self.var_status.set(status_msg)
         if busy:
@@ -1172,6 +1303,24 @@ class DPCKStudioApp:
             return
 
         kind = self._current_export_kind()
+        selected_example = None if kind == "generic" else self._selected_example()
+        example_id = selected_example.id if selected_example is not None else NO_STARTER_ID
+        if selected_example is not None and self.session.summary is not None:
+            missing = missing_symbols(selected_example, self.session.summary)
+            if missing:
+                confirm_deps = messagebox.askyesno(
+                    "自动补齐示例依赖模块",
+                    f"所选示例「{selected_example.name}」依赖以下尚未启用的模块：\n"
+                    f"  {', '.join(missing)}\n\n"
+                    "是否自动勾选这些模块并继续导出工程？",
+                )
+                if not confirm_deps:
+                    return
+                self._apply_quick_override(
+                    compute_dependency_overrides(selected_example),
+                    f"已自动勾选示例「{selected_example.id}」所需依赖模块。",
+                )
+
         dest = self._compute_export_dest(parent_str, proj_name, kind)
         overwrite = self.var_overwrite.get()
         if dest.exists() and not overwrite:
@@ -1197,7 +1346,8 @@ class DPCKStudioApp:
             export_kind=kind,
             project_name=proj_name,
             output_dir=dest,
-            include_starter=self.var_include_starter.get(),
+            include_starter=(selected_example is not None),
+            example_id=example_id,
             overwrite=overwrite,
             verify_build=verify_build,
             xsa_path=Path(self.var_xsa_path.get().strip()) if self.var_xsa_path.get().strip() else None,

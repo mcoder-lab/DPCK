@@ -13,10 +13,13 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 参数限幅初始化与辨识阶段切换
- * ============================================================================ */
-
+/** @brief 初始化 PMSM 离线参数辨识器（配置激励门槛、物理上限与最小有效样本数）。
+ *  @details 预计算 1/Ts 供微分与回归使用；失败时自动清零实例。
+ *  @param[out] id  参数辨识实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（含激励电流/变化率/转速门槛、安全限幅及参数上限）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；辨识顺序须遵循 RS -> LD/LQ -> FLUX。
+ */
 dpc_status_t dpc_motor_id_init_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_cfg_f32_t *cfg)
 {
     if (id == NULL)
@@ -56,6 +59,13 @@ dpc_status_t dpc_motor_id_init_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_cf
     return DPC_OK;
 }
 
+/** @brief 开启指定参数辨识阶段并校验前置依赖（LD/LQ 需先完成 RS，FLUX 需先完成 RS+LD+LQ）。
+ *  @details 清零 Kahan 回归累加器与样本计数，并撤销本阶段及所有后续依赖阶段的有效标志。
+ *  @param[in,out] id    已初始化的辨识实例。
+ *  @param[in]     stage 目标阶段掩码（DPC_MOTOR_ID_RS / LD / LQ / FLUX）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 非法阶段码；DPC_ERR_STATE 未初始化或前置阶段未完成。
+ *  @note 每阶段采样前调用一次。
+ */
 dpc_status_t dpc_motor_id_begin_f32(dpc_motor_id_f32_t *id, uint32_t stage)
 {
     if ((id == NULL) || (id->ready == 0u))
@@ -101,6 +111,13 @@ dpc_status_t dpc_motor_id_begin_f32(dpc_motor_id_f32_t *id, uint32_t stage)
     return DPC_OK;
 }
 
+/** @brief 喂入单拍 dq 电压/电流/电角速度激励样本并执行 Kahan 最小二乘累加。
+ *  @details 按当前 stage 校验静止稳态/动态斜率/匀速转速门槛；LD/LQ 采用尺度归一化防 f32 溢出。
+ *  @param[in,out] id     已进入辨识阶段的实例。
+ *  @param[in]     sample 本拍同拍采样的 (vd, vq, id, iq, omega, valid)。
+ *  @return DPC_OK 计入样本；DPC_ERR_PARAM/RANGE 采样非法；DPC_ERR_STATE 未达激励门槛；DPC_ERR_NUMERIC 溢出。
+ *  @note 在辨识激励期间每拍调用；首拍仅建基返回 DPC_ERR_STATE 属正常现象。
+ */
 dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_sample_f32_t *sample)
 {
     if ((id == NULL) || (id->ready == 0u) || (id->stage == 0u))
@@ -208,6 +225,12 @@ dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_
     return DPC_OK;
 }
 
+/** @brief 结算当前辨识阶段最小二乘估计值（sum_xy / sum_xx）并校验物理合理上限。
+ *  @details 成功后写入 result 对应字段、置位 valid_mask 并清零 stage。
+ *  @param[in,out] id 样本数已达 min_samples 的辨识实例。
+ *  @return DPC_OK 成功；DPC_ERR_STATE 未启动或样本不足；DPC_ERR_RANGE 估计值超物理边界。
+ *  @note 每阶段采样完成后由上层辨识状态机调用。
+ */
 dpc_status_t dpc_motor_id_finish_f32(dpc_motor_id_f32_t *id)
 {
     if ((id == NULL) || (id->ready == 0u) || (id->stage == 0u) || (id->samples < id->min_samples) ||
@@ -250,6 +273,16 @@ dpc_status_t dpc_motor_id_finish_f32(dpc_motor_id_f32_t *id)
     return DPC_OK;
 }
 
+/** @brief 根据完整辨识结果按零极点对消法自动综合 d/q 轴电流环 PI 配置。
+ *  @details 计算公式：Kp_d = Ld*ωc, Kp_q = Lq*ωc, Ki = Rs*ωc（ωc = 2π*bandwidth_hz），要求 fc*Ts < 0.1。
+ *  @param[in]  identified    已完成全部四项辨识（valid_mask == DPC_MOTOR_ID_ALL）的参数结构体。
+ *  @param[in]  ts            电流环采样周期 [s]。
+ *  @param[in]  bandwidth_hz  期望电流环闭环带宽 [Hz]。
+ *  @param[in]  voltage_limit 电流环对称输出电压限幅 [V]。
+ *  @param[out] out           输出 d/q PI 配置及电机物理参数（失败清零）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 带宽/参数越界。
+ *  @note 输出结构体可直接填入 dpc_foc_current_cfg_f32_t。
+ */
 dpc_status_t dpc_motor_autotune_f32(const dpc_motor_id_result_f32_t *identified, dpc_f32_t ts, dpc_f32_t bandwidth_hz,
                                     dpc_f32_t voltage_limit, dpc_motor_autotune_out_f32_t *out)
 {

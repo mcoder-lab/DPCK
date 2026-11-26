@@ -10,13 +10,10 @@
  */
 #include "L3/app/power/dcac/dpc_inv_1ph_f32.h"
 #include "L0/core/dpc_finite.h"
-
-/* ============================================================================
- * 1. 参数校验、复位与初始化
- * ============================================================================ */
 #include "L1/math/dpc_trig_f32.h"
 #include <stddef.h>
 
+/* 内部辅助：校验单相逆变器配置中的所有浮点参数有限性。 */
 static uint32_t dpc_priv_inv1_finite(const dpc_inv_1ph_cfg_f32_t *cfg)
 {
     return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->freq_hz) && dpc_isfinite_f32(cfg->v_slew) &&
@@ -41,6 +38,13 @@ static void dpc_priv_inv1_reset(dpc_inv_1ph_f32_t *inv)
     inv->lock_cnt = 0u;
 }
 
+/** @brief 初始化单相全桥逆变器（离网 PR 电压/电流双环或并网 SOGI-PLL 电流环）。
+ *  @details 按 cfg->mode 仅初始化对应分支（离网初始化 v_pr，并网初始化 SOGI-PLL）；失败清零实例。
+ *  @param[out] inv 单相逆变器实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（含工作模式、SPWM 单/双极性、准 PR 控制器与保护门限）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；freq_hz 范围 [40, 400] Hz 覆盖工频与中频航空电源。
+ */
 dpc_status_t dpc_inv_1ph_init_f32(dpc_inv_1ph_f32_t *inv, const dpc_inv_1ph_cfg_f32_t *cfg)
 {
     if (inv == NULL)
@@ -132,6 +136,17 @@ static uint32_t dpc_priv_inv1_check(const dpc_inv_1ph_f32_t *inv, const dpc_inv_
     return mask;
 }
 
+/** @brief 单相全桥逆变器快环单拍执行（离网稳压 / 并网锁相电流环 + SPWM 调制）。
+ *  @details
+ *    阶段 1：安全封波初始化，校验采样/互锁/母线欠过压/交流过压与电感过流；
+ *    阶段 2：离网态软启幅值 × 内部正弦经电压 PR 产出 i_ref；并网态确认 SOGI-PLL 连续锁定后
+ *           按 ip*cos(θ) + iq*sin(θ) 合成电流指令（未锁定期间复位内环并封波）；
+ *    阶段 3：电流 PR 叠加交流电压前馈 vac，经 /vbus 归一化后送 SPWM 生成全桥两臂占空比。
+ *  @param[in,out] inv 已初始化的单相逆变器实例（单写者）。
+ *  @param[in]     in  本拍母线/交流电压、电感电流、离网幅值或并网有功无功指令及互锁使能。
+ *  @param[out]    out 完全覆写的 SPWM 占空比、调制比、锁相状态、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；全桥死区与硬件防直通须由驱动级保障。
+ */
 void dpc_inv_1ph_fast_step_f32(dpc_inv_1ph_f32_t *inv, const dpc_inv_1ph_in_f32_t *in, dpc_inv_1ph_out_f32_t *out)
 {
     if (out == NULL)
@@ -257,6 +272,11 @@ void dpc_inv_1ph_fast_step_f32(dpc_inv_1ph_f32_t *inv, const dpc_inv_1ph_in_f32_
     out->faults     = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除单相逆变器故障锁存并复位 PR、正弦与 PLL 状态。
+ *  @param[in,out] inv 已初始化的单相逆变器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_inv_1ph_clear_f32(dpc_inv_1ph_f32_t *inv)
 {
     if (inv == NULL)

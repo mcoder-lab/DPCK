@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "examples": [
+    {
+      "id": "minimal",
+      "name": "空白最小可运行骨架",
+      "category": "基础模板",
+      "description": "零外部 SDK 依赖的最小工程骨架（含版本核对、PI 自检与 [BSP HOOK] 标注），适合从零接入自有硬件。",
+      "required_symbols": [],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "minimal",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "common_framework",
+      "name": "L3 公共运行框架全套串联（6 框架 + Buck + 录波）",
+      "category": "公共运行框架",
+      "description": "完整串联 app_common 生命周期、FSM、Seq 上电时序、RateDiv 错峰分频、ParamShadow 无锁热调参、Scope 录波与 Buck 控制环。",
+      "required_symbols": [
+        "MOD_APP_COMMON",
+        "MOD_FSM",
+        "MOD_PARAM_SHADOW",
+        "MOD_RATEDIV",
+        "MOD_SCOPE",
+        "MOD_SEQ",
+        "APP_BUCK"
+      ],
+      "host_source": "examples/host_common_framework",
+      "needs_dbg_proto": true,
+      "embedded_profile": "common_framework",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "buck_sim",
+      "name": "同步 Buck 闭环 + 触发录波 + FRA 扫频",
+      "category": "电源 / DC-DC",
+      "description": "48V->12V 同步 Buck 电压/平均电流闭环，Host 端附带 FRA 扫频与上位机 .dpck 波形导出，嵌入式端生成快环 ISR 骨架。",
+      "required_symbols": [
+        "APP_BUCK",
+        "MOD_SCOPE",
+        "MOD_FRA"
+      ],
+      "host_source": "examples/host_buck_sim",
+      "needs_dbg_proto": true,
+      "embedded_profile": "buck",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "foc_dual_loop",
+      "name": "编码器 PMSM FOC 双环（含 FSM / Shadow / Scope）",
+      "category": "电机 / 伺服",
+      "description": "增量编码器 PMSM 速度/电流双环 FOC，串联 FSM 状态机、RateDiv 慢环分频、ParamShadow 无锁调速与触发录波。",
+      "required_symbols": [
+        "APP_MC_FOC",
+        "MOD_FSM",
+        "MOD_PARAM_SHADOW",
+        "MOD_RATEDIV",
+        "MOD_SCOPE"
+      ],
+      "host_source": "examples/host_foc_dual_loop",
+      "needs_dbg_proto": true,
+      "embedded_profile": "foc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "vienna_pfc",
+      "name": "三相三电平 Vienna PFC 整流器",
+      "category": "PFC / 逆变并网",
+      "description": "SRF-PLL 锁相 + 总母线电压外环 + 分裂母线中点电位平衡零序注入 + dq 解耦电流内环。",
+      "required_symbols": [
+        "APP_VIENNA_PFC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "vienna_pfc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "grid_tie",
+      "name": "三相并网逆变器（SRF-PLL + LVRT + LCL 阻尼）",
+      "category": "PFC / 逆变并网",
+      "description": "三相两电平并网电流控制，含 SRF-PLL、dq 解耦、LCL 电容电流有源阻尼与电网低穿无功支撑。",
+      "required_symbols": [
+        "APP_GRID_TIE"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "grid_tie",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "vsg_pcs",
+      "name": "三相构网型储能 PCS（VSG + 虚拟阻抗 + 预同步）",
+      "category": "PFC / 逆变并网",
+      "description": "虚拟同步机（VSG）P-f / Q-V 下垂、虚拟阻抗限流、DSOGI-PLL 离并网无缝预同步切换。",
+      "required_symbols": [
+        "APP_VSG_PCS"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "vsg_pcs",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "mc_smo",
+      "name": "PMSM 滑模观测器（SMO）无感 FOC",
+      "category": "电机 / 伺服",
+      "description": "ALIGN 预对齐 -> I/f 恒流爬坡 -> SMO 反电势锁相无扰切闭环四态无感控制。",
+      "required_symbols": [
+        "APP_MC_SMO"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mc_smo",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "mc_servo",
+      "name": "工业三环位置伺服（S 曲线 + 双陷波 + 无扰切模）",
+      "category": "电机 / 伺服",
+      "description": "位置/速度/转矩三环伺服，支持 S 曲线规划、速度/加速度前馈、双机械谐振陷波与运行期无扰切模。",
+      "required_symbols": [
+        "APP_MC_SERVO"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mc_servo",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "mc_bldc",
+      "name": "BLDC 六步方波驱动（霍尔 / 反电势过零无感）",
+      "category": "电机 / 伺服",
+      "description": "支持霍尔查表六步换相（含高速防反转）与反电势过零（ZCD）30° 无感换相 + 速度/母线电流双环。",
+      "required_symbols": [
+        "APP_MC_BLDC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mc_bldc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "energy_charger",
+      "name": "多段电池充电器管理（Trickle→CC→CV→Float）",
+      "category": "新能源 / 储能",
+      "description": "五阶段充电状态机、温度电压补偿、高温功率降额与 Wh/Ah 累计计量。",
+      "required_symbols": [
+        "APP_CHARGER"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "charger",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "dcdc_suite",
+      "name": "DC-DC 全 7 拓扑闭环仿真套件（Host）",
+      "category": "电源 / DC-DC",
+      "description": "一次性运行验证 Buck（含预偏置启动）、交错 Buck、FSBB、PSFB、DAB SPS/EPS 与 LLC 全部 7 个 DC-DC 模块。",
+      "required_symbols": [
+        "APP_BUCK",
+        "APP_BUCK_IL",
+        "APP_FSBB",
+        "APP_PSFB",
+        "APP_DAB_SPS",
+        "APP_DAB_EPS",
+        "APP_LLC"
+      ],
+      "host_source": "examples/host_dcdc_suite",
+      "needs_dbg_proto": false,
+      "embedded_profile": "none",
+      "platforms": ["host"]
+    },
+    {
+      "id": "pfc_dcac_suite",
+      "name": "PFC & DC-AC 全 6 拓扑闭环仿真套件（Host）",
+      "category": "PFC / 逆变并网",
+      "description": "一次性运行验证 Boost PFC、图腾柱 PFC、Vienna PFC、三相并网（LVRT）、单相逆变与构网 VSG PCS。",
+      "required_symbols": [
+        "APP_BOOST_PFC",
+        "APP_TOTEM_PFC",
+        "APP_VIENNA_PFC",
+        "APP_GRID_TIE",
+        "APP_INV_1PH",
+        "APP_VSG_PCS"
+      ],
+      "host_source": "examples/host_pfc_dcac_suite",
+      "needs_dbg_proto": false,
+      "embedded_profile": "none",
+      "platforms": ["host"]
+    },
+    {
+      "id": "energy_suite",
+      "name": "新能源 & 储能全 3 拓扑仿真套件（Host）",
+      "category": "新能源 / 储能",
+      "description": "一次性运行验证光伏 MPPT（含限功率回退）、多段电池充电器与双向同步 Buck/Boost DC-DC。",
+      "required_symbols": [
+        "APP_MPPT",
+        "APP_CHARGER",
+        "APP_BIDIR_DCDC"
+      ],
+      "host_source": "examples/host_energy_suite",
+      "needs_dbg_proto": false,
+      "embedded_profile": "none",
+      "platforms": ["host"]
+    },
+    {
+      "id": "motor_suite",
+      "name": "电机/伺服/BLDC/辨识全 11 模块仿真套件（Host）",
+      "category": "电机 / 伺服",
+      "description": "一次性运行验证编码器/霍尔/SMO/MTPA-FW/HFI FOC、三环伺服、BLDC 与离线参数辨识+自动整定。",
+      "required_symbols": [
+        "APP_MC_FOC",
+        "APP_MC_HALL",
+        "APP_MC_SMO",
+        "APP_MC_MTPA_FW",
+        "APP_MC_HFI",
+        "APP_MC_SERVO",
+        "APP_MC_BLDC",
+        "APP_MOTOR_ID"
+      ],
+      "host_source": "examples/host_motor_suite",
+      "needs_dbg_proto": false,
+      "embedded_profile": "none",
+      "platforms": ["host"]
+    }
+  ]
+}

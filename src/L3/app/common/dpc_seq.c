@@ -12,21 +12,26 @@
 #include "L3/app/common/dpc_seq.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 内部辅助：状态切换与拍数范围校验
- * ============================================================================ */
-
+/* 内部辅助：切入新状态并清零状态驻留拍数。 */
 static void dpc_seq_enter(dpc_seq_t *seq, uint16_t next_state)
 {
     seq->state       = next_state;
     seq->state_ticks = 0u;
 }
 
+/* 内部辅助：校验各阶段拍数门限位于合法闭区间 [1, 1000000]。 */
 static uint32_t dpc_seq_tick_ok(uint32_t value)
 {
     return ((value >= 1u) && (value <= 1000000u)) ? 1u : 0u;
 }
 
+/** @brief 初始化通用电源上电/软启/停机/故障恢复时序器。
+ *  @details 校验各阶段最小拍数、超时上限及最大自动重试次数，成功后置入 DPC_SEQ_INIT。
+ *  @param[out] seq 时序器实例指针（不可为 NULL）。
+ *  @param[in]  cfg 时序参数配置（单位均为 dpc_seq_step 调用拍数）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_RANGE 拍数或重试上限越界。
+ *  @note 初始化阶段调用，失败时清零实例。
+ */
 dpc_status_t dpc_seq_init(dpc_seq_t *seq, const dpc_seq_cfg_t *cfg)
 {
     if (seq == NULL)
@@ -51,6 +56,11 @@ dpc_status_t dpc_seq_init(dpc_seq_t *seq, const dpc_seq_cfg_t *cfg)
     return DPC_OK;
 }
 
+/** @brief 将时序器复位回 INIT 初始态，并清零重试次数、超时标志与防误重启联锁。
+ *  @param[in,out] seq 已初始化的时序器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 仅在确认强电级安全停机后由上层管理任务显式调用。
+ */
 dpc_status_t dpc_seq_reset(dpc_seq_t *seq)
 {
     if (seq == NULL)
@@ -61,14 +71,27 @@ dpc_status_t dpc_seq_reset(dpc_seq_t *seq)
     {
         return DPC_ERR_STATE;
     }
-    seq->state          = DPC_SEQ_INIT;
-    seq->state_ticks    = 0u;
-    seq->retries_used   = 0u;
-    seq->timeout_flag   = 0u;
-    seq->disarm_req = 0u;
+    seq->state        = DPC_SEQ_INIT;
+    seq->state_ticks  = 0u;
+    seq->retries_used = 0u;
+    seq->timeout_flag = 0u;
+    seq->disarm_req   = 0u;
     return DPC_OK;
 }
 
+/** @brief 推进一拍电源启停时序并生成接触器预充、软启动、PWM 许可与故障锁存命令。
+ *  @details
+ *    阶段 1：先以安全全关态覆写 *out，任何异常均确保不误发波；
+ *    阶段 2：优先判 fault_active!=0，任意态立即切入 FAULT 封锁全部输出；
+ *    阶段 3：无活跃故障时按 INIT->SELF_TEST->PRECHARGE->SOFTSTART->RUN->STOP->INIT 流转，
+ *           包含预充/软启超时跳闸、稳态 RUN 满 recovery_delay 清重试次数与 STOP 防误重启联锁；
+ *    阶段 4：按当前最终状态集中映射 precharge_en / pwm_en / softstart_en / fault_latched。
+ *  @param[in,out] seq 已初始化的时序器实例。
+ *  @param[in]     in  本拍外部命令、硬件自检/预充/软启反馈及故障状态。
+ *  @param[out]    out 本拍完全覆写的执行命令与状态输出。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 推荐运行在固定慢环（如 1 kHz，1 tick = 1 ms），单写者访问。
+ */
 dpc_status_t dpc_seq_step(dpc_seq_t *seq, const dpc_seq_in_t *in, dpc_seq_out_t *out)
 {
     if (out == NULL)

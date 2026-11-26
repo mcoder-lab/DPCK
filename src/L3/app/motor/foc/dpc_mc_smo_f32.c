@@ -37,6 +37,14 @@ static uint16_t dpc_priv_smo_motor_limits(const dpc_mc_smo_cfg_f32_t *cfg)
                       (cfg->if_timeout > cfg->transfer_ticks) && (cfg->if_timeout <= 1000000u));
 }
 
+/**
+ * @brief 初始化 SMO 无感 FOC 控制器。
+ * @details 校验限值、对齐/I-f/切换参数及采样周期一致性，初始化 SMO 观测器、
+ *          速度环 PI 与 dq 电流内环后置 ready = 1。
+ * @param[out] motor SMO 无感 FOC 实例指针。
+ * @param[in]  cfg   配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空；DPC_ERR_RANGE 参数或子模块越界。
+ */
 dpc_status_t dpc_mc_smo_init_f32(dpc_mc_smo_f32_t *motor, const dpc_mc_smo_cfg_f32_t *cfg)
 {
     if (motor == NULL)
@@ -108,6 +116,13 @@ static void dpc_priv_mc_smo_reset(dpc_mc_smo_f32_t *motor)
     motor->bumpless_pending = 0u;
 }
 
+/**
+ * @brief SMO 无感 FOC 慢环速度步进。
+ * @details 仅在 CLOSED 状态生效；首次接管时执行无扰切闭环（bumpless），
+ *          以 I/f 强拖电流扣除比例项预置速度 PI 积分器，输出 iq_ref。
+ * @param[in,out] motor       SMO 无感 FOC 实例指针。
+ * @param[in]     omega_m_ref 目标机械角速度（rad/s，非负）。
+ */
 void dpc_mc_smo_slow_step_f32(dpc_mc_smo_f32_t *motor, dpc_f32_t omega_m_ref)
 {
     if ((motor == NULL) || (motor->ready == 0u) || (motor->state != DPC_MC_SMO_CLOSED) || (motor->fault.active != 0u))
@@ -251,6 +266,14 @@ static void dpc_priv_mc_smo_angle(dpc_mc_smo_f32_t *motor, dpc_dq_f32_t *ref, dp
     }
 }
 
+/**
+ * @brief SMO 无感 FOC 高频控制步进（PWM ISR 主入口）。
+ * @details 完成母线/三相过流检测，推进 SMO 观测器与四态起动状态机
+ *          （STOP -> ALIGN -> IF -> CLOSED），并调用 dq 电流内环输出三相占空比。
+ * @param[in,out] motor SMO 无感 FOC 实例指针。
+ * @param[in]     in    当拍采样与实际施加电压输入指针。
+ * @param[out]    out   当拍占空比、状态、观测角与故障字输出指针。
+ */
 void dpc_mc_smo_fast_step_f32(dpc_mc_smo_f32_t *motor, const dpc_mc_smo_in_f32_t *in, dpc_mc_smo_out_f32_t *out)
 {
     if (out == NULL)
@@ -316,6 +339,12 @@ void dpc_mc_smo_fast_step_f32(dpc_mc_smo_f32_t *motor, const dpc_mc_smo_in_f32_t
     out->faults = motor->fault.active;
 }
 
+/**
+ * @brief 清除 SMO 无感 FOC 故障锁存并复位起动状态机与观测器。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] motor SMO 无感 FOC 实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_smo_clear_f32(dpc_mc_smo_f32_t *motor)
 {
     if (motor == NULL)

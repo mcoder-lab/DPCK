@@ -11,10 +11,14 @@
 #include "L1/math/dpc_angle_f32.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 初始化与状态复位
- * ============================================================================ */
-
+/** @brief 初始化增量编码器电角度解算与 M 法测速实例。
+ *  @details 预计算单圈倒数 rev_per_count 与测速比例系数 speed_factor，消除快/慢环除法；失败清零。
+ *  @param[out] enc      编码器实例指针（不可为 NULL）。
+ *  @param[in]  cfg      编码器硬件参数（每圈计数 <=2^20、零位偏置、极对数与方向 ±1）。
+ *  @param[in]  ts_speed 慢环测速调用周期 [s]，范围 [1e-6, 1.0]。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用。
+ */
 dpc_status_t dpc_enc_inc_init_f32(dpc_enc_inc_f32_t *enc, const dpc_enc_inc_cfg_f32_t *cfg, dpc_f32_t ts_speed)
 {
     if (enc == NULL)
@@ -41,6 +45,11 @@ dpc_status_t dpc_enc_inc_init_f32(dpc_enc_inc_f32_t *enc, const dpc_enc_inc_cfg_
     return DPC_OK;
 }
 
+/** @brief 复位编码器测速历史基准，下次调用 dpc_enc_inc_run_f32() 将以新计数重新建基。
+ *  @param[in,out] enc 已初始化的编码器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 适用于停机重启或硬件编码器计数器被清零后避免测速跳变。
+ */
 dpc_status_t dpc_enc_inc_reset_f32(dpc_enc_inc_f32_t *enc)
 {
     if (enc == NULL)
@@ -56,10 +65,13 @@ dpc_status_t dpc_enc_inc_reset_f32(dpc_enc_inc_f32_t *enc)
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 快环电角度解算与慢环 M 法测速
- * ============================================================================ */
-
+/** @brief 根据编码器当前原始计数值无整除解算转子电角度 [0, 2π)。
+ *  @details 先扣除零位偏置并乘极对数，再用浮点倒数估商 + 整数误差校正求余，并按 direction 调整转向。
+ *  @param[in] enc   已初始化的编码器实例（只读）。
+ *  @param[in] count 当前硬件 QEP/TIM 计数值（若越界 >= counts_per_rev 自动取模防下溢）。
+ *  @return 转子电角度 [rad]，范围 [0, 2π)；实例空或未初始化返回 0。
+ *  @note 快环纯只读可重入调用。
+ */
 dpc_f32_t dpc_enc_inc_angle_f32(const dpc_enc_inc_f32_t *enc, uint32_t count)
 {
     if ((enc == NULL) || (enc->ready == 0u))
@@ -97,6 +109,13 @@ dpc_f32_t dpc_enc_inc_angle_f32(const dpc_enc_inc_f32_t *enc, uint32_t count)
     return DPC_M_TWO_PI_F32 * ((dpc_f32_t)electrical * enc->rev_per_count);
 }
 
+/** @brief 执行单拍 M 法差分测速并自动处理计数器零点双向回绕。
+ *  @details 首帧仅建立基准计数返回 0；后续帧按 ±counts_per_rev/2 半圈展开差分并换算机械角速度。
+ *  @param[in,out] enc   已初始化的编码器实例。
+ *  @param[in]     count 当前编码器计数值（越界自动取模保护）。
+ *  @return 机械角速度 [rad/s]（带方向符号）；未初始化或首帧返回 0。
+ *  @note 按初始化时指定的 ts_speed 固定周期调用。
+ */
 dpc_f32_t dpc_enc_inc_run_f32(dpc_enc_inc_f32_t *enc, uint32_t count)
 {
     if ((enc == NULL) || (enc->ready == 0u))

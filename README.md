@@ -66,7 +66,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-No long CMake flags or manual source-file wrangling required. **DPCK Studio** wraps Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), toolchain detection, and turnkey IDE exporters into a three-step desktop workflow with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
+No long CMake flags or manual source-file wrangling required. **DPCK Studio** wraps Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), **15 selectable framework example templates** (`examples/catalog.json`, with one-click missing-module auto-fill and CLI `--export --example <id> --auto-deps`), toolchain detection, and turnkey IDE exporters into a three-step desktop workflow with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
 
 <p align="center">
   <picture>

@@ -11,10 +11,7 @@
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 辅助函数、参数校验、复位与初始化
- * ============================================================================ */
-
+/* 内部辅助：浮点区间隔断限幅 [lo, hi]。 */
 static dpc_f32_t dpc_priv_bd_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
     if (val < lo)
@@ -48,6 +45,13 @@ static void dpc_priv_bd_reset(dpc_bidir_dcdc_f32_t *dc)
     dc->last_mode  = DPC_BIDIR_MODE_CURRENT;
 }
 
+/** @brief 初始化双向同步半桥 DC-DC 控制器（恒流/高压稳压/低压稳压三模式 + 功率限幅）。
+ *  @details 校验高低压保护窗、充放电电流与功率上限、占空比边界及三套 PI 与电流斜坡参数；失败清零实例。
+ *  @param[out] dc  双向 DC-DC 实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（须满足 lv_min < hv_min 且 i_trip > max(i_chg_max, i_dis_max)）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；高低压端滤波电容与防反接保护由硬件级负责。
+ */
 dpc_status_t dpc_bidir_dcdc_init_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc_cfg_f32_t *cfg)
 {
     static const dpc_bidir_dcdc_f32_t empty = {0};
@@ -98,10 +102,7 @@ dpc_status_t dpc_bidir_dcdc_init_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_d
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 运行期高低压/过流保护、单占空比双向快环步进与故障清除
- * ============================================================================ */
-
+/* 内部辅助：校验采样/互锁/模式枚举以及高低压欠过压与电感双向过流保护。 */
 static uint32_t dpc_priv_bd_check(const dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_BIDIR_MODE_LV_REG) ||
@@ -133,6 +134,17 @@ static uint32_t dpc_priv_bd_check(const dpc_bidir_dcdc_f32_t *dc, const dpc_bidi
     return 0u;
 }
 
+/** @brief 双向同步半桥 DC-DC 快环单拍执行（动态功率限流 + 三模式无扰切换 + 单占空比过零）。
+ *  @details
+ *    阶段 1：安全封波初始化、采样/互锁/高低压与双向过流检测，故障锁存且保持 armed=1；
+ *    阶段 2：按瞬时低压电压计算动态电流限幅 [i_lo, i_hi] = [-min(I_dis, P_dis/V_lv), min(I_chg, P_chg/V_lv)]；
+ *    阶段 3：首次启动或切模时反算外环 PI 积分初值抵消比例跳变，执行 HV_REG / LV_REG / CURRENT 环；
+ *    阶段 4：单连续占空比内环 d_high = (v_lv + PI(i_cmd - i_l)) / v_hv 配合方向抗饱和无缝穿越零电流。
+ *  @param[in,out] dc  已初始化的双向 DC-DC 实例（单写者）。
+ *  @param[in]     in  本拍高低压、电感电流（正为 HV->LV 充电，负为放电）、三模式给定与使能。
+ *  @param[out]    out 完全覆写的上下管互补占空比、生效电流参考、潮流方向、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；上下管互补死区由硬件 PWM 模块保障。
+ */
 void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc_in_f32_t *in,
                                   dpc_bidir_dcdc_out_f32_t *out)
 {
@@ -319,6 +331,11 @@ void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc
     out->faults     = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除双向 DC-DC 故障锁存并复位全部三环与斜坡状态。
+ *  @param[in,out] dc 已初始化的双向 DC-DC 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_bidir_dcdc_clear_f32(dpc_bidir_dcdc_f32_t *dc)
 {
     if (dc == NULL)

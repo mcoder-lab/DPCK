@@ -1,4 +1,4 @@
-# DPCK — Digital Power Conversion Kit (v1.6.0)
+# DPCK — Digital Power Conversion Kit (v2.0.0)
 
 <p align="center">
   <img alt="DPCK — Digital Power Conversion Kit" src="assets/banner-light.svg" width="100%">
@@ -7,7 +7,7 @@
 欢迎查阅 **DPCK（Digital Power Conversion Kit）** 官方技术文档。DPCK 是一套面向数字电源（DC-DC / PFC / 逆变 / 储能 PCS）与电机伺服（PMSM FOC / 工业三环伺服 / BLDC）的**跨平台、零动态内存分配、纯 C99 硬实时控制算法库**，原生支持 **TI TMS320F28377S (C28x + CLA1)**、**Xilinx Zynq-7000 (Cortex-A9)**、**ARM Cortex-M (STM32G4 / F4 / H7)** 与 **PC 主机仿真**。
 
 !!! tip "零命令行快速上手"
-    Windows 用户直接双击仓库根目录 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步完成芯片选择、Kconfig 可视化裁剪与一键导出 **TI CCS / Xilinx Vitis / STM32 CubeIDE·CMake·Keil / Host CMake** 自包含工程（默认 UTF-8 编码）。
+    Windows 用户直接双击仓库根目录 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步完成芯片选择、Kconfig 可视化裁剪、**自由挑选框架示例（含一键补齐依赖）**与一键导出 **TI CCS / Xilinx Vitis / STM32 CubeIDE·CMake·Keil / Host CMake** 自包含工程（默认 UTF-8 编码）。
 
 ---
 
@@ -61,6 +61,6 @@
 
 ## 第四部分：工程规范与社区链接
 
-- **仓库规范**：[设计决策 D1–D14](spec/DPCK_Decisions.md) · [C99 编码与注释规范](spec/DPCK_Coding_Standard.md) · [Kconfig 配置体系规范](spec/DPCK_Kconfig.md)
+- **仓库规范**：[模块扩展审查清单](verification/extension_checklist.md) · [设计决策 D1–D14](spec/DPCK_Decisions.md) · [C99 编码与注释规范](spec/DPCK_Coding_Standard.md) · [Kconfig 配置体系规范](spec/DPCK_Kconfig.md)
 - **GitHub 仓库**：[源码主页](https://github.com/mcoder-lab/DPCK) · [Releases 下载](https://github.com/mcoder-lab/DPCK/releases) · [更新日志 (CHANGELOG)](https://github.com/mcoder-lab/DPCK/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/mcoder-lab/DPCK/blob/main/CONTRIBUTING.md) · [安全策略](https://github.com/mcoder-lab/DPCK/blob/main/SECURITY.md)
 - **联系作者**：微信 `13279456217` · 邮箱 [271604202@qq.com](mailto:271604202@qq.com)

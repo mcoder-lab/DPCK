@@ -7,12 +7,15 @@
  */
 #include "L3/app/power/dcdc/dpc_dab_sps_f32.h"
 #include "L0/core/dpc_finite.h"
-
-/* ============================================================================
- * 1. 初始化与状态复位
- * ============================================================================ */
 #include <stddef.h>
 
+/** @brief 初始化双有源桥单移相（DAB SPS）双向电压 PI、软启动与保护阈值。
+ *  @details 校验原/副边电压窗、漏感过流、移相上限（<=0.25 周期以保证单调功率区）；失败清零实例。
+ *  @param[out] dab DAB SPS 实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（含双向电压 PI、斜坡速率与原副边保护边界）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；phase_limit <= 0.25 对应 ±90° 最大单调功率点。
+ */
 dpc_status_t dpc_dab_sps_init_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_cfg_f32_t *cfg)
 {
     if (dab == NULL)
@@ -84,6 +87,16 @@ static uint32_t dpc_priv_dab_sample(const dpc_dab_sps_f32_t *dab, const dpc_dab_
     return 0u;
 }
 
+/** @brief DAB SPS 快环单拍执行（含安全保护、预偏置斜坡与双向单移相计算）。
+ *  @details
+ *    阶段 1：安全封波初始化并检测输入空指针/非法使能/硬件互锁/过压/过流；
+ *    阶段 2：启动首拍从实测副边电压 in->secondary 起步斜坡，避免反向大电流泄放；
+ *    阶段 3：电压 PI 输出有符号移相 phi（正为原->副正向传能，负为反向回馈），生成 50% 双桥相位。
+ *  @param[in,out] dab 已初始化的 DAB SPS 实例（单写者）。
+ *  @param[in]     in  本拍原/副边电压、漏感电流、给定电压、采样与硬件互锁状态。
+ *  @param[out]    out 完全覆写的原/副边桥相位、软启参考、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；变压器防磁偏与四桥臂死区互补驱动由硬件/BSP 保障。
+ */
 void dpc_dab_sps_fast_step_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_in_f32_t *in, dpc_dab_sps_out_f32_t *out)
 {
     if (out == NULL)
@@ -136,6 +149,11 @@ void dpc_dab_sps_fast_step_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_in_f32_
     out->faults = dab->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除 DAB SPS 故障锁存并复位电压 PI 与软启。
+ *  @param[in,out] dab 已初始化的 DAB SPS 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须在外部观测到 enable==0 后显式调用。
+ */
 dpc_status_t dpc_dab_sps_clear_f32(dpc_dab_sps_f32_t *dab)
 {
     if (dab == NULL)

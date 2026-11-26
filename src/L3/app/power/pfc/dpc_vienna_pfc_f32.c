@@ -11,12 +11,9 @@
  */
 #include "L3/app/power/pfc/dpc_vienna_pfc_f32.h"
 #include "L0/core/dpc_finite.h"
-
-/* ============================================================================
- * 1. 辅助函数、参数校验、复位与初始化
- * ============================================================================ */
 #include <stddef.h>
 
+/* 内部辅助：浮点区间钳位 [lo, hi]。 */
 static dpc_f32_t dpc_priv_vn_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
     if (val < lo)
@@ -76,6 +73,13 @@ static void dpc_priv_vn_reset(dpc_vienna_pfc_f32_t *vienna)
     vienna->v_ref_track = vienna->bus_min;
 }
 
+/** @brief 初始化三相三电平 Vienna 整流器（SRF-PLL、总压外环、中点平衡与 dq 电流内环）。
+ *  @details 校验电网窗、分裂母线上下半压/失衡门限、零序注入上限及 4 个 PI 参数；失败清零实例。
+ *  @param[out] vienna Vienna 整流器实例指针（不可为 NULL）。
+ *  @param[in]  cfg    配置结构体（含总母线/半母线/中点失衡阈值、升压电感、PLL 与 4 套 PI）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；Vienna 为单向整流拓扑，输出有功电流参考 id_ref 严格非负。
+ */
 dpc_status_t dpc_vienna_pfc_init_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_cfg_f32_t *cfg)
 {
     static const dpc_vienna_pfc_f32_t empty = {0};
@@ -137,10 +141,7 @@ dpc_status_t dpc_vienna_pfc_init_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vie
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 电网/分裂母线/中点失衡保护与 SRF-PLL + dq 电流 + 中点平衡核心步进
- * ============================================================================ */
-
+/* 内部辅助：校验采样/互锁/电网有效及上下半母线过压、中点失衡与三相输入过流保护。 */
 static uint32_t dpc_priv_vn_check(const dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_in_f32_t *in,
                                   dpc_f32_t *v_dc_out)
 {
@@ -403,10 +404,17 @@ static void dpc_priv_vn_run(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_i
     }
 }
 
-/* ============================================================================
- * 3. 对外快环入口与故障清除
- * ============================================================================ */
-
+/** @brief 三相三电平 Vienna 整流器快环单拍执行（SRF-PLL + 总压/dq 解耦 + 中点平衡调制）。
+ *  @details
+ *    阶段 1：安全封波初始化，执行分裂母线过压/中点失衡/过流及网压幅值窗检查；
+ *    阶段 2：运行 SRF-PLL 与失锁滞回防抖，锁定后从实测 v_dc 起坡软启总母线参考；
+ *    阶段 3：总压外环输出单向有功电流指令，dq 内环计算 v_r = v_g ± ωL*i - u_pi 并做电压圆方向抗饱和；
+ *    阶段 4：中点平衡 PI（轻载 <2% 冻结防饱和）叠加 min-max 零序生成双向开关占空比 d_sw = 1 - |m|。
+ *  @param[in,out] vienna 已初始化的 Vienna 整流器实例（单写者）。
+ *  @param[in]     in     本拍三相网压、三相输入电流、上下半母线电压、给定总母线与互锁使能。
+ *  @param[out]    out    完全覆写的三相双向开关占空比、电流极性掩码、中点注入量、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；预充接触器与硬件过流快断由外部硬件保障。
+ */
 void dpc_vienna_pfc_fast_step_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_in_f32_t *in,
                                   dpc_vienna_pfc_out_f32_t *out)
 {
@@ -464,6 +472,11 @@ void dpc_vienna_pfc_fast_step_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna
     out->faults = vienna->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除 Vienna 整流器故障锁存并复位 PLL 与四套 PI。
+ *  @param[in,out] vienna 已初始化的 Vienna 整流器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_vienna_pfc_clear_f32(dpc_vienna_pfc_f32_t *vienna)
 {
     if (vienna == NULL)

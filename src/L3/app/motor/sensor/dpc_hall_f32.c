@@ -77,10 +77,13 @@ static uint32_t dpc_priv_hall_sector(const dpc_hall_f32_t *hall, uint32_t code)
     return (code < 8u) ? (uint32_t)hall->cfg.hall_map[code] : 6u;
 }
 
-/* ============================================================================
- * 1. 初始化与状态复位
- * ============================================================================ */
-
+/** @brief 初始化三路 120° 霍尔传感器解码与角度外推实例。
+ *  @details 校验采样周期、零偏、最高电角速度（<=100000 rad/s）、防毛刺及超时拍数并装载 hall_map。
+ *  @param[out] hall 霍尔解码实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（hall_map 全零自动加载默认 1->5->4->6->2->3 序列）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数或自定义码表非法。
+ *  @note 初始化阶段调用，失败自动清零实例。
+ */
 dpc_status_t dpc_hall_init_f32(dpc_hall_f32_t *hall, const dpc_hall_cfg_f32_t *cfg)
 {
     if (hall == NULL)
@@ -112,6 +115,11 @@ dpc_status_t dpc_hall_init_f32(dpc_hall_f32_t *hall, const dpc_hall_cfg_f32_t *c
     return DPC_OK;
 }
 
+/** @brief 复位霍尔解码运行状态与故障锁存标记，保留原有配置与码表。
+ *  @param[in,out] hall 已初始化的霍尔实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 停机清故障或重新对准时调用。
+ */
 dpc_status_t dpc_hall_reset_f32(dpc_hall_f32_t *hall)
 {
     if (hall == NULL)
@@ -131,10 +139,17 @@ dpc_status_t dpc_hall_reset_f32(dpc_hall_f32_t *hall)
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 快环霍尔步进解码与角度外推
- * ============================================================================ */
-
+/** @brief 快环单拍执行霍尔编码合法性检测、扇区沿测速与扇区内角度线性外推。
+ *  @details
+ *    阶段 1：校验实例就绪与霍尔码合法性（0/7/越界或已锁存故障立即返回 DPC_ERR_STATE）；
+ *    阶段 2：首帧置扇区中点角（+30°）并置 valid=1；
+ *    阶段 3：扇区跳变沿校验相邻性（delta=1/5）与最小间隔；超时后再启动仅重同步边界不锁死；
+ *    阶段 4：扇区内按 omega*ticks*ts 限幅 ±60° 外推电角度，超 timeout_ticks 将 omega 归零。
+ *  @param[in,out] hall 已初始化的霍尔实例（单写者）。
+ *  @param[in]     code 当前 3 位霍尔 GPIO 组合码（合法值 1..6）。
+ *  @return DPC_OK 正常；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或霍尔断线/跳变/超速故障。
+ *  @note 快环 ISR 调用；需配合 dpc_hall_angle_f32() 读取平滑电角度。
+ */
 dpc_status_t dpc_hall_run_f32(dpc_hall_f32_t *hall, uint32_t code)
 {
     if (hall == NULL)

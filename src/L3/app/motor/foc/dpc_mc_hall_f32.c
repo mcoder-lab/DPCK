@@ -12,10 +12,13 @@
 #include "L1/math/dpc_basic_f32.h"
 #include <stddef.h>
 
-/* ============================================================================
- * 1. 初始化、状态复位与慢环速度控制
- * ============================================================================ */
-
+/** @brief 初始化三路霍尔有感 PMSM FOC 速度/电流双环控制器。
+ *  @details 初始化霍尔解码器、速度外环 PI（含增益上限 1e6）与共享 FOC 电流环；失败自动清零实例。
+ *  @param[out] motor 霍尔 FOC 实例指针（不可为 NULL）。
+ *  @param[in]  cfg   配置结构体（含霍尔参数、速度 PI、电流环与保护阈值，speed_limit<=10000 rad/s）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用。
+ */
 dpc_status_t dpc_mc_hall_init_f32(dpc_mc_hall_f32_t *motor, const dpc_mc_hall_cfg_f32_t *cfg)
 {
     if (motor == NULL)
@@ -53,6 +56,7 @@ dpc_status_t dpc_mc_hall_init_f32(dpc_mc_hall_f32_t *motor, const dpc_mc_hall_cf
     return DPC_OK;
 }
 
+/* 内部辅助：复位速度/电流 PI、霍尔解码器与平滑转速状态。 */
 static void dpc_priv_hall_motor_reset(dpc_mc_hall_f32_t *motor)
 {
     dpc_pi_reset_f32(&motor->speed, 0.0f);
@@ -63,6 +67,12 @@ static void dpc_priv_hall_motor_reset(dpc_mc_hall_f32_t *motor)
     motor->iq_ref     = 0.0f;
 }
 
+/** @brief 霍尔 FOC 慢环速度外环步进（1.5x 超速检测 + 低通平滑 + 速度 PI 输出 iq_ref）。
+ *  @details 读取快环更新的 hall.omega 换算机械转速，经 α=0.25 一阶平滑抑制 60° 扇区测速阶跃。
+ *  @param[in,out] motor       已初始化的霍尔 FOC 实例。
+ *  @param[in]     omega_m_ref 目标机械角速度 [rad/s]（非有限数触发 DPC_FAULT_INPUT）。
+ *  @note 按 speed.ts 周期与 fast_step 串行调度。
+ */
 void dpc_mc_hall_slow_step_f32(dpc_mc_hall_f32_t *motor, dpc_f32_t omega_m_ref)
 {
     if ((motor == NULL) || (motor->ready == 0u) || (motor->armed == 0u) || (motor->fault.active != 0u))
@@ -86,6 +96,7 @@ void dpc_mc_hall_slow_step_f32(dpc_mc_hall_f32_t *motor, dpc_f32_t omega_m_ref)
     motor->iq_ref             = dpc_pi_run_f32(&motor->speed, reference - motor->speed_filt);
 }
 
+/* 内部辅助：校验采样有效、母线电压窗口与三相相电流过流保护。 */
 static uint32_t dpc_priv_hall_motor_sample(const dpc_mc_hall_f32_t *motor, const dpc_mc_hall_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || !dpc_isfinite_f32(in->bus) || !dpc_isfinite_f32(in->currents.a) ||
@@ -106,6 +117,16 @@ static uint32_t dpc_priv_hall_motor_sample(const dpc_mc_hall_f32_t *motor, const
     return 0u;
 }
 
+/** @brief 霍尔 FOC 快环单拍执行（安全门控 + 霍尔解码外推 + 共享 FOC 电流环与 SVPWM）。
+ *  @details
+ *    阶段 1：安全封波初始化，输入空指针或 enable>1 保持 armed=1 并锁存故障；
+ *    阶段 2：enable==0 复位双环与霍尔解码器并清 armed=0；
+ *    阶段 3：推进 dpc_hall_run_f32 解码平滑电角度，再驱动 dpc_foc_current_run_f32 输出三相占空比。
+ *  @param[in,out] motor 已初始化的霍尔 FOC 实例（单写者）。
+ *  @param[in]     in    本拍三相电流、直流母线、3 位霍尔码、采样有效与使能信号。
+ *  @param[out]    out   完全覆写的三相占空比、dq 电流/电压、PWM 许可与故障掩码。
+ *  @note 快环 PWM 中断每拍调用。
+ */
 void dpc_mc_hall_fast_step_f32(dpc_mc_hall_f32_t *motor, const dpc_mc_hall_in_f32_t *in, dpc_mc_hall_out_f32_t *out)
 {
     if (out == NULL)
@@ -160,6 +181,11 @@ void dpc_mc_hall_fast_step_f32(dpc_mc_hall_f32_t *motor, const dpc_mc_hall_in_f3
     out->faults = motor->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除霍尔 FOC 故障锁存并复位双环与霍尔解码器。
+ *  @param[in,out] motor 已初始化的霍尔 FOC 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 后再显式调用。
+ */
 dpc_status_t dpc_mc_hall_clear_f32(dpc_mc_hall_f32_t *motor)
 {
     if (motor == NULL)

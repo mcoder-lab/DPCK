@@ -360,6 +360,192 @@ class StudioExporterTests(unittest.TestCase):
             rel_mod.zip_directory(src, z2, "pkg", date_time=(2026, 1, 1, 0, 0, 0))
             self.assertEqual(rel_mod.sha256_file(z1), rel_mod.sha256_file(z2))
 
+    def test_example_catalog_auto_deps_and_host_compile_run(self):
+        from dpck_tools.studio.catalog import get_example, list_examples_for_platform, missing_symbols
+        from dpck_tools.studio.exporters import _can_run_exe
+
+        host_examples = list_examples_for_platform("host")
+        stm32_examples = list_examples_for_platform("cortex_m")
+        self.assertGreaterEqual(len(host_examples), 15)
+        self.assertGreaterEqual(len(stm32_examples), 11)
+        # Host-only multi-topology suites should not appear on Cortex-M
+        self.assertNotIn("dcdc_suite", {e.id for e in stm32_examples})
+
+        can_compile = bool(_can_run_exe("cmake") and _can_run_exe("gcc") and _can_run_exe("mingw32-make"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            session = StudioSession(tmp_path / "session")
+            summary = session.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+
+            # Starting from minimal host_sim_defconfig, common_framework should report missing deps.
+            ex_cf = get_example("common_framework")
+            self.assertTrue(missing_symbols(ex_cf, summary))
+            with self.assertRaises(ValueError):
+                export_project(
+                    session,
+                    ExportRequest(
+                        export_kind="host_cmake",
+                        project_name="fail_missing_deps",
+                        output_dir=tmp_path / "fail_cf",
+                        example_id="common_framework",
+                        auto_enable_deps=False,
+                    ),
+                )
+
+            # With auto_enable_deps=True, Studio auto-enables deps, copies host_common_framework + dpc_dbg_proto.h, and builds+runs!
+            out_cf = tmp_path / "host_common_fw"
+            res_cf = export_project(
+                session,
+                ExportRequest(
+                    export_kind="host_cmake",
+                    project_name="my_common_fw",
+                    output_dir=out_cf,
+                    example_id="common_framework",
+                    auto_enable_deps=True,
+                    verify_build=can_compile,
+                ),
+            )
+            self.assertTrue((out_cf / "src" / "main.c").is_file())
+            self.assertTrue((out_cf / "src" / "dpc_dbg_proto.h").is_file())
+            self.assertIn("common_framework", res_cf.guide_text + (out_cf / "src" / "main.c").read_text(encoding="utf-8"))
+            if can_compile:
+                self.assertTrue(res_cf.verified)
+
+            # Single-topology rendered Host example (vienna_pfc) also auto-enables deps and compiles+runs!
+            session2 = StudioSession(tmp_path / "session2")
+            session2.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+            out_vn = tmp_path / "host_vienna"
+            res_vn = export_project(
+                session2,
+                ExportRequest(
+                    export_kind="host_cmake",
+                    project_name="my_vienna_pfc",
+                    output_dir=out_vn,
+                    example_id="vienna_pfc",
+                    auto_enable_deps=True,
+                    verify_build=can_compile,
+                ),
+            )
+            self.assertIn("dpc_vienna_pfc_fast_step_f32", (out_vn / "src" / "main.c").read_text(encoding="utf-8"))
+            if can_compile:
+                self.assertTrue(res_vn.verified)
+
+    def test_all_embedded_example_profiles_syntax_clean(self):
+        import subprocess
+        from dpck_tools.studio.catalog import list_examples_for_platform
+        from dpck_tools.studio.example_templates import render_host_profile_main_c
+        from dpck_tools.studio.exporters import _can_run_exe, detect_arm_gcc
+
+        has_gcc = _can_run_exe("gcc")
+        arm_gcc = detect_arm_gcc()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # 1. Verify every single rendered profile (_core_profile_body) compiles with -std=c99 -Wall -Wextra -Werror!
+            session_host = StudioSession(tmp_path / "sess_host")
+            sum_host = session_host.load_config_file(ROOT / "configs" / "host_all_defconfig")
+            host_base = tmp_path / "host_base"
+            export_project(
+                session_host,
+                ExportRequest(
+                    export_kind="host_cmake",
+                    project_name="syntax_base",
+                    output_dir=host_base,
+                    example_id="minimal",
+                ),
+            )
+            for entry in list_examples_for_platform("cortex_m"):
+                if entry.embedded_profile == "minimal":
+                    continue
+                probe_c = tmp_path / f"probe_{entry.id}.c"
+                probe_c.write_text(
+                    render_host_profile_main_c(f"probe_{entry.id}", sum_host, entry),
+                    encoding="utf-8",
+                )
+                if has_gcc:
+                    proc = subprocess.run(
+                        [
+                            "gcc",
+                            "-std=c99",
+                            "-Wall",
+                            "-Wextra",
+                            "-Werror",
+                            "-fsyntax-only",
+                            f"-I{host_base / 'dpck' / 'include'}",
+                            str(probe_c),
+                        ],
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(proc.returncode, 0, f"Profile {entry.id} failed gcc -Werror:\n{proc.stderr}")
+
+            # 2. Verify STM32 export for all Cortex-M examples (and cross-syntax check if arm-none-eabi-gcc is present).
+            session_cm = StudioSession(tmp_path / "sess_cm")
+            session_cm.load_config_file(ROOT / "configs" / "cortex_m4f_all_defconfig")
+            for entry in list_examples_for_platform("cortex_m"):
+                out_dir = tmp_path / f"stm32_{entry.id}"
+                export_project(
+                    session_cm,
+                    ExportRequest(
+                        export_kind="stm32_cmake",
+                        project_name=f"app_{entry.id}",
+                        output_dir=out_dir,
+                        example_id=entry.id,
+                    ),
+                )
+                app_c = out_dir / "src" / "dpck_stm32_app.c"
+                self.assertTrue(app_c.is_file())
+                if arm_gcc is not None:
+                    proc = subprocess.run(
+                        [
+                            str(arm_gcc),
+                            "-mcpu=cortex-m4",
+                            "-mthumb",
+                            "-mfpu=fpv4-sp-d16",
+                            "-mfloat-abi=hard",
+                            "-std=c99",
+                            "-Wall",
+                            "-Wextra",
+                            "-Werror",
+                            "-fsyntax-only",
+                            f"-I{out_dir / 'dpck' / 'include'}",
+                            f"-I{out_dir / 'src'}",
+                            str(app_c),
+                        ],
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(proc.returncode, 0, f"STM32 profile {entry.id} failed arm-gcc:\n{proc.stderr}")
+
+            # Verify CCS & Vitis portable also render topology-specific main.c cleanly.
+            session_ccs = StudioSession(tmp_path / "sess_ccs")
+            session_ccs.load_config_file(ROOT / "configs" / "f2837xs_all_defconfig")
+            out_ccs = tmp_path / "ccs_cf"
+            export_project(
+                session_ccs,
+                ExportRequest(
+                    export_kind="ccs",
+                    project_name="ccs_common_fw",
+                    output_dir=out_ccs,
+                    example_id="common_framework",
+                ),
+            )
+            self.assertIn("dpc_app_lifecycle_step", (out_ccs / "src" / "main.c").read_text(encoding="utf-8"))
+
+            session_z = StudioSession(tmp_path / "sess_zynq")
+            session_z.load_config_file(ROOT / "configs" / "zynq7000_cpu0_all_defconfig")
+            out_z = tmp_path / "zynq_servo"
+            export_project(
+                session_z,
+                ExportRequest(
+                    export_kind="vitis_portable",
+                    project_name="zynq_servo_app",
+                    output_dir=out_z,
+                    example_id="mc_servo",
+                ),
+            )
+            self.assertIn("dpc_mc_servo_fast_step_f32", (out_z / "src" / "main.c").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,11 +11,11 @@
  */
 #include "L3/app/motor/foc/dpc_mc_mtpa_fw_f32.h"
 #include "L0/core/dpc_finite.h"
+#include <stddef.h>
 
 /* ============================================================================
  * 1. 辅助函数、参数校验、复位与初始化
  * ============================================================================ */
-#include <stddef.h>
 
 static dpc_f32_t dpc_priv_mtpa_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
@@ -51,6 +51,14 @@ static void dpc_priv_mtpa_reset(dpc_mc_mtpa_fw_f32_t *motor)
     motor->omega_m_fb = 0.0f;
 }
 
+/**
+ * @brief 初始化 IPMSM MTPA 与弱磁扩速控制器。
+ * @details 校验凸极电感（Lq >= Ld）、永磁磁链、弱磁限值与双模过调制配置，
+ *          预计算解析 MTPA 系数 a = psi_f / (4 * (Lq - Ld)) 并置 ready = 1。
+ * @param[out] motor MTPA/弱磁运行实例指针。
+ * @param[in]  cfg   配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空或含非有限数；DPC_ERR_RANGE 参数越界。
+ */
 dpc_status_t dpc_mc_mtpa_fw_init_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa_fw_cfg_f32_t *cfg)
 {
     static const dpc_mc_mtpa_fw_f32_t empty = {0};
@@ -115,6 +123,13 @@ dpc_status_t dpc_mc_mtpa_fw_init_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_m
     return DPC_OK;
 }
 
+/**
+ * @brief MTPA/弱磁控制器慢环速度步进。
+ * @details 以最新反馈机械角速度更新速度环 PI 并限幅至 [-i_max, i_max]，
+ *          供快环速度模式作为总电流幅值指令 is_speed 使用。
+ * @param[in,out] motor       MTPA/弱磁运行实例指针。
+ * @param[in]     omega_m_ref 目标机械角速度（rad/s）。
+ */
 void dpc_mc_mtpa_fw_slow_step_f32(dpc_mc_mtpa_fw_f32_t *motor, dpc_f32_t omega_m_ref)
 {
     if ((motor == NULL) || (motor->ready == 0u))
@@ -170,6 +185,14 @@ static uint32_t dpc_priv_mtpa_check(const dpc_mc_mtpa_fw_f32_t *motor, const dpc
     return 0u;
 }
 
+/**
+ * @brief MTPA/弱磁扩速高频控制步进（PWM ISR 主入口）。
+ * @details 依次执行母线/过流/超速校验、Clarke/Park 变换、解析 MTPA 电流分配、
+ *          电流圆约束下的弱磁去磁合成、dq 解耦电流内环、闭环弱磁电压环与双模过调制 SVPWM。
+ * @param[in,out] motor MTPA/弱磁运行实例指针。
+ * @param[in]     in    当拍采样与转矩/速度模式指令输入指针。
+ * @param[out]    out   当拍占空比、MTPA/弱磁电流、估算转矩与故障字输出指针。
+ */
 void dpc_mc_mtpa_fw_fast_step_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa_fw_in_f32_t *in,
                                   dpc_mc_mtpa_fw_out_f32_t *out)
 {
@@ -333,6 +356,12 @@ void dpc_mc_mtpa_fw_fast_step_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa
     out->faults         = 0u;
 }
 
+/**
+ * @brief 清除 MTPA/弱磁控制器故障锁存并复位全部 PI 积分器。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] motor MTPA/弱磁运行实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_mtpa_fw_clear_f32(dpc_mc_mtpa_fw_f32_t *motor)
 {
     if (motor == NULL)

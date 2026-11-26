@@ -8,12 +8,9 @@
  */
 #include "L3/app/power/dcdc/dpc_fsbb_f32.h"
 #include "L0/core/dpc_finite.h"
-
-/* ============================================================================
- * 1. 参数校验、复位与初始化
- * ============================================================================ */
 #include <stddef.h>
 
+/* 内部辅助：校验 FSBB 全部配置浮点字段有限性。 */
 static uint32_t dpc_priv_fsbb_finite(const dpc_fsbb_cfg_f32_t *cfg)
 {
     return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->slew) && dpc_isfinite_f32(cfg->v_in_min) &&
@@ -30,6 +27,13 @@ static void dpc_priv_fsbb_reset(dpc_fsbb_f32_t *fsbb)
     dpc_softstart_reset_f32(&fsbb->start, 0.0f);
 }
 
+/** @brief 初始化四开关升降压变换器（FSBB）双环控制器与三区过渡边界参数。
+ *  @details 预计算 inv_2band = 1/(2*blend_band)，保证快环三区映射零除法；失败自动清零实例。
+ *  @param[out] fsbb FSBB 实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（含三区占空比上限、过渡半宽 blend_band、保护阈值与双环 PI）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数或边界越界。
+ *  @note 初始化阶段调用；须满足 duty_buck_max - blend_band > duty_min。
+ */
 dpc_status_t dpc_fsbb_init_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_cfg_f32_t *cfg)
 {
     if (fsbb == NULL)
@@ -101,6 +105,18 @@ static uint32_t dpc_priv_fsbb_check(const dpc_fsbb_f32_t *fsbb, const dpc_fsbb_i
     return mask;
 }
 
+/** @brief FSBB 快环单拍执行（含预偏置软启、双环控制与 Buck/BB/Boost 三区 C0 平滑映射）。
+ *  @details
+ *    阶段 1：安全封波初始化、输入/母线/过压/过流故障检测与 armed 停机联锁；
+ *    阶段 2：首次使能上升沿以实测 vout 播种软启起点，双环 PI 产出单一连续控制量 u；
+ *    阶段 3：将 u 经 [d_buck_max - band, d_buck_max + band] 映射为两桥臂占空比：
+ *           u <= u_lo 为纯 Buck（d_bs=0）；中间为两桥臂协同 Buck-Boost；u >= u_hi 为 Boost；
+ *    阶段 4：校验输出有限性，合法时置 pwm_enable=1，否则锁存 DPC_FAULT_NUMERIC 并封波。
+ *  @param[in,out] fsbb 已初始化的 FSBB 实例（单写者）。
+ *  @param[in]     in   本拍 Vin/Vout/IL、电压给定、采样有效与使能信号。
+ *  @param[out]    out  完全覆写的 Buck/Boost 占空比、当前工作区编号、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；自举电容刷新与死区保护须由硬件驱动保障。
+ */
 void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, dpc_fsbb_out_f32_t *out)
 {
     if (out == NULL)
@@ -211,6 +227,11 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
     out->faults      = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除 FSBB 故障锁存并复位双环与软启状态。
+ *  @param[in,out] fsbb 已初始化的 FSBB 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须在外部观测到 enable==0 后显式调用。
+ */
 dpc_status_t dpc_fsbb_clear_f32(dpc_fsbb_f32_t *fsbb)
 {
     if (fsbb == NULL)

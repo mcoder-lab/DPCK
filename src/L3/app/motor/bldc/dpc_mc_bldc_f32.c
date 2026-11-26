@@ -126,6 +126,14 @@ static void dpc_priv_bl_reset(dpc_mc_bldc_f32_t *bldc)
     bldc->direction      = 1;
 }
 
+/**
+ * @brief 初始化 BLDC 六步方波控制器。
+ * @details 校验霍尔/无感起动参数、消磁屏蔽与过零超时，初始化速度/电流双环 PI、
+ *          速度斜坡并加载自定义或默认霍尔扇区映射表。
+ * @param[out] bldc BLDC 控制实例指针。
+ * @param[in]  cfg  配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空或含非有限数；DPC_ERR_RANGE 参数越界。
+ */
 dpc_status_t dpc_mc_bldc_init_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_cfg_f32_t *cfg)
 {
     static const dpc_mc_bldc_f32_t empty = {0};
@@ -276,6 +284,15 @@ static dpc_f32_t dpc_priv_bl_closed_duty(dpc_mc_bldc_f32_t *bldc, dpc_f32_t omeg
     return duty;
 }
 
+/**
+ * @brief BLDC 六步方波高频控制步进（PWM ISR 主入口）。
+ * @details 完成母线/过流保护检测，霍尔模式执行防高速反转六步查表换相，
+ *          无感模式执行 ALIGN -> RAMP -> CLOSED 反电势过零 30° 延时换相，
+ *          串联速度/母线电流双环输出六管门控掩码 gate_mask 与 PWM 占空比。
+ * @param[in,out] bldc BLDC 控制实例指针。
+ * @param[in]     in   当拍采样与速度指令输入指针。
+ * @param[out]    out  当拍占空比、门控掩码、换相步与故障字输出指针。
+ */
 void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32_t *in, dpc_mc_bldc_out_f32_t *out)
 {
     static const dpc_mc_bldc_out_f32_t off = {0};
@@ -501,6 +518,12 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
     out->faults       = 0u;
 }
 
+/**
+ * @brief 清除 BLDC 控制器故障锁存并复位内部状态。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] bldc BLDC 控制实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_bldc_clear_f32(dpc_mc_bldc_f32_t *bldc)
 {
     if (bldc == NULL)

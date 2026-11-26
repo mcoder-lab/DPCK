@@ -11,12 +11,9 @@
  */
 #include "L3/app/power/dcac/dpc_grid_tie_f32.h"
 #include "L0/core/dpc_finite.h"
-
-/* ============================================================================
- * 1. 参数校验、初始化与复位
- * ============================================================================ */
 #include <stddef.h>
 
+/* 内部辅助：校验三相并网逆变器全部浮点配置参数有限性。 */
 static uint32_t dpc_priv_grid_finite(const dpc_grid_tie_cfg_f32_t *cfg)
 {
     return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->grid_nominal) &&
@@ -28,6 +25,13 @@ static uint32_t dpc_priv_grid_finite(const dpc_grid_tie_cfg_f32_t *cfg)
                       dpc_isfinite_f32(cfg->duty_guard) && dpc_isfinite_f32(cfg->lock_tol));
 }
 
+/** @brief 初始化三相 LCL 并网逆变器（SRF-PLL、dq 电流 PI、LVRT/HVRT 穿越与有源阻尼）。
+ *  @details 预计算 1/grid_nominal 与每拍参考步进 ref_step；校验母线满足 >=1.8*Un；失败清零实例。
+ *  @param[out] grid 三相并网逆变器实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（含额定网压峰值、过流/阻尼/无功穿越系数、PLL 与 dq PI）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用。
+ */
 dpc_status_t dpc_grid_tie_init_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_cfg_f32_t *cfg)
 {
     if (grid == NULL)
@@ -91,10 +95,7 @@ static void dpc_priv_grid_reset(dpc_grid_tie_f32_t *grid)
     grid->pll.omega = grid->pll.omega_nom;
 }
 
-/* ============================================================================
- * 2. 电网/母线/过流保护与 SRF-PLL + LVRT/HVRT + LCL 有源阻尼核心步进
- * ============================================================================ */
-
+/* 内部辅助：校验采样/互锁/电网有效及相电压、并网电流、LCL 电容电流与直流母线边界。 */
 static uint32_t dpc_priv_grid_sample(const dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->grid_valid != 1u) || (in->interlock_ok != 1u) ||
@@ -300,10 +301,17 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     }
 }
 
-/* ============================================================================
- * 3. 对外快环入口与故障清除
- * ============================================================================ */
-
+/** @brief 三相 LCL 并网逆变器快环单拍执行（电网幅值监测 + SRF-PLL + LVRT/HVRT + SVPWM）。
+ *  @details
+ *    阶段 1：安全封波初始化、校验输入/母线/相电流/电容电流及网压幅值窗 [grid_min, grid_max]；
+ *    阶段 2：运行 SRF-PLL 与失锁滞回防抖（避免 LVRT 相角跳变误脱网）；未锁定期间清内环封波；
+ *    阶段 3：电网跌落(<0.9Un)/骤升(>1.1Un) 无功优先，按欧氏圆 sqrt(I_lim^2 - Iq^2) 分配有功；
+ *    阶段 4：执行 dq 解耦 + 电容电流有源阻尼 + 电压圆方向抗饱和 + SVPWM，并输出瞬时 P/Q。
+ *  @param[in,out] grid 已初始化的并网逆变器实例（单写者）。
+ *  @param[in]     in   本拍三相网压、并网电流、LCL 电容电流、母线电压与 dq 电流指令。
+ *  @param[out]    out  完全覆写的三相占空比、锁相状态、穿越模式、P/Q 功率、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；并网继电器合闸与孤岛检测须由外部并网保护模块配合。
+ */
 void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in, dpc_grid_tie_out_f32_t *out)
 {
     if (out == NULL)
@@ -359,6 +367,11 @@ void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_
     out->faults = grid->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除并网逆变器故障锁存并复位 PLL 与 dq 内环。
+ *  @param[in,out] grid 已初始化的并网逆变器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_grid_tie_clear_f32(dpc_grid_tie_f32_t *grid)
 {
     if (grid == NULL)

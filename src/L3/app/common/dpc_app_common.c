@@ -8,10 +8,12 @@
  */
 #include "L3/app/common/dpc_app_common.h"
 
-/* ============================================================================
- * 1. 生命周期实例初始化
- * ============================================================================ */
-
+/** @brief 初始化 L3 统一生命周期状态机实例。
+ *  @details 将实例清零后置入 IDLE 空闲态（禁止发波）并标记 ready=1，保证启动前绝不残留历史故障。
+ *  @param[out] lc 生命周期实例指针（不可为 NULL）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针。
+ *  @note 初始化阶段调用，非中断热路径。
+ */
 dpc_status_t dpc_app_lifecycle_init(dpc_app_lifecycle_t *lc)
 {
     if (lc == NULL)
@@ -25,10 +27,17 @@ dpc_status_t dpc_app_lifecycle_init(dpc_app_lifecycle_t *lc)
     return DPC_OK;
 }
 
-/* ============================================================================
- * 2. 单拍状态机迁移与故障安全复归
- * ============================================================================ */
-
+/** @brief 推进一拍统一生命周期状态机并执行故障锁存与安全复归仲裁。
+ *  @details
+ *    阶段 1：按位或锁存本拍活跃故障，任何非零故障强制拉入 FAULT 封波；
+ *    阶段 2：处于 FAULT 时，仅当 enable==0、clear_fault!=0 且当前无活跃故障源才允许清故障回 IDLE；
+ *    阶段 3：无故障时按 IDLE -> INIT(预充禁发波) -> SOFTSTART -> RUN -> STOPPING -> IDLE 流转；
+ *    阶段 4：切态清零驻留计数 ticks_in_state，同态饱和自增供上层超时监控。
+ *  @param[in,out] lc 已初始化的生命周期实例。
+ *  @param[in]     in 本拍使能、阶段完成标志、清故障请求与活跃故障掩码。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化。
+ *  @note 建议在固定周期慢环/序控节拍（如 1 kHz）调用，单写者访问。
+ */
 dpc_status_t dpc_app_lifecycle_step(dpc_app_lifecycle_t *lc, const dpc_app_lifecycle_in_t *in)
 {
     if ((lc == NULL) || (in == NULL))
@@ -129,10 +138,11 @@ dpc_status_t dpc_app_lifecycle_step(dpc_app_lifecycle_t *lc, const dpc_app_lifec
     return DPC_OK;
 }
 
-/* ============================================================================
- * 3. 状态可读名称映射（供日志与上位机遥测使用）
- * ============================================================================ */
-
+/** @brief 将生命周期状态枚举值映射为静态只读英文名称字符串。
+ *  @param[in] state 生命周期状态码（DPC_APP_STATE_*）。
+ *  @return 只读常量字符串（如 "IDLE"、"RUN"、"FAULT"，非法值返回 "UNKNOWN"）。
+ *  @note 纯只读可重入函数，供串口日志与上位机遥测显示。
+ */
 const char *dpc_app_state_name(uint16_t state)
 {
     switch (state)
