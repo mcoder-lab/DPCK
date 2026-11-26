@@ -66,7 +66,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪、常用参数快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、**15 套可选框架示例模板**（由 `examples/catalog.json` 单点驱动，支持缺失依赖一键补齐及 CLI `--export --example <id> --auto-deps`）、本机工具链检测与多平台工程导出整合为三步向导，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
+告别冗长的命令行和手工整理文件清单。**DPCK Studio** 提供左右双栏工作台界面，整合 Kconfig `guiconfig` 图形裁剪、快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、**30 套可选框架与电源/电机拓扑示例**（由 `examples/catalog.json` 单点驱动，完整覆盖 LLC / Buck / 交错 Buck / FSBB / PSFB / DAB / Boost·图腾柱·Vienna PFC / 逆变并网 / VSG / 电机伺服等全部 24 个 L3 拓扑，支持分类搜索与依赖一键补齐）、**已有工程无损增量更新**（修改 Kconfig 后只刷新 `dpck/` 与构建清单，绝不覆盖用户 `src/` 业务代码）以及常驻已选模块/头文件预览，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**，导入即编。
 
 <p align="center">
   <picture>
@@ -208,12 +208,11 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 
 ---
 
-## 联系作者、参与贡献与开源协议
+## 参与贡献与开源协议
 
 欢迎提交 Issue、Pull Request，也欢迎电力电子与电机控制同行交流合作！贡献前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-- **微信**：`13279456217`（技术交流、芯片移植与合作咨询）
-- **邮箱**：[271604202@qq.com](mailto:271604202@qq.com)
-- **问题反馈**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **问题反馈与交流**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **安全漏洞上报**：详见 [SECURITY.md](SECURITY.md)
 
 本项目基于 [Apache License 2.0](LICENSE) 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

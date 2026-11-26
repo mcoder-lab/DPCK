@@ -631,6 +631,16 @@ set(DPCK_SOURCES
 """
 
 
+DPCK_MANAGED_SOURCES_BEGIN = "# >>> DPCK_MANAGED_SOURCES_BEGIN (由 DPCK Studio 自动维护，无损更新时将自动刷新此区块)"
+DPCK_MANAGED_SOURCES_END = "# <<< DPCK_MANAGED_SOURCES_END"
+
+
+def render_cmake_managed_sources_block(cpu_sources: Iterable[str]) -> str:
+    """Render the managed DPCK_SOURCES block embedded in generated CMakeLists.txt."""
+    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    return f"{DPCK_MANAGED_SOURCES_BEGIN}\nset(DPCK_SOURCES\n{src_lines}\n)\n{DPCK_MANAGED_SOURCES_END}"
+
+
 def render_stm32_cmakelists(
     project_name: str,
     cpu_sources: Iterable[str],
@@ -640,7 +650,7 @@ def render_stm32_cmakelists(
 ) -> str:
     """Generate a standalone & embeddable CMakeLists.txt for STM32 / ARM Cortex-M."""
     flags, _, desc = cortex_m_compiler_flags(cortex_m_core)
-    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    managed_block = render_cmake_managed_sources_block(cpu_sources)
     starter_block = ""
     if include_starter:
         starter_block = f"""
@@ -657,9 +667,7 @@ target_compile_options({project_name}_app PRIVATE -Wall -Wextra -fno-math-errno 
 cmake_minimum_required(VERSION 3.20)
 project({project_name} C)
 
-set(DPCK_SOURCES
-{src_lines}
-)
+{managed_block}
 
 add_library(dpck STATIC ${{DPCK_SOURCES}})
 add_library(dpck::dpck ALIAS dpck)
@@ -835,7 +843,7 @@ def render_host_cmakelists(
     include_starter: bool,
 ) -> str:
     """Generate a standalone CMakeLists.txt with zero external repo path dependencies."""
-    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    managed_block = render_cmake_managed_sources_block(cpu_sources)
     app_block = ""
     if include_starter:
         app_block = f"""
@@ -850,9 +858,7 @@ set_target_properties({project_name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRE
 cmake_minimum_required(VERSION 3.20)
 project({project_name} C)
 
-set(DPCK_SOURCES
-{src_lines}
-)
+{managed_block}
 
 add_library(dpck STATIC ${{DPCK_SOURCES}})
 target_include_directories(dpck PUBLIC "${{CMAKE_CURRENT_SOURCE_DIR}}/dpck/include")

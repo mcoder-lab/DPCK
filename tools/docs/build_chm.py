@@ -1126,7 +1126,7 @@ def main():
       <tr><td><strong>2. 库里有哪些模块与开关？</strong></td><td><a href="md/docs/manual/02_modules_catalog.html">2. 模块功能全览（L0-L3）</a>（按 Kconfig 分类速查全部 {total_cnt} 个模块与依赖）</td></tr>
       <tr><td><strong>3. 怎么配置并集成到工程？</strong></td><td><a href="md/docs/manual/03_configuration_and_integration.html">3. 配置裁剪与工程集成</a>（DPCK Studio 选示例一键导出 / Kconfig 裁剪 / 四大平台集成）</td></tr>
       <tr><td><strong>4. 怎么写 C 代码调用？</strong></td><td><a href="md/docs/manual/04_usage_examples.html">4. C 语言编程实战与示例</a>（PI / 同步 Buck / 编码器 FOC / 无锁调参+触发录波完整范例）</td></tr>
-      <tr><td><strong>5. 有现成示例工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（9 套完整工程、15 套 Studio 可选示例与示波/Bode 上位机）</td></tr>
+      <tr><td><strong>5. 有现成示例工程与调试工具吗？</strong></td><td><a href="md/docs/manual/05_examples_and_debug_tools.html">5. 端到端示例工程与调试工具</a>（9 套完整工程、{ex_cnt} 套 Studio 可选拓扑示例与示波/Bode 上位机）</td></tr>
       <tr><td><strong>6. 每个算法原理与参数怎么整定？</strong></td><td><a href="md/docs/manual/06_l1_l2_algorithm_reference.html">6. L1/L2 核心算法原理与整定详解</a> · <a href="md/docs/manual/07_l3_application_reference.html">7. L3 电源/新能源/电机应用控制详解</a></td></tr>
       <tr><td><strong>7. 性能开销与 CPU 周期预算？</strong></td><td><a href="md/docs/manual/08_performance_benchmarks.html">9. 性能基准与 CPU 周期预算</a>（23 个热路径 <code>libm</code> vs 内联 <code>POLY</code> 实测对比）</td></tr>
     </table>

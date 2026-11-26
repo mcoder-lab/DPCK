@@ -63,4 +63,4 @@
 
 - **仓库规范**：[模块扩展审查清单](verification/extension_checklist.md) · [设计决策 D1–D14](spec/DPCK_Decisions.md) · [C99 编码与注释规范](spec/DPCK_Coding_Standard.md) · [Kconfig 配置体系规范](spec/DPCK_Kconfig.md)
 - **GitHub 仓库**：[源码主页](https://github.com/mcoder-lab/DPCK) · [Releases 下载](https://github.com/mcoder-lab/DPCK/releases) · [更新日志 (CHANGELOG)](https://github.com/mcoder-lab/DPCK/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/mcoder-lab/DPCK/blob/main/CONTRIBUTING.md) · [安全策略](https://github.com/mcoder-lab/DPCK/blob/main/SECURITY.md)
-- **联系作者**：微信 `13279456217` · 邮箱 [271604202@qq.com](mailto:271604202@qq.com)
+- **社区与反馈**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues) · [安全策略 (SECURITY)](https://github.com/mcoder-lab/DPCK/blob/main/SECURITY.md)

@@ -4,14 +4,14 @@
 
 | Version | Supported |
 |---|---|
-| `1.5.x` | Yes |
-| `< 1.5.0` | Upgrade to latest `1.5.x` |
+| `2.0.x` | Yes |
+| `< 2.0.0` | Upgrade to latest `2.0.x` |
 
 ## Reporting a Vulnerability or Safety-Critical Numerical Defect
 
 If you discover a numerical defect (e.g., unhandled overflow, NaN/Inf propagation, memory corruption, or fault-latch bypass) or a security issue in the Python tooling / exporters, please report it privately before opening a public issue:
 
-- **Email**: `271604202@qq.com`
+- **GitHub Security Advisories**: Use the repository's **Security → Advisories → Report a vulnerability** workflow on GitHub (`https://github.com/mcoder-lab/DPCK/security/advisories`).
 - Please include the affected module/file, DPCK version or commit SHA, target platform/compiler, and a minimal reproduction test case.
 
 We aim to acknowledge reports within 3 business days and provide a fix or mitigation plan promptly.

@@ -34,8 +34,8 @@
     {
       "id": "buck_sim",
       "name": "同步 Buck 闭环 + 触发录波 + FRA 扫频",
-      "category": "电源 / DC-DC",
-      "description": "48V->12V 同步 Buck 电压/平均电流闭环，Host 端附带 FRA 扫频与上位机 .dpck 波形导出，嵌入式端生成快环 ISR 骨架。",
+      "category": "DC-DC 电源",
+      "description": "48V->12V 同步 Buck 电压/平均电流双环（支持预偏置无冲击软启），Host 端附带 FRA 扫频与上位机 .dpck 波形导出。",
       "required_symbols": [
         "APP_BUCK",
         "MOD_SCOPE",
@@ -47,9 +47,204 @@
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
+      "id": "llc",
+      "name": "半桥 LLC 谐振变换器（PFM 变频 + 轻载 Burst）",
+      "category": "DC-DC 电源",
+      "description": "400V->48V 隔离半桥 LLC：高频感性区安全软启动、PFM 变频稳压、最小频率下限保护与轻载间歇 Burst 节能。",
+      "required_symbols": [
+        "APP_LLC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "llc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "buck_il",
+      "name": "多相交错并联 Buck（3 相均流 + 轻载切相）",
+      "category": "DC-DC 电源",
+      "description": "48V->12V 2~4 相交错 Buck：公共电压外环、每相独立平均电流均流内环与轻载动态切相/加相。",
+      "required_symbols": [
+        "APP_BUCK_IL"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "buck_il",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "fsbb",
+      "name": "四开关升降压 FSBB（Buck / Buck-Boost / Boost 三区）",
+      "category": "DC-DC 电源",
+      "description": "宽输入 10~60V 稳压 24V 四开关升降压：三区平滑重叠过渡与平均电流双环控制，无模式切跳冲击。",
+      "required_symbols": [
+        "APP_FSBB"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "fsbb",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "psfb",
+      "name": "移相全桥隔离 DC-DC（PSFB + 轻载 Burst）",
+      "category": "DC-DC 电源",
+      "description": "400V->48V 移相全桥：滞后臂移相双环稳压、预偏置软启、轻载 Burst 门控与原副边过流保护。",
+      "required_symbols": [
+        "APP_PSFB"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "psfb",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "dab_sps",
+      "name": "双有源桥 DAB 单移相（SPS）闭环稳压",
+      "category": "DC-DC 电源",
+      "description": "48V<->44V 隔离双向双有源桥单移相控制：外移相角 PI 电压闭环、软启动与原副边安全互锁。",
+      "required_symbols": [
+        "APP_DAB_SPS"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "dab_sps",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "dab_eps",
+      "name": "双有源桥 DAB 扩展移相（EPS）回流优化",
+      "category": "DC-DC 电源",
+      "description": "在 SPS 安全电压闭环基础上叠加原边桥臂内移相（EPS），降低轻载回流功率与导通损耗。",
+      "required_symbols": [
+        "APP_DAB_EPS"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "dab_eps",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "boost_pfc",
+      "name": "单相桥式 Boost PFC 整流器（220Vac -> 400Vdc）",
+      "category": "PFC 整流",
+      "description": "SOGI-PLL 网压锁相 + 分频母线电压外环 + 单位功率因数平均电流内环 + 交流过零限幅。",
+      "required_symbols": [
+        "APP_BOOST_PFC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "boost_pfc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "totem_pfc",
+      "name": "单相图腾柱无桥 PFC（过零消隐 + 工频臂换向）",
+      "category": "PFC 整流",
+      "description": "高效率 SiC/GaN 无桥图腾柱 PFC：复用 Boost PFC 双环，内置工频过零消隐状态机与正负半周低频臂安全许可。",
+      "required_symbols": [
+        "APP_TOTEM_PFC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "totem_pfc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "vienna_pfc",
+      "name": "三相三电平 Vienna PFC 整流器",
+      "category": "PFC 整流",
+      "description": "SRF-PLL 锁相 + 720V 总母线外环 + 分裂母线中点电位平衡零序注入 + dq 解耦电流内环。",
+      "required_symbols": [
+        "APP_VIENNA_PFC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "vienna_pfc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "inv_1ph",
+      "name": "单相全桥逆变器（离网 PR 双环 / 并网 SOGI-PLL）",
+      "category": "DC-AC 逆变/并网",
+      "description": "单相全桥 SPWM 逆变器：离网 50Hz 准谐振 PR 电压/电流双环建压与并网 SOGI-PLL 同步电流控制。",
+      "required_symbols": [
+        "APP_INV_1PH"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "inv_1ph",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "grid_tie",
+      "name": "三相并网逆变器（SRF-PLL + LVRT + LCL 阻尼）",
+      "category": "DC-AC 逆变/并网",
+      "description": "三相两电平并网电流控制，含 SRF-PLL、dq 解耦、LCL 电容电流有源阻尼与电网低穿无功支撑。",
+      "required_symbols": [
+        "APP_GRID_TIE"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "grid_tie",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "vsg_pcs",
+      "name": "三相构网型储能 PCS（VSG + 虚拟阻抗 + 预同步）",
+      "category": "DC-AC 逆变/并网",
+      "description": "虚拟同步机（VSG）P-f / Q-V 下垂、虚拟阻抗限流、DSOGI-PLL 离并网无缝预同步切换。",
+      "required_symbols": [
+        "APP_VSG_PCS"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "vsg_pcs",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "mppt",
+      "name": "光伏 MPPT 最大功率点追踪（P&O / INC + 限功率）",
+      "category": "新能源/储能",
+      "description": "支持扰动观察（P&O）、变步长电导增量（INC）、局部遮挡全局扫描与调度限功率平滑回退。",
+      "required_symbols": [
+        "APP_MPPT"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mppt",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "energy_charger",
+      "name": "多段电池充电器管理（Trickle→CC→CV→Float）",
+      "category": "新能源/储能",
+      "description": "五阶段充电状态机、温度电压补偿、高温功率降额与 Wh/Ah 累计计量。",
+      "required_symbols": [
+        "APP_CHARGER"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "charger",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "bidir_dcdc",
+      "name": "双向同步 Buck/Boost 储能 DC-DC（无扰过零充放电）",
+      "category": "新能源/储能",
+      "description": "400V<->48V 储能双向 DC-DC：单连续占空比充放电无扰过零切换、恒流/高压稳压/低压稳压三模式与功率限幅。",
+      "required_symbols": [
+        "APP_BIDIR_DCDC"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "bidir_dcdc",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
       "id": "foc_dual_loop",
       "name": "编码器 PMSM FOC 双环（含 FSM / Shadow / Scope）",
-      "category": "电机 / 伺服",
+      "category": "电机/伺服",
       "description": "增量编码器 PMSM 速度/电流双环 FOC，串联 FSM 状态机、RateDiv 慢环分频、ParamShadow 无锁调速与触发录波。",
       "required_symbols": [
         "APP_MC_FOC",
@@ -64,48 +259,22 @@
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
-      "id": "vienna_pfc",
-      "name": "三相三电平 Vienna PFC 整流器",
-      "category": "PFC / 逆变并网",
-      "description": "SRF-PLL 锁相 + 总母线电压外环 + 分裂母线中点电位平衡零序注入 + dq 解耦电流内环。",
+      "id": "mc_hall",
+      "name": "三路霍尔有感 PMSM FOC（含静止超时重起动）",
+      "category": "电机/伺服",
+      "description": "120° 三路霍尔边沿测速与扇区内角度插值预测 + PMSM 速度/电流双环 FOC。",
       "required_symbols": [
-        "APP_VIENNA_PFC"
+        "APP_MC_HALL"
       ],
       "host_source": null,
       "needs_dbg_proto": false,
-      "embedded_profile": "vienna_pfc",
-      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
-    },
-    {
-      "id": "grid_tie",
-      "name": "三相并网逆变器（SRF-PLL + LVRT + LCL 阻尼）",
-      "category": "PFC / 逆变并网",
-      "description": "三相两电平并网电流控制，含 SRF-PLL、dq 解耦、LCL 电容电流有源阻尼与电网低穿无功支撑。",
-      "required_symbols": [
-        "APP_GRID_TIE"
-      ],
-      "host_source": null,
-      "needs_dbg_proto": false,
-      "embedded_profile": "grid_tie",
-      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
-    },
-    {
-      "id": "vsg_pcs",
-      "name": "三相构网型储能 PCS（VSG + 虚拟阻抗 + 预同步）",
-      "category": "PFC / 逆变并网",
-      "description": "虚拟同步机（VSG）P-f / Q-V 下垂、虚拟阻抗限流、DSOGI-PLL 离并网无缝预同步切换。",
-      "required_symbols": [
-        "APP_VSG_PCS"
-      ],
-      "host_source": null,
-      "needs_dbg_proto": false,
-      "embedded_profile": "vsg_pcs",
+      "embedded_profile": "mc_hall",
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
       "id": "mc_smo",
       "name": "PMSM 滑模观测器（SMO）无感 FOC",
-      "category": "电机 / 伺服",
+      "category": "电机/伺服",
       "description": "ALIGN 预对齐 -> I/f 恒流爬坡 -> SMO 反电势锁相无扰切闭环四态无感控制。",
       "required_symbols": [
         "APP_MC_SMO"
@@ -116,9 +285,35 @@
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
+      "id": "mc_mtpa_fw",
+      "name": "凸极 IPMSM MTPA 与电压圆闭环弱磁扩速",
+      "category": "电机/伺服",
+      "description": "解析 MTPA 磁阻转矩最优分配 + 电压外环弱磁扩速 + 双模过调制 SVPWM。",
+      "required_symbols": [
+        "APP_MC_MTPA_FW"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mc_mtpa_fw",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
+      "id": "mc_hfi",
+      "name": "高频方波注入（HFI）零低速无感 + SMO 融合",
+      "category": "电机/伺服",
+      "description": "零/低速脉振方波注入解调 + 磁极 N/S 极性辨识 + 中高速 SMO 速度加权平滑融合。",
+      "required_symbols": [
+        "APP_MC_HFI"
+      ],
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "embedded_profile": "mc_hfi",
+      "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
+    },
+    {
       "id": "mc_servo",
       "name": "工业三环位置伺服（S 曲线 + 双陷波 + 无扰切模）",
-      "category": "电机 / 伺服",
+      "category": "电机/伺服",
       "description": "位置/速度/转矩三环伺服，支持 S 曲线规划、速度/加速度前馈、双机械谐振陷波与运行期无扰切模。",
       "required_symbols": [
         "APP_MC_SERVO"
@@ -131,7 +326,7 @@
     {
       "id": "mc_bldc",
       "name": "BLDC 六步方波驱动（霍尔 / 反电势过零无感）",
-      "category": "电机 / 伺服",
+      "category": "电机/伺服",
       "description": "支持霍尔查表六步换相（含高速防反转）与反电势过零（ZCD）30° 无感换相 + 速度/母线电流双环。",
       "required_symbols": [
         "APP_MC_BLDC"
@@ -142,22 +337,22 @@
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
-      "id": "energy_charger",
-      "name": "多段电池充电器管理（Trickle→CC→CV→Float）",
-      "category": "新能源 / 储能",
-      "description": "五阶段充电状态机、温度电压补偿、高温功率降额与 Wh/Ah 累计计量。",
+      "id": "motor_id",
+      "name": "PMSM 离线参数辨识（Rs/Ld/Lq/ψf）与 PI 自整定",
+      "category": "电机/伺服",
+      "description": "分阶段自动辨识定子电阻、dq 电感与永磁磁链，并按目标带宽一键输出 dq 电流环 PI 整定参数。",
       "required_symbols": [
-        "APP_CHARGER"
+        "APP_MOTOR_ID"
       ],
       "host_source": null,
       "needs_dbg_proto": false,
-      "embedded_profile": "charger",
+      "embedded_profile": "motor_id",
       "platforms": ["host", "cortex_m", "f2837xs", "zynq7000"]
     },
     {
       "id": "dcdc_suite",
       "name": "DC-DC 全 7 拓扑闭环仿真套件（Host）",
-      "category": "电源 / DC-DC",
+      "category": "综合仿真套件",
       "description": "一次性运行验证 Buck（含预偏置启动）、交错 Buck、FSBB、PSFB、DAB SPS/EPS 与 LLC 全部 7 个 DC-DC 模块。",
       "required_symbols": [
         "APP_BUCK",
@@ -176,7 +371,7 @@
     {
       "id": "pfc_dcac_suite",
       "name": "PFC & DC-AC 全 6 拓扑闭环仿真套件（Host）",
-      "category": "PFC / 逆变并网",
+      "category": "综合仿真套件",
       "description": "一次性运行验证 Boost PFC、图腾柱 PFC、Vienna PFC、三相并网（LVRT）、单相逆变与构网 VSG PCS。",
       "required_symbols": [
         "APP_BOOST_PFC",
@@ -194,7 +389,7 @@
     {
       "id": "energy_suite",
       "name": "新能源 & 储能全 3 拓扑仿真套件（Host）",
-      "category": "新能源 / 储能",
+      "category": "综合仿真套件",
       "description": "一次性运行验证光伏 MPPT（含限功率回退）、多段电池充电器与双向同步 Buck/Boost DC-DC。",
       "required_symbols": [
         "APP_MPPT",
@@ -209,7 +404,7 @@
     {
       "id": "motor_suite",
       "name": "电机/伺服/BLDC/辨识全 11 模块仿真套件（Host）",
-      "category": "电机 / 伺服",
+      "category": "综合仿真套件",
       "description": "一次性运行验证编码器/霍尔/SMO/MTPA-FW/HFI FOC、三环伺服、BLDC 与离线参数辨识+自动整定。",
       "required_symbols": [
         "APP_MC_FOC",

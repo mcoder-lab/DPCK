@@ -18,10 +18,11 @@
 | `examples/host_energy_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 3 个 L3 新能源与储能拓扑套件**：`APP_MPPT`（INC 寻峰+限功率回退）、`APP_CHARGER`（TRICKLE→CC→CV→FLOAT 全流程）、`APP_BIDIR_DCDC`（充放电无扰过零） |
 | `examples/host_motor_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 11 个 L3 电机/传感/伺服/辨识模块套件**：`MOD_ENC_INC`、`MOD_HALL`（停转超时无锁死重启）、`MOD_FOC_CURRENT`、`APP_MC_FOC`、`APP_MC_HALL`、`APP_MC_SMO`（ALIGN→I/f→CLOSED）、`APP_MC_MTPA_FW`、`APP_MC_HFI`、`APP_MC_SERVO`、`APP_MC_BLDC`、`APP_MOTOR_ID` |
 
-> **按需生成指定示例工程（DPCK Studio & CLI）**：所有框架示例已统一登记在 `examples/catalog.json` 中（共 15 套，覆盖通用框架、电源、新能源与电机伺服）。在 **DPCK Studio 步骤 3** 的「工程示例」下拉框中可直接选择任意示例（若当前 Kconfig 缺少依赖模块，点击「一键补齐依赖」即可自动勾选），导出的 Host / STM32 / CCS / Vitis 工程即为该示例的可编译工程；也可通过命令行执行：
+> **按需生成指定拓扑示例 & 无损更新（DPCK Studio & CLI）**：所有框架与单拓扑示例已统一登记在 `examples/catalog.json` 中（共 **30 套**，覆盖全部 16 个电源/新能源拓扑与 8 个电机/伺服拓扑，如 `llc`、`boost_pfc`、`totem_pfc`、`buck_il`、`fsbb`、`psfb`、`dab_sps`、`dab_eps`、`vienna_pfc`、`inv_1ph`、`grid_tie`、`vsg_pcs`、`mppt`、`bidir_dcdc` 等）。在 **DPCK Studio** 右侧「工程示例」工作台按分类或关键字勾选即可导出，后续修改配置可一键无损更新已有工程；命令行同样支持：
 > ```sh
 > PYTHONPATH=tools python -m dpck_tools.studio --list-examples
-> PYTHONPATH=tools python -m dpck_tools.studio --export -c configs/host_sim_defconfig -k host_cmake -n my_vienna -o build/my_vienna -e vienna_pfc --auto-deps --verify
+> PYTHONPATH=tools python -m dpck_tools.studio --export -c configs/host_sim_defconfig -k host_cmake -n my_llc -o build/my_llc -e llc --auto-deps --verify
+> PYTHONPATH=tools python -m dpck_tools.studio --update build/my_llc -c configs/host_all_defconfig --verify
 > ```
 
 ---

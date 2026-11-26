@@ -546,6 +546,108 @@ class StudioExporterTests(unittest.TestCase):
             )
             self.assertIn("dpc_mc_servo_fast_step_f32", (out_z / "src" / "main.c").read_text(encoding="utf-8"))
 
+    def test_power_topologies_llc_and_boost_pfc_compile_run(self):
+        from dpck_tools.studio.exporters import _can_run_exe
+
+        can_compile = bool(_can_run_exe("cmake") and _can_run_exe("gcc") and _can_run_exe("mingw32-make"))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            for ex_id, expected_sym in (("llc", "dpc_llc_fast_step_f32"), ("boost_pfc", "dpc_boost_pfc_fast_step_f32")):
+                sess = StudioSession(tmp_path / f"sess_{ex_id}")
+                sess.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+                out_dir = tmp_path / f"proj_{ex_id}"
+                res = export_project(
+                    sess,
+                    ExportRequest(
+                        export_kind="host_cmake",
+                        project_name=f"demo_{ex_id}",
+                        output_dir=out_dir,
+                        example_id=ex_id,
+                        auto_enable_deps=True,
+                        verify_build=can_compile,
+                    ),
+                )
+                self.assertIn(expected_sym, (out_dir / "src" / "main.c").read_text(encoding="utf-8"))
+                self.assertTrue((out_dir / ".dpck_project.json").is_file())
+                if can_compile:
+                    self.assertTrue(res.verified)
+
+    def test_lossless_update_preserves_user_code_and_syncs_config(self):
+        from dpck_tools.studio.exporters import _can_run_exe
+        from dpck_tools.studio.updater import inspect_existing_project, update_existing_project
+
+        can_compile = bool(_can_run_exe("cmake") and _can_run_exe("gcc") and _can_run_exe("mingw32-make"))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            # 1. Host CMake: export LLC -> edit user main.c & CMakeLists.txt -> enable MOD_NOTCH -> lossless update!
+            sess_h = StudioSession(tmp_path / "sess_h")
+            sess_h.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+            proj_h = tmp_path / "my_llc"
+            export_project(
+                sess_h,
+                ExportRequest(
+                    export_kind="host_cmake",
+                    project_name="my_llc",
+                    output_dir=proj_h,
+                    example_id="llc",
+                    auto_enable_deps=True,
+                ),
+            )
+            main_c = proj_h / "src" / "main.c"
+            user_marker = "/* USER_CUSTOM_BOARD_CODE_DO_NOT_OVERWRITE */\n"
+            main_c.write_text(user_marker + main_c.read_text(encoding="utf-8"), encoding="utf-8")
+            cm_path = proj_h / "CMakeLists.txt"
+            cm_custom = "\n# USER_CUSTOM_CMAKE_LINE\n"
+            cm_path.write_text(cm_path.read_text(encoding="utf-8") + cm_custom, encoding="utf-8")
+
+            info_h = inspect_existing_project(proj_h)
+            self.assertEqual(info_h.export_kind, "host_cmake")
+            self.assertIn("src/main.c", info_h.preserved_user_files)
+
+            sess_h.apply_symbol_overrides({"MOD_NOTCH": "y"})
+            upd_h = update_existing_project(sess_h, proj_h, verify_build=can_compile)
+            self.assertIn("src/L2/ctrl/controller/dpc_notch_f32.c", upd_h.added_sources)
+            self.assertTrue(main_c.read_text(encoding="utf-8").startswith(user_marker))
+            self.assertIn("# USER_CUSTOM_CMAKE_LINE", cm_path.read_text(encoding="utf-8"))
+            self.assertIn("dpc_notch_f32.c", cm_path.read_text(encoding="utf-8"))
+            self.assertIn("#define DPC_CFG_MOD_NOTCH 1", (proj_h / "dpck/include/L0/core/dpc_autoconf.h").read_text(encoding="utf-8"))
+            if can_compile:
+                self.assertTrue(upd_h.verified)
+
+            # 2. STM32 CMake: lossless update + legacy fallback (no .dpck_project.json) + platform mismatch guard!
+            sess_cm = StudioSession(tmp_path / "sess_cm")
+            sess_cm.load_config_file(ROOT / "configs" / "cortex_m4f_defconfig")
+            proj_cm = tmp_path / "my_stm32"
+            export_project(
+                sess_cm,
+                ExportRequest(
+                    export_kind="stm32_cmake",
+                    project_name="my_stm32",
+                    output_dir=proj_cm,
+                    example_id="boost_pfc",
+                    auto_enable_deps=True,
+                ),
+            )
+            app_c = proj_cm / "src" / "dpck_stm32_app.c"
+            app_c.write_text(user_marker + app_c.read_text(encoding="utf-8"), encoding="utf-8")
+            user_extra = proj_cm / "src" / "my_board_adc.c"
+            user_extra.write_text("/* board adc */\n", encoding="utf-8")
+            # Remove .dpck_project.json to prove legacy auto-detection works too!
+            (proj_cm / ".dpck_project.json").unlink()
+
+            sess_cm.apply_symbol_overrides({"CORTEX_M_M7F_DP": "y", "ENABLE_F64": "y"})
+            upd_cm = update_existing_project(sess_cm, proj_cm)
+            self.assertTrue(app_c.read_text(encoding="utf-8").startswith(user_marker))
+            self.assertTrue(user_extra.is_file())
+            self.assertIn("my_board_adc.c", " ".join(upd_cm.preserved_user_files))
+            self.assertIn("-mcpu=cortex-m7", (proj_cm / "cmake/arm-cortex-m.cmake").read_text(encoding="utf-8"))
+            self.assertTrue((proj_cm / ".dpck_project.json").is_file())
+
+            # Updating STM32 project with a Host session must raise ValueError!
+            with self.assertRaises(ValueError):
+                update_existing_project(sess_h, proj_cm)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,7 @@ from dpck_tools.studio.example_templates import (
     render_vitis_profile_main_c,
 )
 from dpck_tools.studio.session import ConfigSummary, ROOT, StudioSession
+from dpck_tools.studio.updater import write_project_metadata
 from dpck_tools.studio.templates import (
     ECLIPSE_UTF8_PROJECT_PREFS,
     ECLIPSE_UTF8_WORKSPACE_PREFS,
@@ -739,6 +740,15 @@ def _export_ccs(
             example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
         )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="ccs",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
@@ -844,6 +854,15 @@ def _export_vitis_workspace(
             example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
         )
         _write_utf8(dest / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            dest,
+            export_kind="vitis_ws",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir=f"{project_name}/src/dpck",
+        )
         log(verify_detail)
     except Exception:
         if dest.exists():
@@ -911,6 +930,15 @@ def _export_vitis_portable(
             example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
         )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="vitis_portable",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="src/dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -1007,6 +1035,15 @@ def _export_stm32_cmake(
             example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
         )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="stm32_cmake",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -1078,6 +1115,15 @@ def _export_host_cmake(
             example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
         )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="host_cmake",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -1111,6 +1157,15 @@ def _export_generic(
         headers = _copy_dpck_subset(session, summary, stage)
         guide_text = render_open_guide_zh("generic", project_name, summary, dest)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="generic",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir=".",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")

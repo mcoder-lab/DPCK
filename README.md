@@ -66,7 +66,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-No long CMake flags or manual source-file wrangling required. **DPCK Studio** wraps Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), **15 selectable framework example templates** (`examples/catalog.json`, with one-click missing-module auto-fill and CLI `--export --example <id> --auto-deps`), toolchain detection, and turnkey IDE exporters into a three-step desktop workflow with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
+No long CMake flags or manual source-file wrangling required. **DPCK Studio** provides a modern dual-pane Workbench wrapping Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), **30 selectable framework & power/motor example templates** (`examples/catalog.json`, covering all 24 L3 topologies individually with one-click missing-module auto-fill), **lossless in-place project updates** (refreshes `dpck/` & build manifests while preserving all user `src/` code), toolchain detection, and turnkey IDE exporters with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
 
 <p align="center">
   <picture>
@@ -208,12 +208,11 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 
 ---
 
-## Contributing, Contact & License
+## Contributing & License
 
 Contributions, bug reports, and new platform ports are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request.
 
-- **Email**: [271604202@qq.com](mailto:271604202@qq.com)
-- **WeChat**: `13279456217` *(technical exchange, custom silicon ports & collaboration)*
-- **Issues**: [GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **Issues & Discussions**: [GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **Security Reports**: See [SECURITY.md](SECURITY.md)
 
 Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution details.

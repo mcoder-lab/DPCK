@@ -21,7 +21,8 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="配合 --list-examples 按目标平台过滤",
     )
-    parser.add_argument("--export", action="store_true", help="命令行无头模式导出完整工程")
+    parser.add_argument("--export", action="store_true", help="命令行无头模式导出全新工程")
+    parser.add_argument("--update", type=Path, help="命令行无损更新已导出的 DPCK 工程目录（保留用户源码）")
     parser.add_argument("-c", "--config", type=Path, help="Kconfig defconfig 或 .config 文件路径")
     parser.add_argument(
         "-k",
@@ -88,6 +89,35 @@ def main(argv: list[str] | None = None) -> int:
 
         print("DPCK Studio ready.")
         return 0
+
+    if args.update is not None:
+        from dpck_tools.studio.session import StudioSession
+        from dpck_tools.studio.updater import inspect_existing_project, update_existing_project
+
+        session = StudioSession()
+        try:
+            info = inspect_existing_project(args.update)
+            cfg_to_load = args.config if args.config is not None else info.dotconfig_path
+            session.load_config_file(cfg_to_load)
+            res = update_existing_project(
+                session,
+                args.update,
+                verify_build=args.verify,
+                log=print,
+            )
+            print(
+                f"更新完成：{res.project_dir} "
+                f"(+{len(res.added_sources)} / -{len(res.removed_sources)} 源文件，"
+                f"保留 {len(res.preserved_user_files)} 个用户文件)"
+            )
+            if res.verify_detail:
+                print(f"验证结果：{res.verify_detail}")
+            return 0
+        except Exception as exc:
+            print(f"DPCK Studio update error: {exc}", file=sys.stderr)
+            return 1
+        finally:
+            session.cleanup()
 
     if args.export:
         if args.config is None or args.output is None:
