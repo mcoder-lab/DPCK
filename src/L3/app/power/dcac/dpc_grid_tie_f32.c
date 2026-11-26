@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_grid_tie_f32.c
- *  @brief 三相并网 PLL 运行许可、电流 PI 解耦、无功优先及 SVPWM。
+ *  @brief 三相 LCL 并网逆变器控制实现：SRF-PLL、LVRT/HVRT 无功优先、有源阻尼与 SVPWM。
+ *  @details
+ *    控制框图：
+ *      1. SRF-PLL 锁相（含失锁滞回防抖，保障 LVRT 瞬间相角跳变不误脱网）；
+ *      2. 故障穿越无功优先：电网跌落（<0.9Un）/骤升（>1.1Un）优先注入无功 iq，
+ *         有功电流容量按欧氏圆 Id_max = sqrt(I_lim^2 - Iq^2) 动态分配；
+ *      3. dq 解耦电流内环：v_dq = vg_dq + PI(i_ref - i) ∓ ωL*i_qd - R_damp*i_cap_dq，
+ *         超电压圆按轴同向抗饱和，归一化后送 SVPWM 输出三相占空比。
  */
 #include "L3/app/power/dcac/dpc_grid_tie_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、初始化与复位
+ * ============================================================================ */
 #include <stddef.h>
 
 static uint32_t dpc_priv_grid_finite(const dpc_grid_tie_cfg_f32_t *cfg)
@@ -68,15 +79,21 @@ dpc_status_t dpc_grid_tie_init_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_
 
 static void dpc_priv_grid_reset(dpc_grid_tie_f32_t *grid)
 {
-    grid->lock_count = 0u;
-    grid->d_ref      = 0.0f;
-    grid->q_ref      = 0.0f;
+    grid->lock_count   = 0u;
+    grid->unlock_count = 0u;
+    grid->was_locked   = 0u;
+    grid->d_ref        = 0.0f;
+    grid->q_ref        = 0.0f;
     dpc_pi_reset_f32(&grid->d, 0.0f);
     dpc_pi_reset_f32(&grid->q, 0.0f);
     dpc_pi_reset_f32(&grid->pll.loop, 0.0f);
     grid->pll.theta = 0.0f;
     grid->pll.omega = grid->pll.omega_nom;
 }
+
+/* ============================================================================
+ * 2. 电网/母线/过流保护与 SRF-PLL + LVRT/HVRT + LCL 有源阻尼核心步进
+ * ============================================================================ */
 
 static uint32_t dpc_priv_grid_sample(const dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in)
 {
@@ -140,27 +157,60 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     const dpc_ab_f32_t normalized = {vg->alpha * grid->inv_grid, vg->beta * grid->inv_grid};
     out->theta                    = dpc_srf_pll_run_f32(&grid->pll, &normalized);
     out->omega                    = grid->pll.omega;
+    /* PLL 锁相滞回防抖：锁定后放宽失锁门限至 1.5*lock_tol 并要求连续多拍超限，
+     * 防止低电压穿越（LVRT）瞬间相角跳变导致单拍误脱网并清空电流环积分器。
+     */
     const dpc_f32_t q_error       = grid->pll.q_error;
-    if ((q_error < grid->lock_tol) && (q_error > -grid->lock_tol) && (grid->pll.d_axis > 0.4f))
+    const uint32_t  unlock_thresh = (grid->lock_samples >= 4u) ? (grid->lock_samples / 2u) : 2u;
+    if (grid->was_locked == 0u)
     {
-        if (grid->lock_count < grid->lock_samples)
+        if ((q_error < grid->lock_tol) && (q_error > -grid->lock_tol) && (grid->pll.d_axis > 0.4f))
         {
-            ++grid->lock_count;
+            if (grid->lock_count < grid->lock_samples)
+            {
+                ++grid->lock_count;
+            }
         }
+        else
+        {
+            grid->lock_count = 0u;
+        }
+        out->locked = (grid->lock_count >= grid->lock_samples) ? 1u : 0u;
     }
     else
     {
-        grid->lock_count = 0u;
+        const dpc_f32_t unlock_tol = 1.5f * grid->lock_tol;
+        if ((q_error < unlock_tol) && (q_error > -unlock_tol) && (grid->pll.d_axis > 0.25f))
+        {
+            grid->unlock_count = 0u;
+            out->locked        = 1u;
+        }
+        else
+        {
+            ++grid->unlock_count;
+            if (grid->unlock_count >= unlock_thresh)
+            {
+                grid->lock_count   = 0u;
+                grid->unlock_count = 0u;
+                out->locked        = 0u;
+            }
+            else
+            {
+                out->locked = 1u;
+            }
+        }
     }
-    out->locked = (grid->lock_count >= grid->lock_samples) ? 1u : 0u;
     if (out->locked == 0u)
     {
         dpc_pi_reset_f32(&grid->d, 0.0f);
         dpc_pi_reset_f32(&grid->q, 0.0f);
-        grid->d_ref = 0.0f;
-        grid->q_ref = 0.0f;
+        grid->d_ref        = 0.0f;
+        grid->q_ref        = 0.0f;
+        grid->was_locked   = 0u;
+        grid->unlock_count = 0u;
         return;
     }
+    grid->was_locked = 1u;
 
     dpc_sincos_f32_t trig;
     dpc_ab_f32_t     measured;
@@ -192,8 +242,9 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     {
         q_request = -grid->current_limit;
     }
-    const dpc_f32_t abs_q      = (q_request < 0.0f) ? -q_request : q_request;
-    const dpc_f32_t d_capacity = grid->current_limit - abs_q;
+    /* 无功优先下的有功电流欧氏圆余量：Id_max = sqrt(I_lim^2 - Iq^2)，较菱形范数提升至多 29.3% 有功输出能力。 */
+    const dpc_f32_t rem_sq     = grid->current_limit * grid->current_limit - q_request * q_request;
+    const dpc_f32_t d_capacity = (rem_sq > 0.0f) ? (rem_sq * dpc_port_rsqrt_f32(rem_sq)) : 0.0f;
     dpc_f32_t       d_request  = in->id_ref;
     if (d_request > d_capacity)
     {
@@ -248,6 +299,10 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
         dpc_fault_set(&grid->fault, DPC_FAULT_NUMERIC);
     }
 }
+
+/* ============================================================================
+ * 3. 对外快环入口与故障清除
+ * ============================================================================ */
 
 void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in, dpc_grid_tie_out_f32_t *out)
 {
@@ -306,7 +361,11 @@ void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_
 
 dpc_status_t dpc_grid_tie_clear_f32(dpc_grid_tie_f32_t *grid)
 {
-    if ((grid == NULL) || (grid->ready == 0u) || (grid->armed != 0u))
+    if (grid == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((grid->ready == 0u) || (grid->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

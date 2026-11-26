@@ -81,7 +81,7 @@ jobs:
             -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
             gcc-13 g++-13 clang-18 ninja-build cppcheck
           if [ "$GATE" = coverage ]; then
-            python tools/kconfig/dpc_kconfig.py defconfig configs/host_m3_defconfig -o build/cppcheck-cfg
+            python tools/kconfig/dpc_kconfig.py defconfig configs/host_all_defconfig -o build/cppcheck-cfg
             cppcheck --enable=warning,performance,portability --std=c99 --error-exitcode=1 \
               --suppress=missingIncludeSystem --inline-suppr \
               -I include -I build/cppcheck-cfg/generated src port
@@ -119,75 +119,38 @@ jobs:
             python tools/ci/check_b7_matrix.py --generator Ninja --sanitize
           fi
           if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_FLOAT_TRAPS=ON
+            cmake -S . -B build/host-all -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_all_defconfig -DDPC_FLOAT_TRAPS=ON
           else
-            cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m1_defconfig -DDPC_SANITIZE=ON
+            cmake -S . -B build/host-all -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_all_defconfig -DDPC_SANITIZE=ON
           fi
-          cmake --build build/host
-          ctest --test-dir build/host --output-on-failure --no-tests=error
+          cmake --build build/host-all
+          ctest --test-dir build/host-all --output-on-failure --no-tests=error
           if [ "$GATE" = coverage ]; then
             python tools/ci/check_configs.py --generator Ninja
             cmake -S . -B build/sil -G Ninja -DDPC_DEFCONFIG=host_sim_defconfig
             cmake --build build/sil
             ctest --test-dir build/sil --output-on-failure --no-tests=error
+            cmake -S . -B build/host-poly -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_poly_defconfig
+            cmake --build build/host-poly
+            ctest --test-dir build/host-poly --output-on-failure --no-tests=error
+            cmake -S . -B build/host-dab-only -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_dab_only_defconfig
+            cmake --build build/host-dab-only
+            ctest --test-dir build/host-dab-only --output-on-failure --no-tests=error
           fi
-          if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m2-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m2_defconfig -DDPC_FLOAT_TRAPS=ON
-          else
-            cmake -S . -B build/m2-full -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m2_defconfig -DDPC_SANITIZE=ON
-          fi
-          cmake --build build/m2-full
-          ctest --test-dir build/m2-full --output-on-failure --no-tests=error
-          if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m2-poly -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m2_poly_defconfig
-            cmake --build build/m2-poly
-            ctest --test-dir build/m2-poly --output-on-failure --no-tests=error
-          fi
-
-      - name: Build and verify on Linux (Isolated DC-DC & Full Application Suite)
-        if: runner.os == 'Linux'
-        shell: bash
-        env:
-          CC: ${{ matrix.cc }}
-          CXX: ${{ matrix.cxx }}
-          GATE: ${{ matrix.gate }}
-        run: |
-          if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_FLOAT_TRAPS=ON
-          else
-            cmake -S . -B build/m3-dab -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m3_dab_defconfig -DDPC_SANITIZE=ON
-          fi
-          cmake --build build/m3-dab
-          ctest --test-dir build/m3-dab --output-on-failure --no-tests=error
-          if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m3-only -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_dab_only_defconfig
-            cmake --build build/m3-only
-            ctest --test-dir build/m3-only --output-on-failure --no-tests=error
-          fi
-          if [ "$GATE" = coverage ]; then
-            cmake -S . -B build/m3-full -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_FLOAT_TRAPS=ON
-          else
-            cmake -S . -B build/m3-full -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_SANITIZE=ON
-          fi
-          cmake --build build/m3-full
-          ctest --test-dir build/m3-full --output-on-failure --no-tests=error
 
       - name: Build and verify on Windows (MSVC 2022)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cmake -S . -B build/host -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m1_defconfig
-          cmake --build build/host --config Release
-          ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
-          cmake -S . -B build/m2-full -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m2_defconfig
-          cmake --build build/m2-full --config Release
-          ctest --test-dir build/m2-full -C Release --output-on-failure --no-tests=error
-          cmake -S . -B build/m3-dab -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m3_dab_defconfig
-          cmake --build build/m3-dab --config Release
-          ctest --test-dir build/m3-dab -C Release --output-on-failure --no-tests=error
-          cmake -S . -B build/m3-full -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_m3_defconfig
-          cmake --build build/m3-full --config Release
-          ctest --test-dir build/m3-full -C Release --output-on-failure --no-tests=error
+          cmake -S . -B build/host-all -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_all_defconfig
+          cmake --build build/host-all --config Release
+          ctest --test-dir build/host-all -C Release --output-on-failure --no-tests=error
+          cmake -S . -B build/host-poly -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_poly_defconfig
+          cmake --build build/host-poly --config Release
+          ctest --test-dir build/host-poly -C Release --output-on-failure --no-tests=error
+          cmake -S . -B build/host-dab-only -G 'Visual Studio 17 2022' -A x64 -DDPC_DEFCONFIG=host_dab_only_defconfig
+          cmake --build build/host-dab-only --config Release
+          ctest --test-dir build/host-dab-only -C Release --output-on-failure --no-tests=error
           python tools/ci/check_b4_matrix.py --generator 'Visual Studio 17 2022'
           python tools/ci/check_b5_matrix.py --generator 'Visual Studio 17 2022'
           python tools/ci/check_b6_matrix.py --generator 'Visual Studio 17 2022'
@@ -222,7 +185,7 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/dpck-apt-zynq"
       - name: Cross-build CPU0/CPU1 archives and run QEMU PIL suites
         run: |
-          for profile in m1 m2_grid m2 m3_dab m3; do
+          for profile in baremetal all; do
             for cpu in 0 1; do
               cmake -S . -B "build/zynq-${profile}-cpu${cpu}" -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake \
@@ -262,18 +225,18 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/dpck-apt-cortexm"
       - name: Cross-build Cortex-M4F & Cortex-M7F archives and verify Studio export
         run: |
-          for cfg in cortex_m4f_defconfig cortex_m4f_m3_defconfig cortex_m4f_foc_defconfig cortex_m4f_power_defconfig; do
+          for cfg in cortex_m4f_defconfig cortex_m4f_all_defconfig cortex_m4f_foc_defconfig cortex_m4f_power_defconfig; do
             cmake -S . -B "build/${cfg}" -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake \
               -DDPC_DEFCONFIG="${cfg}"
             cmake --build "build/${cfg}"
             test -s "build/${cfg}/lib/libdpck.a"
           done
-          cmake -S . -B build/cortex_m7f_m3_defconfig -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build/cortex_m7f_all_defconfig -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m7f-none-eabi.cmake \
-            -DDPC_DEFCONFIG=cortex_m7f_m3_defconfig
-          cmake --build build/cortex_m7f_m3_defconfig
-          test -s build/cortex_m7f_m3_defconfig/lib/libdpck.a
+            -DDPC_DEFCONFIG=cortex_m7f_all_defconfig
+          cmake --build build/cortex_m7f_all_defconfig
+          test -s build/cortex_m7f_all_defconfig/lib/libdpck.a
           python tools/ci/check_b8_release.py --target cortex-m --generator Ninja \
             --arm-gcc "$(command -v arm-none-eabi-gcc)"
           PYTHONPATH=tools python -c "
@@ -283,7 +246,7 @@ jobs:
           from dpck_tools.studio.exporters import ExportRequest, export_project
           with tempfile.TemporaryDirectory() as tmp:
               s = StudioSession(Path(tmp) / 's')
-              s.load_config_file(Path('configs/cortex_m4f_m3_defconfig'))
+              s.load_config_file(Path('configs/cortex_m4f_all_defconfig'))
               res = export_project(s, ExportRequest(
                   export_kind='stm32_cmake',
                   project_name='ci_stm32g4_verify',
@@ -293,7 +256,7 @@ jobs:
               ))
               assert res.verified, res.verify_detail
               print('PASS Studio Cortex-M4F export:', res.verify_detail)
-              s.load_config_file(Path('configs/cortex_m7f_m3_defconfig'))
+              s.load_config_file(Path('configs/cortex_m7f_all_defconfig'))
               res7 = export_project(s, ExportRequest(
                   export_kind='stm32_cmake',
                   project_name='ci_stm32h7_verify',
@@ -333,16 +296,16 @@ jobs:
           git clone --depth 1 --sparse --branch REL_C2000Ware_v26.02.00.00.LTS \
             https://github.com/TexasInstruments/c2000ware-core-sdk.git "$RUNNER_TEMP/c2000ware"
           git -C "$RUNNER_TEMP/c2000ware" sparse-checkout set driverlib/f2837xs
-          for profile in m1 m2_grid m2 m3_dab m3; do
-            cmake -S . -B "build/f2837xs-${profile}" -DDPC_DEFCONFIG="f2837xs_${profile}_defconfig" \
+          for profile in defconfig all_defconfig; do
+            cmake -S . -B "build/f2837xs-${profile}" -DDPC_DEFCONFIG="f2837xs_${profile}" \
               "-DC2000WARE_ROOT=$RUNNER_TEMP/c2000ware"
             cmake --build "build/f2837xs-${profile}"
             test -s "build/f2837xs-${profile}/lib/dpck.lib"
             test -s "build/f2837xs-${profile}/lib/dpck_cla.lib"
             test -s "build/f2837xs-${profile}/dpck_f28377s.out"
           done
-          grep -q dpc_cla_pi_run_f32 build/f2837xs-m1/dpck_f28377s.map
-          grep -q dpc_cla_foc_current_run_f32 build/f2837xs-m1/dpck_f28377s.map
+          grep -q dpc_cla_pi_run_f32 build/f2837xs-all_defconfig/dpck_f28377s.map
+          grep -q dpc_cla_foc_current_run_f32 build/f2837xs-all_defconfig/dpck_f28377s.map
           python -B examples/ccs_f28377s/sync_ccs_project.py --build --cgt "$TI_CGT_ROOT" \
             --build-dir build/ccs_demo_verify
           python tools/ci/check_b8_release.py --target f2837xs --generator "Unix Makefiles" \

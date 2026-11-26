@@ -89,6 +89,8 @@ typedef struct
     dpc_f32_t         d_ref;              /**< d 电流参考状态。 */
     dpc_f32_t         q_ref;              /**< q 电流参考状态。 */
     uint32_t          lock_count;         /**< 连续锁定累计。 */
+    uint32_t          unlock_count;       /**< 已锁定后的连续失锁防抖计数。 */
+    uint32_t          was_locked;         /**< 上拍是否已锁定。 */
     uint32_t          lock_samples;       /**< 连续锁定需要拍数。 */
     uint32_t          ready;              /**< 初始化就绪。 */
     uint32_t          armed;              /**< 上一拍使能。 */

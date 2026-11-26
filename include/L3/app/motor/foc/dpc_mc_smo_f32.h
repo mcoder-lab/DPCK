@@ -89,6 +89,7 @@ typedef struct
     uint32_t              counter;            /**< 当前阶段经过拍数。 */
     uint32_t              transfer;           /**< 连续满足接管要求的拍数。 */
     uint32_t              state;              /**< 当前运行模式。 */
+    uint32_t              bumpless_pending;   /**< IF 刚切入 CLOSED 标志，首拍慢环扣除比例项实现无扰切换。 */
     uint32_t              ready;              /**< 初始化成功。 */
     uint32_t              armed;              /**< 上一拍有运行请求。 */
 } dpc_mc_smo_f32_t;

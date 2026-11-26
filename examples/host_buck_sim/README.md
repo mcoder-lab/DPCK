@@ -6,7 +6,7 @@
 
 ```sh
 # 1. 先安装 DPCK 到本地前缀（例如在仓库根目录执行）
-cmake -S . -B build/host-install -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
+cmake -S . -B build/host-install -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host-install -j 4
 cmake --install build/host-install --prefix build/install_dpck
 

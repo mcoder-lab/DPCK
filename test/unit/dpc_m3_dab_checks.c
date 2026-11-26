@@ -292,7 +292,7 @@ static uint32_t dpc_m3_dab_invalid_matrix(void)
     DPC_M3_CHECK(dpc_dab_sps_init_f32(&dab, &cfg) == DPC_OK);
     dpc_dab_sps_fast_step_f32(&dab, NULL, &out);
     DPC_M3_CHECK(out.pwm_enable == 0u && out.faults == DPC_FAULT_INPUT);
-    DPC_M3_CHECK(dpc_dab_sps_clear_f32(NULL) == DPC_ERR_STATE);
+    DPC_M3_CHECK(dpc_dab_sps_clear_f32(NULL) == DPC_ERR_PARAM);
     DPC_M3_CHECK(dpc_dab_sps_init_f32(&dab, &cfg) == DPC_OK);
     dpc_dab_sps_fast_step_f32(&dab, &valid, NULL);
     return 0u;

@@ -1,21 +1,31 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_boost_pfc_f32.c
- *  @brief 带外部锁相许可的整流桥 Boost PFC。
+ *  @brief 单相桥式 Boost PFC 控制器实现（母线外环 + 整流电感电流内环 + 占空比前馈）。
+ *  @details
+ *    控制框图：
+ *      - 慢环（每 voltage_div 拍）：vbus_ref(预充母线软启) - vbus -> 电压 PI -> current_peak；
+ *      - 快环：i_ref = current_peak * clamp(|vac|/ac_peak, 0, 1)，
+ *        duty = clamp((1 - |vac|/vbus) + PI_i(i_ref - il), 0, duty_max)，含外环抗饱和；
+ *      - 同步与计量：每拍更新 SOGI-PLL 与单相有功/视在功率估算。
  */
 #include "L3/app/power/pfc/dpc_boost_pfc_f32.h"
 #include "L1/math/dpc_basic_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/* ============================================================================
+ * 1. 参数校验与初始化
+ * ============================================================================ */
+
 static uint16_t dpc_priv_pfc_config(const dpc_boost_pfc_cfg_f32_t *cfg)
 {
     return (uint16_t)(dpc_isfinite_f32(cfg->ts) && (cfg->ts >= 1.0e-6f) && (cfg->ts <= 1.0e-3f) &&
-                      dpc_isfinite_f32(cfg->ac_peak) && (cfg->ac_peak >= 1.0f) && (cfg->ac_peak <= 900.0f) &&
-                      dpc_isfinite_f32(cfg->ac_limit) && (cfg->ac_limit > cfg->ac_peak) && (cfg->ac_limit <= 1000.0f) &&
+                      dpc_isfinite_f32(cfg->ac_peak) && (cfg->ac_peak >= 1.0f) && (cfg->ac_peak <= 1500.0f) &&
+                      dpc_isfinite_f32(cfg->ac_limit) && (cfg->ac_limit > cfg->ac_peak) && (cfg->ac_limit <= 2000.0f) &&
                       dpc_isfinite_f32(cfg->bus_min) && (cfg->bus_min >= 1.0f) && dpc_isfinite_f32(cfg->bus_trip) &&
-                      (cfg->bus_trip > cfg->bus_min) && (cfg->bus_trip <= 1000.0f) &&
+                      (cfg->bus_trip > cfg->bus_min) && (cfg->bus_trip <= 3000.0f) &&
                       dpc_isfinite_f32(cfg->current_trip) && (cfg->current_trip > 0.0f) &&
-                      (cfg->current_trip <= 100.0f) && dpc_isfinite_f32(cfg->duty_max) && (cfg->duty_max > 0.0f) &&
+                      (cfg->current_trip <= 1000.0f) && dpc_isfinite_f32(cfg->duty_max) && (cfg->duty_max > 0.0f) &&
                       (cfg->duty_max <= 0.97f) && dpc_isfinite_f32(cfg->zero_band) && (cfg->zero_band >= 0.0f) &&
                       (cfg->zero_band <= 0.1f * cfg->ac_peak) && (cfg->voltage_div >= 1u) &&
                       (cfg->voltage_div <= 1000u));
@@ -157,16 +167,34 @@ void dpc_boost_pfc_fast_step_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_i
                 pfc->counter = 0u;
             }
             const dpc_f32_t magnitude = (in->vac < 0.0f) ? -in->vac : in->vac;
-            (void)dpc_sogi_pll_run_f32(&pfc->grid, in->vac);
+            const dpc_f32_t pll_theta = dpc_sogi_pll_run_f32(&pfc->grid, in->vac);
+            if (!dpc_isfinite_f32(pll_theta) || !dpc_isfinite_f32(pfc->grid.pll.omega))
+            {
+                *out = off;
+                dpc_fault_set(&pfc->fault, DPC_FAULT_NUMERIC);
+                out->faults = pfc->fault.active;
+                return;
+            }
             const dpc_f32_t grid_i = (in->vac < 0.0f) ? -in->il : in->il;
             dpc_power_update_f32(&pfc->power, in->vac, grid_i);
-            out->theta = pfc->grid.pll.theta;
+            out->theta = pll_theta;
             if (magnitude > pfc->zero_band)
             {
-                out->current_ref         = pfc->current_peak * dpc_clamp_f32(magnitude * pfc->inv_ac_peak, 0.0f, 1.0f);
-                const dpc_f32_t feedback = dpc_pi_run_f32(&pfc->current, out->current_ref - in->il);
+                const dpc_f32_t vac_norm = dpc_clamp_f32(magnitude * pfc->inv_ac_peak, 0.0f, 1.0f);
+                out->current_ref         = pfc->current_peak * vac_norm;
+                const dpc_f32_t err_i       = out->current_ref - in->il;
+                const dpc_f32_t old_i_integ = pfc->current.integ;
+                const dpc_f32_t feedback    = dpc_pi_run_f32(&pfc->current, err_i);
+                /* 升压占空比前馈 d_ff = 1 - |vac| / vbus；
+                 * 前馈+PI 外环钳位时按误差方向回退积分，消除过零后电流尖峰。
+                 */
                 const dpc_f32_t feedforward = 1.0f - magnitude / in->vbus;
-                out->duty                   = dpc_clamp_f32(feedforward + feedback, 0.0f, pfc->duty_max);
+                const dpc_f32_t raw_duty    = feedforward + feedback;
+                out->duty                   = dpc_clamp_f32(raw_duty, 0.0f, pfc->duty_max);
+                if (((raw_duty > pfc->duty_max) && (err_i > 0.0f)) || ((raw_duty < 0.0f) && (err_i < 0.0f)))
+                {
+                    pfc->current.integ = old_i_integ;
+                }
                 if (dpc_isfinite_f32(out->duty))
                 {
                     out->pwm_enable = 1u;
@@ -188,7 +216,11 @@ void dpc_boost_pfc_fast_step_f32(dpc_boost_pfc_f32_t *pfc, const dpc_boost_pfc_i
 
 dpc_status_t dpc_boost_pfc_clear_f32(dpc_boost_pfc_f32_t *pfc)
 {
-    if ((pfc == NULL) || (pfc->ready == 0u) || (pfc->armed != 0u))
+    if (pfc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((pfc->ready == 0u) || (pfc->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

@@ -676,6 +676,26 @@ static void test_v160_power_ext_audit_regressions(void)
     /* in==NULL keeps armed=1 until enable==0. */
     dpc_vsg_pcs_fast_step_f32(&pcs, NULL, &vout);
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_vsg_pcs_clear_f32(&pcs));
+
+    /* 4. v2.0.0 L3-11: Pre-biased startup seeding in FSBB, Buck_IL, PSFB (must start near vout, not 0 V). */
+    fcfg = make_fsbb_cfg();
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_fsbb_init_f32(&fsbb, &fcfg));
+    const dpc_fsbb_in_f32_t fpre = {24.0f, 12.0f, 0.0f, 24.0f, 1u, 1u};
+    dpc_fsbb_fast_step_f32(&fsbb, &fpre, &fout);
+    TEST_ASSERT_EQUAL_UINT32(0u, fout.faults);
+    TEST_ASSERT_TRUE(fout.ramp_ref >= 11.9f);
+
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_buck_il_init_f32(&b, &bcfg));
+    const dpc_buck_il_in_f32_t bpre = {48.0f, 6.0f, {0.0f, 0.0f, 0.0f, 0.0f}, 12.0f, 1u, 1u};
+    dpc_buck_il_fast_step_f32(&b, &bpre, &bout);
+    TEST_ASSERT_EQUAL_UINT32(0u, bout.faults);
+    TEST_ASSERT_TRUE(bout.ramp_ref >= 5.9f);
+
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_psfb_init_f32(&psfb, &pcfg));
+    const dpc_psfb_in_f32_t ppre = {400.0f, 24.0f, 0.0f, 0.0f, 48.0f, 1u, 1u, 1u};
+    dpc_psfb_fast_step_f32(&psfb, &ppre, &pout);
+    TEST_ASSERT_EQUAL_UINT32(0u, pout.faults);
+    TEST_ASSERT_TRUE(pout.ramp_ref >= 23.9f);
 }
 
 int main(void)

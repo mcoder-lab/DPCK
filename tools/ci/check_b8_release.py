@@ -36,17 +36,19 @@ APP_MOTOR_EXT_MODS = ("APP_MC_MTPA_FW", "APP_MC_SERVO", "APP_MC_HFI", "APP_MC_BL
 def write_full_config(kconf_mod, directory, platform, extra_syms):
     cfg = kconf_mod.new_config()
     all_mods = kconf_mod.l0_l2_modules(cfg)
+    all_apps = sorted(sym.name for sym in cfg.unique_defined_syms if sym.name.startswith("APP_"))
     cfg.syms[platform].set_value("y")
     for sym in extra_syms:
         if sym.endswith("=n"):
             cfg.syms[sym[:-2]].set_value("n")
         else:
             cfg.syms[sym].set_value("y")
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
+    all_target = (*all_mods, *APP_COMMON_MODS, *all_apps)
+    for name in all_target:
         cfg.syms[name].set_value("y")
     kconf_mod.generate(cfg, directory)
     cfg.write_config(str(directory / ".config"), save_old=False)
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
+    for name in all_target:
         if cfg.syms[name].str_value != "y":
             raise AssertionError(f"{platform}: failed to select {name}")
     return directory / ".config", len(all_mods)
@@ -63,7 +65,7 @@ def run_zynq(kconf_mod, args):
         for core in ("CORE_CPU0", "CORE_CPU1"):
             d = base / core.lower()
             d.mkdir()
-            cfg_file, count = write_full_config(kconf_mod, d, "PLATFORM_ZYNQ7000", (core, "M3", "ENABLE_F64"))
+            cfg_file, count = write_full_config(kconf_mod, d, "PLATFORM_ZYNQ7000", (core, "ENABLE_F64"))
             build = d / "build"
             cmake_cmd = [
                 "cmake", "-S", ROOT, "-B", build, "-G", args.generator,
@@ -100,9 +102,9 @@ def run_cortex_m(kconf_mod, args):
     arm_size = arm_gcc.with_name(arm_gcc.name.replace("gcc", "size"))
     variants = (
         ("m4f", "cmake/toolchains/arm-cortex-m4f-none-eabi.cmake",
-         ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "M3", "ENABLE_F64=n")),
+         ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "ENABLE_F64=n")),
         ("m7f", "cmake/toolchains/arm-cortex-m7f-none-eabi.cmake",
-         ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "M3", "ENABLE_F64")),
+         ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "ENABLE_F64")),
     )
     with tempfile.TemporaryDirectory(prefix="dpck-b8-cortexm-") as tmp:
         base = Path(tmp)
@@ -136,7 +138,7 @@ def run_f2837xs(kconf_mod, args):
         base = Path(tmp)
         cfg_file, count = write_full_config(
             kconf_mod, base, "PLATFORM_F2837XS",
-            ("ENABLE_CLA", "SECT_RAMFUNC_ENABLE", "M3", "CLA_MOD_PI", "CLA_MOD_FOC_CURRENT", "ENABLE_F64=n"),
+            ("ENABLE_CLA", "SECT_RAMFUNC_ENABLE", "CLA_MOD_PI", "CLA_MOD_FOC_CURRENT", "ENABLE_F64=n"),
         )
         build = base / "build"
         cmake_cmd = [
@@ -165,7 +167,7 @@ def run_msvc(kconf_mod, args):
         base = Path(tmp)
         cfg_file, count = write_full_config(
             kconf_mod, base, "PLATFORM_HOST",
-            ("M3", "HOST_BUILD_TESTS", "ENABLE_F64"),
+            ("HOST_BUILD_TESTS", "ENABLE_F64"),
         )
         build = base / "build"
         invoke("cmake", "-S", ROOT, "-B", build, "-G", args.msvc_generator, "-A", "x64",
@@ -241,7 +243,7 @@ def run_host_full(kconf_mod, args):
         base = Path(tmp)
         cfg_file, count = write_full_config(
             kconf_mod, base, "PLATFORM_HOST",
-            ("M3", "HOST_BUILD_TESTS", "ENABLE_F64"),
+            ("HOST_BUILD_TESTS", "ENABLE_F64"),
         )
         build = base / "build"
         invoke("cmake", "-S", ROOT, "-B", build, "-G", args.generator,
@@ -268,7 +270,7 @@ def run_analyzer(kconf_mod, args):
         base = Path(tmp)
         cfg_file, count = write_full_config(
             kconf_mod, base, "PLATFORM_HOST",
-            ("M3", "ENABLE_F64"),
+            ("ENABLE_F64",),
         )
         build = base / "build"
         invoke("cmake", "-S", ROOT, "-B", build, "-G", args.generator,

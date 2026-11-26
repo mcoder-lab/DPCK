@@ -1,9 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_vsg_pcs_f32.c
- *  @brief 三相构网型逆变器 / 储能 PCS（VSG + 虚拟阻抗 + 预同步 + 双环 SVPWM）实现。
+ *  @brief 三相构网型逆变器 / 储能 PCS 实现（VSG 摇摆方程 + 虚拟阻抗 + 预同步 + 双环 SVPWM）。
+ *  @details
+ *    控制框图：
+ *      1. 虚拟同步机（VSG）有功摇摆方程：J*dω/dt = (P_ref - P)/ω_n - D_p*(ω - ω_n)，
+ *         提供虚拟惯量与一次调频阻尼；无功下垂：E = E_n + k_q*(Q_ref - Q)；
+ *      2. 预同步模式（PRESYNC）：通过锁相角差闭环微调 VSG 频率直至与网侧同频同相；
+ *      3. 虚拟阻抗压降 v_ref = E - (R_v + jωL_v)*i_dq -> 电压外环 PI -> 电流内环 PI -> SVPWM。
  */
 #include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、复位与初始化
+ * ============================================================================ */
 #include "L0/core/dpc_math_backend.h"
 #include "L1/math/dpc_basic_f32.h"
 #include <stddef.h>
@@ -109,6 +119,10 @@ dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_
     pcs->ready          = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 保护检测、VSG 摇摆方程/预同步/虚拟阻抗/双环 SVPWM 步进与故障清除
+ * ============================================================================ */
 
 static uint32_t dpc_priv_vsg_check(const dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_t *in)
 {

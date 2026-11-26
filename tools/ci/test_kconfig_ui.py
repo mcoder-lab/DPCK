@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/kconfig/dpc_kconfig.py"
-SEED = ROOT / "configs/host_m1_defconfig"
+SEED = ROOT / "configs/host_all_defconfig"
 
 
 def load_cli():
@@ -37,7 +37,7 @@ class KconfigUiEntryTests(unittest.TestCase):
                 ui = types.ModuleType(command)
 
                 def menuconfig(kconf):
-                    called.append(kconf.syms["M1"].str_value)
+                    called.append(kconf.syms["APP_BUCK"].str_value)
                     self.assertEqual(kconf.syms["HOST_BUILD_BENCHMARK"].str_value, "y")
                     kconf.syms["HOST_BUILD_BENCHMARK"].set_value("n")
                     kconf.write_config(str(config), save_old=False)

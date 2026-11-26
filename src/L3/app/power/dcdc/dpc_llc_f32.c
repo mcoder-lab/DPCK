@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_llc_f32.c
- *  @brief 只在保守工作频率内执行 LLC PFM、Burst 和电压软启动。
+ *  @brief LLC 谐振变换器变频调频（PFM）、轻载 Burst 与预偏置软启动实现。
+ *  @details
+ *    工作在感性区（f_sw >= f_min），开关频率越高直流增益越低：
+ *    控制量 u = PI(v_ref - vout) 增大时线性降低开关频率（抬高增益）；起动从高频上限
+ *    f_max 下滑，轻载输出落入 Burst 滞回窗时停发脉冲以抑制空载电压上飘。
  */
 #include "L3/app/power/dcdc/dpc_llc_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 初始化、状态复位与故障保护
+ * ============================================================================ */
 #include <stddef.h>
 
 dpc_status_t dpc_llc_init_f32(dpc_llc_f32_t *llc, const dpc_llc_cfg_f32_t *cfg)
@@ -146,7 +154,11 @@ void dpc_llc_fast_step_f32(dpc_llc_f32_t *llc, const dpc_llc_in_f32_t *in, dpc_l
 
 dpc_status_t dpc_llc_clear_f32(dpc_llc_f32_t *llc)
 {
-    if ((llc == NULL) || (llc->ready == 0u) || (llc->armed != 0u))
+    if (llc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((llc->ready == 0u) || (llc->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

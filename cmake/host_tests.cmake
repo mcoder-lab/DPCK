@@ -251,7 +251,8 @@ if(DPC_CFG_MOD_PI)
     add_test(NAME pi_native COMMAND dpck_pi_tests)
 endif()
 
-if(DPC_CFG_M1)
+if(DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_BIQUAD AND DPC_CFG_MOD_3P3Z AND
+   DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_THRESH AND DPC_CFG_APP_MC_FOC AND DPC_CFG_APP_BUCK)
     add_executable(dpck_m1_tests test/unit/test_dpc_m1.c test/unit/dpc_m1_checks.c)
     target_include_directories(dpck_m1_tests PRIVATE test/support test/golden/L1)
     target_link_libraries(dpck_m1_tests PRIVATE dpck::dpck dpck_unity)
@@ -262,7 +263,7 @@ if(DPC_CFG_M1)
     add_test(NAME m1_components COMMAND dpck_m1_tests)
 endif()
 
-if(DPC_CFG_M2_GRID)
+if(DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD_ZCD)
     add_executable(dpck_m2_grid_tests test/unit/test_dpc_m2_grid.c test/unit/dpc_m2_grid_checks.c)
     target_include_directories(dpck_m2_grid_tests PRIVATE test/support test/golden/L2/ctrl/observer)
     target_link_libraries(dpck_m2_grid_tests PRIVATE dpck::dpck dpck_unity)
@@ -273,7 +274,7 @@ if(DPC_CFG_M2_GRID)
     add_test(NAME m2_grid_components COMMAND dpck_m2_grid_tests)
 endif()
 
-if(DPC_CFG_M2_ALGORITHMS)
+if(DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_ATO)
     add_executable(dpck_m2_control_tests test/unit/test_dpc_m2_control.c test/unit/dpc_m2_control_checks.c)
     target_include_directories(dpck_m2_control_tests PRIVATE test/support test/golden/L2/ctrl/controller)
     target_link_libraries(dpck_m2_control_tests PRIVATE dpck::dpck dpck_unity)
@@ -284,7 +285,7 @@ if(DPC_CFG_M2_ALGORITHMS)
     add_test(NAME m2_control_components COMMAND dpck_m2_control_tests)
 endif()
 
-if(DPC_CFG_M2_PFC)
+if(DPC_CFG_APP_BOOST_PFC)
     add_executable(dpck_m2_pfc_tests test/unit/test_dpc_m2_pfc.c test/unit/dpc_m2_pfc_checks.c)
     target_include_directories(dpck_m2_pfc_tests PRIVATE test/support)
     target_link_libraries(dpck_m2_pfc_tests PRIVATE dpck::dpck dpck_unity)
@@ -295,7 +296,7 @@ if(DPC_CFG_M2_PFC)
     add_test(NAME m2_pfc_closed_loop COMMAND dpck_m2_pfc_tests)
 endif()
 
-if(DPC_CFG_M2_HALL)
+if(DPC_CFG_APP_MC_HALL AND DPC_CFG_APP_MC_FOC)
     add_executable(dpck_m2_hall_tests test/unit/test_dpc_m2_hall.c
         test/unit/dpc_m2_hall_checks.c test/sil/dpc_m2_motor_plant.c)
     target_include_directories(dpck_m2_hall_tests PRIVATE test/support test/sil)
@@ -307,7 +308,8 @@ if(DPC_CFG_M2_HALL)
     add_test(NAME m2_hall_closed_loop COMMAND dpck_m2_hall_tests)
 endif()
 
-if(DPC_CFG_M2)
+if(DPC_CFG_APP_MC_SMO AND DPC_CFG_APP_MC_FOC AND DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND
+   DPC_CFG_MOD_ATO AND DPC_CFG_MOD_SOGI_PLL)
     add_executable(dpck_m2_smo_tests test/unit/test_dpc_m2_smo.c
         test/unit/dpc_m2_smo_checks.c test/unit/dpc_m2_validation_checks.c
         test/sil/dpc_m2_motor_plant.c)
@@ -320,7 +322,10 @@ if(DPC_CFG_M2)
     add_test(NAME m2_smo_startup COMMAND dpck_m2_smo_tests)
 endif()
 
-if(DPC_CFG_M2 AND DPC_CFG_ENABLE_F64)
+if(DPC_CFG_ENABLE_F64 AND DPC_CFG_MOD_PI AND DPC_CFG_MOD_BIQUAD AND DPC_CFG_MOD_3P3Z AND
+   DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_ATO AND
+   DPC_CFG_MOD_SMO AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD_ZCD AND
+   DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_THRESH)
     add_executable(dpck_m2_f64_tests test/unit/test_dpc_m2_f64.c test/unit/dpc_m2_f64_checks.c)
     target_include_directories(dpck_m2_f64_tests PRIVATE test/support)
     target_link_libraries(dpck_m2_f64_tests PRIVATE dpck::dpck dpck_unity)
@@ -343,7 +348,9 @@ if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_I
     add_test(NAME m3_dab_sps_closed_loop COMMAND dpck_m3_dab_tests)
 endif()
 
-if(DPC_CFG_M3)
+if(DPC_CFG_APP_DAB_EPS AND DPC_CFG_APP_LLC AND DPC_CFG_APP_TOTEM_PFC AND
+   DPC_CFG_APP_GRID_TIE AND DPC_CFG_APP_MOTOR_ID AND DPC_CFG_MOD_FOC_CURRENT AND DPC_CFG_MOD_FLUX AND
+   DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_BURST AND DPC_CFG_MOD_INTERLEAVE)
     add_executable(dpck_m3_full_tests test/unit/test_dpc_m3_full.c
         test/unit/dpc_m3_llc_eps_checks.c
         test/unit/dpc_m3_pfc_grid_checks.c

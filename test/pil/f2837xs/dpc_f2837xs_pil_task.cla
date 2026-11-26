@@ -5,7 +5,7 @@
 #include "dpc_f2837xs_mailbox.h"
 #include "L2/ctrl/controller/dpc_cla_pi_f32.h"
 
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
 #include "L3/app/motor/foc/dpc_cla_foc_current_f32.h"
 #include "L1/dsp/dpc_lpf1_f32.h"
 #include "L2/ctrl/controller/dpc_2p2z_f32.h"
@@ -89,7 +89,7 @@ static dpc_pi_f32_t s_pi;
 #pragma CODE_SECTION(dpc_cla_task, "Cla1Prog")
 __interrupt void dpc_cla_task(void)
 {
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
     /* C28x/CLA 容差比较使用相同的单精度就近舍入模式。 */
     __msetflg(0x0080u, 0x0080u);
 #endif
@@ -117,7 +117,7 @@ __interrupt void dpc_cla_task(void)
             (void)dpc_pi_run_f32(&s_pi, -0.25f);
         }
     }
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
     else if (command == DPC_CLA_FOC_LOAD)
     {
         dpc_cla_foc_load();

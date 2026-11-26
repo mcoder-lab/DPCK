@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_fsbb_f32.c
  *  @brief 四开关升降压变换器（FSBB）三区平滑切换、双环控制与故障锁存实现。
+ *  @details
+ *    控制框图：v_ref(预偏置软启动) - vout -> 电压外环 PI -> i_ref -> 电流内环 PI -> u；
+ *    统一控制量 u 经 [d_buck_max - band, d_buck_max + band] 过渡带 C0 连续映射为
+ *    Buck 区（d_boost=0）、Buck-Boost 过渡区与 Boost 区（d_buck=d_buck_max）。
  */
 #include "L3/app/power/dcdc/dpc_fsbb_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static uint32_t dpc_priv_fsbb_finite(const dpc_fsbb_cfg_f32_t *cfg)
@@ -122,6 +130,7 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
         return;
     }
 
+    const uint32_t was_armed    = fsbb->armed;
     fsbb->armed                 = 1u;
     const uint32_t sample_fault = dpc_priv_fsbb_check(fsbb, in);
     if (sample_fault != 0u)
@@ -136,6 +145,16 @@ void dpc_fsbb_fast_step_f32(dpc_fsbb_f32_t *fsbb, const dpc_fsbb_in_f32_t *in, d
         return;
     }
 
+    if (was_armed == 0u)
+    {
+        /* 预偏置软启动：以实测输出电压钳位至 [0, reference] 起坡，防止同步整流电感反向拉流。 */
+        dpc_f32_t seed = (in->vout > 0.0f) ? in->vout : 0.0f;
+        if (seed > in->reference)
+        {
+            seed = in->reference;
+        }
+        dpc_softstart_reset_f32(&fsbb->start, seed);
+    }
     const dpc_f32_t v_ref = dpc_softstart_run_f32(&fsbb->start, in->reference, 1u);
     const dpc_f32_t i_ref = dpc_pi_run_f32(&fsbb->outer, v_ref - in->vout);
     const dpc_f32_t u     = dpc_pi_run_f32(&fsbb->inner, i_ref - in->il);

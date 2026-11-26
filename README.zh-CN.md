@@ -140,25 +140,25 @@ python -m pip install -r tools/requirements.txt
 
 ```sh
 # PC 主机构建与单元测试
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
+cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
 
 # ARM Cortex-M4F (STM32G4 / F4) 或 Cortex-M7F (STM32H7) 交叉编译
 cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DDPC_DEFCONFIG=cortex_m4f_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
 cmake --build build/stm32g4
 
 # Zynq-7000 裸机交叉编译 + QEMU 验证
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig \
+  -DDPC_DEFCONFIG=zynq7000_cpu0_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
 cmake --build build/zynq-cpu0
 ctest --test-dir build/zynq-cpu0 -V --no-tests=error
 
 # TI TMS320F28377S（C28x + TMU0 + CLA1）交叉编译
-cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig
+cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_all_defconfig
 cmake --build build/f2837xs
 ```
 

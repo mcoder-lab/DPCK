@@ -1,9 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_buck_f32.c
- *  @brief Buck 控制律及停机、采样有效性、软件限幅。
+ *  @brief 同步 Buck 变换器闭环控制器实现（支持电压型 2P2Z 与峰值/平均电流型双闭环 PI）。
+ *  @details
+ *    控制框图：
+ *      - 电压模式：v_ref(预偏置软启动) - vout -> 2P2Z 补偿器 -> duty；
+ *      - 电流模式：v_ref(预偏置软启动) - vout -> 外环电压 PI -> i_ref -> 内环电流 PI -> duty。
+ *    保护契约：输入欠/过压（BUS）、输出过压（OVERVOLTAGE）、电感过流（OVERCURRENT）、
+ *    非有限数与非法使能均立即锁存故障并封波，须显式观测 enable==0 后才允许 clear_f32。
  */
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 配置参数范围与合法性校验
+ * ============================================================================ */
 
 static uint16_t dpc_priv_buck_limits(const dpc_buck_cfg_f32_t *cfg)
 {
@@ -80,6 +90,10 @@ dpc_status_t dpc_buck_init_f32(dpc_buck_f32_t *buck, const dpc_buck_cfg_f32_t *c
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 内部状态安全复位与运行期故障检测
+ * ============================================================================ */
+
 static void dpc_priv_buck_reset(dpc_buck_f32_t *buck)
 {
     (void)dpc_softstart_run_f32(&buck->start, 0.0f, 0u);
@@ -121,6 +135,10 @@ static uint32_t dpc_priv_buck_sample(const dpc_buck_f32_t *buck, const dpc_buck_
     return 0u;
 }
 
+/* ============================================================================
+ * 3. 核心控制步进与故障清除
+ * ============================================================================ */
+
 static void dpc_priv_buck_run(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, dpc_buck_out_f32_t *out)
 {
     out->ramp_ref         = dpc_softstart_run_f32(&buck->start, in->reference, 1u);
@@ -151,7 +169,10 @@ void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, d
     }
     if ((in == NULL) || (in->enable > 1u))
     {
+        /* 输入缺失或使能非法时必须保持 armed=1，要求显式观测到 enable==0 后才允许清故障。 */
+        buck->armed = 1u;
         dpc_fault_set(&buck->fault, DPC_FAULT_INPUT);
+        dpc_priv_buck_reset(buck);
     }
     else if (in->enable == 0u)
     {
@@ -160,10 +181,21 @@ void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, d
     }
     else
     {
-        buck->armed = 1u;
+        const uint32_t was_armed = buck->armed;
+        buck->armed              = 1u;
         dpc_fault_set(&buck->fault, dpc_priv_buck_sample(buck, in));
         if (buck->fault.active == 0u)
         {
+            if (was_armed == 0u)
+            {
+                /* 预偏置软启动：以实测 vout 钳位至 [0, reference] 播种斜坡起点，避免预充电容反向倒灌。 */
+                dpc_f32_t seed = (in->vout > 0.0f) ? in->vout : 0.0f;
+                if (seed > in->reference)
+                {
+                    seed = in->reference;
+                }
+                dpc_softstart_reset_f32(&buck->start, seed);
+            }
             dpc_priv_buck_run(buck, in, out);
             if (dpc_isfinite_f32(out->duty))
             {
@@ -181,7 +213,11 @@ void dpc_buck_fast_step_f32(dpc_buck_f32_t *buck, const dpc_buck_in_f32_t *in, d
 
 dpc_status_t dpc_buck_clear_f32(dpc_buck_f32_t *buck)
 {
-    if ((buck == NULL) || (buck->ready == 0u) || (buck->armed != 0u))
+    if (buck == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((buck->ready == 0u) || (buck->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

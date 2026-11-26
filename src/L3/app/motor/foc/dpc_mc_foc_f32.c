@@ -1,9 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_foc_f32.c
- *  @brief 有感 FOC 快慢环、使能互锁与软件保护。
+ *  @brief 增量编码器有感 PMSM FOC 双闭环控制与故障安全保护实现。
+ *  @details
+ *    双速率架构（快慢环须由上层串行调度或在同核无抢占临界区交换共享字段 iq_ref/filter.out）：
+ *      - 慢环（speed.ts）：编码器 M 法测速 -> 超速检测(DPC_FAULT_OVERSPEED) -> 一阶低通 ->
+ *        速度 PI 输出转矩电流指令 iq_ref；
+ *      - 快环（current.d.ts）：编码器电角度 -> Clarke/Park -> d/q 解耦电流环 -> 电压圆抗饱和
+ *        -> 反 Park -> SVPWM + 死区补偿。
  */
 #include "L3/app/motor/foc/dpc_mc_foc_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 配置校验、初始化与安全复位
+ * ============================================================================ */
 
 static uint16_t dpc_priv_motor_limits(const dpc_mc_foc_cfg_f32_t *cfg)
 {
@@ -64,16 +74,21 @@ void dpc_mc_foc_slow_step_f32(dpc_mc_foc_f32_t *motor, uint32_t count, dpc_f32_t
     {
         return;
     }
-    if ((count >= motor->encoder.cfg.counts_per_rev) || !dpc_isfinite_f32(speed_ref))
+    if (count >= motor->encoder.cfg.counts_per_rev)
     {
         dpc_fault_set(&motor->fault, DPC_FAULT_ENCODER);
+        return;
+    }
+    if (!dpc_isfinite_f32(speed_ref))
+    {
+        dpc_fault_set(&motor->fault, DPC_FAULT_INPUT);
         return;
     }
 
     const dpc_f32_t raw_speed = dpc_enc_inc_run_f32(&motor->encoder, count);
     if ((raw_speed > motor->speed_limit) || (raw_speed < -motor->speed_limit))
     {
-        dpc_fault_set(&motor->fault, DPC_FAULT_ENCODER);
+        dpc_fault_set(&motor->fault, DPC_FAULT_OVERSPEED);
         return;
     }
     const dpc_f32_t speed = dpc_lpf1_run_f32(&motor->filter, raw_speed);
@@ -120,7 +135,10 @@ void dpc_mc_foc_fast_step_f32(dpc_mc_foc_f32_t *motor, const dpc_mc_foc_in_f32_t
     }
     if ((in == NULL) || (in->enable > 1u))
     {
+        /* 输入缺失或使能非法时保持 armed=1，强制系统观测到显式 enable==0 停机后才允许清故障。 */
+        motor->armed = 1u;
         dpc_fault_set(&motor->fault, DPC_FAULT_INPUT);
+        dpc_priv_motor_reset(motor);
     }
     else if (in->enable == 0u)
     {
@@ -159,7 +177,11 @@ void dpc_mc_foc_fast_step_f32(dpc_mc_foc_f32_t *motor, const dpc_mc_foc_in_f32_t
 
 dpc_status_t dpc_mc_foc_clear_f32(dpc_mc_foc_f32_t *motor)
 {
-    if ((motor == NULL) || (motor->ready == 0u) || (motor->armed != 0u))
+    if (motor == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((motor->ready == 0u) || (motor->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

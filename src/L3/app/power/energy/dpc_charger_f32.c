@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_charger_f32.c
  *  @brief 多段电池充电器状态机、温度电压补偿、热降额及 Wh/Ah 累计实现。
+ *  @details
+ *    充电阶段机：IDLE -> PRECHARGE(低倍率涓流唤醒深度放电电芯) -> CC(恒流快充) ->
+ *    CV(恒压吸收，电流降至截止阈值后转浮充或充满) -> FLOAT(浮充维持) / DONE。
+ *    热管理与双环：根据电芯温度做 NTC 电压温补与功率热降额，电压环与电流环取最小值竞争输出。
  */
 #include "L3/app/power/energy/dpc_charger_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_chg_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -127,6 +135,10 @@ dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 运行期采样保护与多段充电状态机（PRECHARGE -> CC -> CV -> FLOAT/DONE）
+ * ============================================================================ */
+
 static uint32_t dpc_priv_chg_check(dpc_charger_f32_t *chg, const dpc_charger_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || !dpc_isfinite_f32(in->v_bat) ||
@@ -200,6 +212,10 @@ static void dpc_priv_chg_accumulate(dpc_charger_f32_t *chg, dpc_f32_t v_bat, dpc
         chg->elapsed_s = (dpc_f32_t)chg->elapsed_ticks * chg->ts;
     }
 }
+
+/* ============================================================================
+ * 3. 快环步进（温补/热降额/电压电流竞争双环/能量累计）与故障清除
+ * ============================================================================ */
 
 void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_t *in, dpc_charger_out_f32_t *out)
 {
@@ -402,7 +418,11 @@ void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_
 
 dpc_status_t dpc_charger_clear_f32(dpc_charger_f32_t *chg)
 {
-    if ((chg == NULL) || (chg->ready == 0u) || (chg->armed != 0u))
+    if (chg == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((chg->ready == 0u) || (chg->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

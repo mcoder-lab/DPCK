@@ -202,7 +202,7 @@ int main(int argc, char **argv)
     const dpc_mc_bldc_cfg_f32_t bldc_cfg = {
         {0.04f, 1.5f, 5.0e-5f, 0.0f, 12.0f}, {0.06f, 250.0f, 5.0e-5f, 0.0f, 0.92f}, 5.0e-5f, DPC_BLDC_MODE_HALL, 4u,
         0.15f, 200u, 0.20f, 20.0f, 100.0f, 200.0f, 0.2f, 5u, 2000u, 500.0f, 300.0f, 12.0f, 20.0f, 20.0f, 80.0f, 0.02f,
-        0.92f,
+        0.92f, {0u},
     };
     dpc_mc_bldc_f32_t bldc;
     (void)dpc_mc_bldc_init_f32(&bldc, &bldc_cfg);

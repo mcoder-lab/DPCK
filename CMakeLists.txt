@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 cmake_minimum_required(VERSION 3.20)
-project(dpck VERSION 1.6.0 LANGUAGES NONE)
+project(dpck VERSION 2.0.0 LANGUAGES NONE)
 
 set(DPC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(DPC_BUILD "${CMAKE_CURRENT_BINARY_DIR}")
@@ -81,7 +81,7 @@ if(DPC_CFG_HOST_BUILD_SIL)
     dpc_test_assert(dpck_pi_sil)
     enable_testing()
     add_test(NAME pi_sil COMMAND dpck_pi_sil --check)
-    if(DPC_CFG_M1)
+    if(DPC_CFG_APP_BUCK AND DPC_CFG_APP_MC_FOC)
         add_executable(dpck_m1_sil sim/runner/dpc_m1_sil_main.c test/sil/dpc_m1_sil.c)
         target_include_directories(dpck_m1_sil PRIVATE test/sil test/support)
         target_link_libraries(dpck_m1_sil PRIVATE dpck::dpck)

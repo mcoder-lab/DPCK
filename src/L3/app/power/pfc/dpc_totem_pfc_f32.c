@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_totem_pfc_f32.c
- *  @brief 图腾柱 PFC 极性与高频开关命令的非重叠窗口。
+ *  @brief 无桥图腾柱（Totem-Pole）PFC 极性换向消隐与高低频桥臂驱动实现。
+ *  @details
+ *    复用内部 dpc_boost_pfc_f32_t 双闭环：在工频电压过零区（|vac| <= polarity_band）与
+ *    极性切换后的 blank_samples 拍内封锁高频/工频开关并冻结内外环积分，杜绝工频管换向
+ *    瞬间的反向恢复电流尖峰；同时监测反向电流超限（reversal_current）防直通。
  */
 #include "L3/app/power/pfc/dpc_totem_pfc_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 初始化、快环极性消隐与故障清除
+ * ============================================================================ */
 
 dpc_status_t dpc_totem_pfc_init_f32(dpc_totem_pfc_f32_t *pfc, const dpc_totem_pfc_cfg_f32_t *cfg)
 {
@@ -78,6 +86,13 @@ void dpc_totem_pfc_fast_step_f32(dpc_totem_pfc_f32_t *pfc, const dpc_totem_pfc_i
     {
         dpc_fault_set(&pfc->boost.fault, DPC_FAULT_INPUT);
     }
+    /* 在执行内部 Boost PFC 步进前保存电压外环与软启动状态，若本拍处于工频过零消隐期则冻结外环积分。 */
+    const dpc_f32_t old_v_integ = pfc->boost.voltage.integ;
+    const dpc_f32_t old_v_out   = pfc->boost.voltage.out;
+    const dpc_f32_t old_peak    = pfc->boost.current_peak;
+    const dpc_f32_t old_ramp    = pfc->boost.start.ramp.value;
+    const uint32_t  old_cnt     = pfc->boost.counter;
+
     const dpc_boost_pfc_in_f32_t rectified = {in->vac,          in->vbus,       magnitude, in->vbus_ref,
                                               in->sample_valid, in->grid_valid, 1u};
     dpc_boost_pfc_out_f32_t      boost;
@@ -104,17 +119,22 @@ void dpc_totem_pfc_fast_step_f32(dpc_totem_pfc_f32_t *pfc, const dpc_totem_pfc_i
     if (sign == 0)
     {
         pfc->remaining = pfc->blank_samples;
-        dpc_pi_reset_f32(&pfc->boost.current, 0.0f);
     }
     else if (pfc->remaining != 0u)
     {
         out->blanking = 1u;
         --pfc->remaining;
-        dpc_pi_reset_f32(&pfc->boost.current, 0.0f);
     }
     if ((sign == 0) || (out->blanking != 0u) || (pfc->remaining != 0u))
     {
-        out->blanking = 1u;
+        /* 过零消隐关管期间冻结电压外环、清零电流内环并暂停软启动推进，防止出消隐后产生电流冲击。 */
+        out->blanking               = 1u;
+        dpc_pi_reset_f32(&pfc->boost.current, 0.0f);
+        pfc->boost.voltage.integ    = old_v_integ;
+        pfc->boost.voltage.out      = old_v_out;
+        pfc->boost.current_peak     = old_peak;
+        pfc->boost.start.ramp.value = old_ramp;
+        pfc->boost.counter          = old_cnt;
     }
     else if (boost.pwm_enable != 0u)
     {
@@ -129,7 +149,11 @@ void dpc_totem_pfc_fast_step_f32(dpc_totem_pfc_f32_t *pfc, const dpc_totem_pfc_i
 
 dpc_status_t dpc_totem_pfc_clear_f32(dpc_totem_pfc_f32_t *pfc)
 {
-    if ((pfc == NULL) || (pfc->ready == 0u))
+    if (pfc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if (pfc->ready == 0u)
     {
         return DPC_ERR_STATE;
     }

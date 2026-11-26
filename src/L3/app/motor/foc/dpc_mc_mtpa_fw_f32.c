@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_mtpa_fw_f32.c
  *  @brief 凸极永磁同步电机（IPMSM）MTPA 解析分配、闭环弱磁扩速与双模过调制实现。
+ *  @details
+ *    控制框图：
+ *      1. MTPA（最大转矩电流比）：对凸极电机（Ld < Lq）按解析公式
+ *         id_mtpa = (ψf - sqrt(ψf^2 + 8*(Ld-Lq)^2*Is^2)) / (4*(Ld-Lq)) 充分挖掘磁阻转矩；
+ *      2. 电压外环弱磁（FW）：当调制电压幅值逼近 V_dc/sqrt(3) 时，弱磁 PI 注入负 d 轴去磁
+ *         电流 id_fw 并按电流圆 sqrt(I_max^2 - id^2) 动态压缩 iq_ref；
+ *      3. 过调制：支持单/双模电压矢量幅值提升至六边形边界以扩大高速转矩包络。
  */
 #include "L3/app/motor/foc/dpc_mc_mtpa_fw_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_mtpa_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -128,6 +139,10 @@ void dpc_mc_mtpa_fw_slow_step_f32(dpc_mc_mtpa_fw_f32_t *motor, dpc_f32_t omega_m
         dpc_priv_mtpa_clamp(dpc_pi_run_f32(&motor->speed_pi, err), -motor->i_max, motor->i_max);
 }
 
+/* ============================================================================
+ * 2. 保护检测、MTPA 解析分配/闭环弱磁/过调制快环步进与故障清除
+ * ============================================================================ */
+
 static uint32_t dpc_priv_mtpa_check(const dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa_fw_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_MTPA_MODE_TORQUE) ||
@@ -150,7 +165,7 @@ static uint32_t dpc_priv_mtpa_check(const dpc_mc_mtpa_fw_f32_t *motor, const dpc
     const dpc_f32_t speed_trip = 1.5f * motor->speed_limit;
     if ((in->omega_m >= speed_trip) || (in->omega_m <= -speed_trip))
     {
-        return DPC_FAULT_ENCODER;
+        return DPC_FAULT_OVERSPEED;
     }
     return 0u;
 }
@@ -320,7 +335,11 @@ void dpc_mc_mtpa_fw_fast_step_f32(dpc_mc_mtpa_fw_f32_t *motor, const dpc_mc_mtpa
 
 dpc_status_t dpc_mc_mtpa_fw_clear_f32(dpc_mc_mtpa_fw_f32_t *motor)
 {
-    if ((motor == NULL) || (motor->ready == 0u) || (motor->armed != 0u))
+    if (motor == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((motor->ready == 0u) || (motor->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

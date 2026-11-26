@@ -321,15 +321,16 @@ static void test_l3_unified_app_lifecycle(void)
     TEST_ASSERT_EQUAL_UINT16(0u, dpc_app_pwm_permitted(&lc));
     TEST_ASSERT_EQUAL_STRING("IDLE", dpc_app_state_name(lc.state));
 
-    /* IDLE -> INIT -> SOFTSTART -> RUN. */
+    /* IDLE -> INIT (预充/校准阶段仍严禁发 PWM) -> SOFTSTART (允许发 PWM) -> RUN. */
     in.enable = 1u;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_app_lifecycle_step(&lc, &in));
     TEST_ASSERT_EQUAL_UINT16(DPC_APP_STATE_INIT, lc.state);
-    TEST_ASSERT_EQUAL_UINT16(1u, dpc_app_pwm_permitted(&lc));
+    TEST_ASSERT_EQUAL_UINT16(0u, dpc_app_pwm_permitted(&lc));
 
     in.init_done = 1u;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_app_lifecycle_step(&lc, &in));
     TEST_ASSERT_EQUAL_UINT16(DPC_APP_STATE_SOFTSTART, lc.state);
+    TEST_ASSERT_EQUAL_UINT16(1u, dpc_app_pwm_permitted(&lc));
 
     in.softstart_done = 1u;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_app_lifecycle_step(&lc, &in));

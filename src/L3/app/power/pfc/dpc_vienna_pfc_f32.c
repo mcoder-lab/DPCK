@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_vienna_pfc_f32.c
- *  @brief 三相三电平 Vienna 整流器实现：SRF-PLL、总压外环、分裂母线中点平衡零序注入与 dq 解耦电流内环。
+ *  @brief 三相三电平 Vienna 整流器实现：SRF-PLL、总压外环、中点平衡零序注入与 dq 电流环。
+ *  @details
+ *    控制框图：
+ *      1. SRF-PLL 锁相（带滞回失锁防抖），锁定后以实测总母线 v_dc 为起点斜坡跟踪 v_dc_ref；
+ *      2. 总母线电压外环 PI 输出单向整流有功电流参考 id_ref ∈ [0, current_limit]；
+ *      3. dq 解耦电流内环：v_r = v_g ± ωL*i - u_pi，超电压圆时按误差方向逐轴冻结积分；
+ *      4. 中点平衡：PI(v_dc_neg - v_dc_pos) 生成零序 m_np（轻载冻结防饱和），
+ *         叠加 min-max 零序后得双向开关占空比 d_sw = 1 - |m|。
  */
 #include "L3/app/power/pfc/dpc_vienna_pfc_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_vn_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -59,8 +70,9 @@ static void dpc_priv_vn_reset(dpc_vienna_pfc_f32_t *vienna)
     dpc_pi_reset_f32(&vienna->pll.loop, 0.0f);
     vienna->pll.theta   = 0.0f;
     vienna->pll.omega   = vienna->pll.omega_nom;
-    vienna->lock_count  = 0u;
-    vienna->was_locked  = 0u;
+    vienna->lock_count   = 0u;
+    vienna->unlock_count = 0u;
+    vienna->was_locked   = 0u;
     vienna->v_ref_track = vienna->bus_min;
 }
 
@@ -125,6 +137,10 @@ dpc_status_t dpc_vienna_pfc_init_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vie
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 电网/分裂母线/中点失衡保护与 SRF-PLL + dq 电流 + 中点平衡核心步进
+ * ============================================================================ */
+
 static uint32_t dpc_priv_vn_check(const dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_in_f32_t *in,
                                   dpc_f32_t *v_dc_out)
 {
@@ -182,27 +198,58 @@ static void dpc_priv_vn_run(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_i
     out->v_dc                  = v_dc;
     out->v_np_err              = in->v_dc_pos - in->v_dc_neg;
 
-    const dpc_f32_t q_err = vienna->pll.q_error;
-    if ((q_err < vienna->lock_tol) && (q_err > -vienna->lock_tol) && (vienna->pll.d_axis > 0.4f))
+    /* PLL 锁相滞回防抖：锁定前严格满足 lock_tol 连续 lock_samples 拍；
+     * 锁定后放宽失锁门限至 1.5*lock_tol 并要求连续多拍超限才判失锁，避免单拍噪声清零全部 PI 积分器。
+     */
+    const dpc_f32_t q_err         = vienna->pll.q_error;
+    const uint32_t  unlock_thresh = (vienna->lock_samples >= 4u) ? (vienna->lock_samples / 2u) : 2u;
+    if (vienna->was_locked == 0u)
     {
-        if (vienna->lock_count < vienna->lock_samples)
+        if ((q_err < vienna->lock_tol) && (q_err > -vienna->lock_tol) && (vienna->pll.d_axis > 0.4f))
         {
-            ++vienna->lock_count;
+            if (vienna->lock_count < vienna->lock_samples)
+            {
+                ++vienna->lock_count;
+            }
         }
+        else
+        {
+            vienna->lock_count = 0u;
+        }
+        out->locked = (vienna->lock_count >= vienna->lock_samples) ? 1u : 0u;
     }
     else
     {
-        vienna->lock_count = 0u;
+        const dpc_f32_t unlock_tol = 1.5f * vienna->lock_tol;
+        if ((q_err < unlock_tol) && (q_err > -unlock_tol) && (vienna->pll.d_axis > 0.25f))
+        {
+            vienna->unlock_count = 0u;
+            out->locked          = 1u;
+        }
+        else
+        {
+            ++vienna->unlock_count;
+            if (vienna->unlock_count >= unlock_thresh)
+            {
+                vienna->lock_count   = 0u;
+                vienna->unlock_count = 0u;
+                out->locked          = 0u;
+            }
+            else
+            {
+                out->locked = 1u;
+            }
+        }
     }
-    out->locked = (vienna->lock_count >= vienna->lock_samples) ? 1u : 0u;
     if (out->locked == 0u)
     {
         dpc_pi_reset_f32(&vienna->vbus_pi, 0.0f);
         dpc_pi_reset_f32(&vienna->np_pi, 0.0f);
         dpc_pi_reset_f32(&vienna->id_pi, 0.0f);
         dpc_pi_reset_f32(&vienna->iq_pi, 0.0f);
-        vienna->was_locked  = 0u;
-        vienna->v_ref_track = v_dc;
+        vienna->was_locked   = 0u;
+        vienna->unlock_count = 0u;
+        vienna->v_ref_track  = v_dc;
         return;
     }
 
@@ -259,9 +306,16 @@ static void dpc_priv_vn_run(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_i
     const dpc_f32_t sq     = v_rd * v_rd + v_rq * v_rq;
     if (sq > radius * radius)
     {
+        /* 电压圆按比例缩放；因 v_r = v_g ± ωLi - u_pi 为负号，仅在 err * v_r < 0（向圆外推）时冻结该轴积分。 */
         const dpc_f32_t scale = radius * dpc_port_rsqrt_f32(sq);
-        vienna->id_pi.integ   = old_d_i;
-        vienna->iq_pi.integ   = old_q_i;
+        if (err_d * v_rd < 0.0f)
+        {
+            vienna->id_pi.integ = old_d_i;
+        }
+        if (err_q * v_rq < 0.0f)
+        {
+            vienna->iq_pi.integ = old_q_i;
+        }
         v_rd *= scale;
         v_rq *= scale;
     }
@@ -280,24 +334,32 @@ static void dpc_priv_vn_run(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_i
     m_lo           = (m0.c < m_lo) ? m0.c : m_lo;
     const dpc_f32_t m_sv = -0.5f * (m_hi + m_lo);
 
-    /* 中点平衡：e_np = v_dc_neg - v_dc_pos，正零序 m_np 使 i_P - i_M 增大，抬升 v_dc_pos。 */
-    const dpc_f32_t err_np   = in->v_dc_neg - in->v_dc_pos;
-    const dpc_f32_t old_np_i = vienna->np_pi.integ;
-    dpc_f32_t       m_np     = dpc_pi_run_f32(&vienna->np_pi, err_np);
-    if (m_np > vienna->np_inject_limit)
+    /* 中点平衡：e_np = v_dc_neg - v_dc_pos，正零序 m_np 使 i_P - i_M 增大，抬升 v_dc_pos。
+     * 空载/极轻载时相电流接近 0，零序注入无物理调节能力，冻结 np_pi 积分防止空载累积至限幅。
+     */
+    const dpc_f32_t i_dq_sq   = out->current_dq.d * out->current_dq.d + out->current_dq.q * out->current_dq.q;
+    const dpc_f32_t i_np_min  = 0.02f * vienna->current_limit;
+    const dpc_f32_t err_np    = in->v_dc_neg - in->v_dc_pos;
+    const dpc_f32_t old_np_i  = vienna->np_pi.integ;
+    dpc_f32_t       m_np      = 0.0f;
+    if (i_dq_sq >= i_np_min * i_np_min)
     {
-        m_np = vienna->np_inject_limit;
-        if (err_np > 0.0f)
+        m_np = dpc_pi_run_f32(&vienna->np_pi, err_np);
+        if (m_np > vienna->np_inject_limit)
         {
-            vienna->np_pi.integ = old_np_i;
+            m_np = vienna->np_inject_limit;
+            if (err_np > 0.0f)
+            {
+                vienna->np_pi.integ = old_np_i;
+            }
         }
-    }
-    else if (m_np < -vienna->np_inject_limit)
-    {
-        m_np = -vienna->np_inject_limit;
-        if (err_np < 0.0f)
+        else if (m_np < -vienna->np_inject_limit)
         {
-            vienna->np_pi.integ = old_np_i;
+            m_np = -vienna->np_inject_limit;
+            if (err_np < 0.0f)
+            {
+                vienna->np_pi.integ = old_np_i;
+            }
         }
     }
     out->m_np = m_np;
@@ -340,6 +402,10 @@ static void dpc_priv_vn_run(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_i
         dpc_fault_set(&vienna->fault, DPC_FAULT_NUMERIC);
     }
 }
+
+/* ============================================================================
+ * 3. 对外快环入口与故障清除
+ * ============================================================================ */
 
 void dpc_vienna_pfc_fast_step_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna_pfc_in_f32_t *in,
                                   dpc_vienna_pfc_out_f32_t *out)
@@ -400,7 +466,11 @@ void dpc_vienna_pfc_fast_step_f32(dpc_vienna_pfc_f32_t *vienna, const dpc_vienna
 
 dpc_status_t dpc_vienna_pfc_clear_f32(dpc_vienna_pfc_f32_t *vienna)
 {
-    if ((vienna == NULL) || (vienna->ready == 0u) || (vienna->armed != 0u))
+    if (vienna == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((vienna->ready == 0u) || (vienna->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

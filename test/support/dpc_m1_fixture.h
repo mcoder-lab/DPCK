@@ -8,6 +8,7 @@
 #define DPC_TEST_M1_TS 0.00005f
 #define DPC_TEST_M1_SPEED_TS 0.001f
 
+#if DPC_CFG_APP_MC_FOC
 static const dpc_mc_foc_cfg_f32_t dpc_test_motor_config = {
     {
         {1.8f, 270.0f, DPC_TEST_M1_TS, -48.0f, 48.0f},
@@ -27,7 +28,9 @@ static const dpc_mc_foc_cfg_f32_t dpc_test_motor_config = {
     18.0f,
     60.0f,
 };
+#endif
 
+#if DPC_CFG_APP_BUCK
 static const dpc_buck_cfg_f32_t dpc_test_buck_config = {
     DPC_BUCK_VOLTAGE_MODE,
     DPC_TEST_M1_TS,
@@ -40,5 +43,6 @@ static const dpc_buck_cfg_f32_t dpc_test_buck_config = {
     {0.65f, 48.0f, DPC_TEST_M1_TS, 0.0f, 11.0f},
     {0.045f, 36.0f, DPC_TEST_M1_TS, 0.0f, 0.95f},
 };
+#endif
 
 #endif

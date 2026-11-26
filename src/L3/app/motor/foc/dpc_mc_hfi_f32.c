@@ -1,9 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_hfi_f32.c
  *  @brief 高频脉振方波注入（HFI）零/低速无感 IPMSM FOC、极性辨识与 SMO 融合实现。
+ *  @details
+ *    全速域无感状态机：
+ *      1. INIT_LOCK：向估计 d 轴注入高频方波电压 ±V_inj，利用凸极电感差异（Lq != Ld）在
+ *         估计 q 轴感应出与角误差 sin(2Δθ) 成正比的高频响应电流，经锁相收敛至 0° 或 180°；
+ *      2. POLARITY ：施加正/负 d 轴脉冲，利用铁芯磁饱和效应（正向叠磁电感小、电流峰值大）
+ *         区分 N/S 磁极，必要时修正 +π；
+ *      3. RUN_HFI -> BLEND -> RUN_SMO：低速用 HFI，过渡带按速度权重平滑融合 HFI 与 SMO，
+ *         高速切入纯 SMO 并关闭高频注入以消除高频啸叫。
  */
 #include "L3/app/motor/foc/dpc_mc_hfi_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_hfi_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -126,6 +138,10 @@ dpc_status_t dpc_mc_hfi_init_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_cfg_f32
     hfi->ready = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 保护检测、HFI 注入解调/极性辨识/SMO 融合状态机与故障清除
+ * ============================================================================ */
 
 static uint32_t dpc_priv_hfi_check(const dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *in)
 {
@@ -457,7 +473,11 @@ void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *
 
 dpc_status_t dpc_mc_hfi_clear_f32(dpc_mc_hfi_f32_t *hfi)
 {
-    if ((hfi == NULL) || (hfi->ready == 0u) || (hfi->armed != 0u))
+    if (hfi == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((hfi->ready == 0u) || (hfi->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

@@ -12,7 +12,7 @@
 #include "sysctl.h"
 #include "L0/core/dpc_barrier.h"
 
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
 #include "dpc_m1_checks.h"
 #include "dpc_m1_sil.h"
 #include "dpc_m1_fixture.h"
@@ -27,7 +27,7 @@ volatile dpc_cla_input_t dpc_cla_input;
 #pragma DATA_SECTION(dpc_cla_output, "Cla1ToCpuMsgRAM")
 volatile dpc_cla_output_t dpc_cla_output;
 
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
 #pragma DATA_SECTION(dpc_cla_foc_input, "CpuToCla1MsgRAM")
 volatile dpc_cla_foc_input_t dpc_cla_foc_input;
 
@@ -55,7 +55,7 @@ typedef struct
     uint32_t         rounds;
     uint32_t         steps_per_round;
     uint32_t         completed;
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
     uint32_t m1_components;
     uint32_t m1_limits;
     uint32_t m1_buck_voltage;
@@ -229,7 +229,7 @@ static uint32_t dpc_pil_timing(void)
     return 0u;
 }
 
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
 static uint16_t dpc_pil_foc_close(dpc_f32_t expected, dpc_f32_t actual)
 {
     const dpc_f32_t error = actual - expected;
@@ -332,7 +332,7 @@ int main(void)
     }
     dpc_f2837xs_pil_result.cla_golden    = dpc_pil_cla_golden();
     dpc_f2837xs_pil_result.timing_status = dpc_pil_timing();
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
     dpc_f2837xs_pil_result.m1_components   = dpc_test_m1_components();
     dpc_f2837xs_pil_result.m1_limits       = dpc_test_m1_app_limits();
     dpc_f2837xs_pil_result.m1_buck_voltage = dpc_test_m1_buck_sil(DPC_BUCK_VOLTAGE_MODE);

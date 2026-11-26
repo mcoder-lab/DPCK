@@ -1,9 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_inv_1ph_f32.c
- *  @brief 单相全桥逆变器（离网 PR 双环 / 并网 SOGI-PLL 电流环）实现。
+ *  @brief 单相全桥逆变器控制实现（支持离网 PR 电压/电流双环与并网 SOGI-PLL 电流环）。
+ *  @details
+ *    两种运行模式：
+ *      - 离网（OFFGRID）：内部正弦发生器经软启产生 v_ref，准 PR 电压外环输出电感电流参考
+ *        i_ref，再经比例/PI 电流内环叠加电网前馈生成 SPWM 调制波；
+ *      - 并网（GRID_TIED）：SOGI-PLL 锁定电网相位（连续 lock_samples 拍锁定后允许发波），
+ *        按有功/无功幅值合成正弦电流参考 i_ref = ip*sin(θ) + iq*cos(θ) 送准 PR 电流环。
  */
 #include "L3/app/power/dcac/dpc_inv_1ph_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、复位与初始化
+ * ============================================================================ */
 #include "L1/math/dpc_trig_f32.h"
 #include <stddef.h>
 

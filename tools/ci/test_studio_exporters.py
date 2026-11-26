@@ -45,7 +45,7 @@ class StudioExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             session = StudioSession(tmp_path / "session")
-            summary = session.load_config_file(ROOT / "configs" / "f2837xs_m3_defconfig")
+            summary = session.load_config_file(ROOT / "configs" / "f2837xs_all_defconfig")
             self.assertEqual(summary.platform, "f2837xs")
             self.assertTrue(summary.enable_cla)
             self.assertGreater(summary.layer_counts["L1"], 0)
@@ -102,7 +102,7 @@ class StudioExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             session = StudioSession(tmp_path / "session")
-            summary = session.load_config_file(ROOT / "configs" / "zynq7000_cpu1_m1_defconfig")
+            summary = session.load_config_file(ROOT / "configs" / "zynq7000_cpu1_all_defconfig")
             self.assertEqual(summary.platform, "zynq7000")
             self.assertEqual(summary.zynq_core, "CPU1")
 
@@ -128,7 +128,7 @@ class StudioExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             session = StudioSession(tmp_path / "session")
-            session.load_config_file(ROOT / "configs" / "zynq7000_cpu0_m1_defconfig")
+            session.load_config_file(ROOT / "configs" / "zynq7000_cpu0_all_defconfig")
 
             fake_xsa = tmp_path / "board.xsa"
             fake_xsa.write_bytes(b"FAKE_XSA")
@@ -178,7 +178,7 @@ class StudioExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             session = StudioSession(tmp_path / "session")
-            summary_m4 = session.load_config_file(ROOT / "configs" / "cortex_m4f_m3_defconfig")
+            summary_m4 = session.load_config_file(ROOT / "configs" / "cortex_m4f_all_defconfig")
             self.assertEqual(summary_m4.platform, "cortex_m")
             self.assertEqual(summary_m4.cortex_m_core, "M4F")
             self.assertFalse(summary_m4.enable_f64)
@@ -295,7 +295,7 @@ class StudioExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             session = StudioSession(tmp_path / "session")
-            session.load_config_file(ROOT / "configs" / "f2837xs_m3_defconfig")
+            session.load_config_file(ROOT / "configs" / "f2837xs_all_defconfig")
 
             # DPCK-08: Refusing to overwrite repository root or protected directories.
             with self.assertRaises(ValueError):

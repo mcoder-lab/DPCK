@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_servo_f32.c
  *  @brief 工业三环位置伺服实现：S 曲线规划、三环串级、前馈、双机械谐振陷波与无扰模式切换。
+ *  @details
+ *    控制框图（位置 -> 速度 -> 转矩/电流三环）：
+ *      1. 位置模式：S 曲线轨迹规划输出 (pos_ref, vel_ff, acc_ff)，位置环比例+速度前馈
+ *         输出速度参考 vel_ref，同步监测位置跟随误差（|pos_ref - pos_fb| >= follow_trip）；
+ *      2. 速度模式：速度 PI 叠加加速度前馈 J*acc_ff -> 串联双机械谐振陷波器（抑制柔性轴振）
+ *         -> iq_ref；
+ *      3. 转矩模式：直通斜坡限幅后的 iq_cmd，支持运行期三模式无扰切换。
  */
 #include "L3/app/motor/servo/dpc_mc_servo_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_sv_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -110,6 +121,10 @@ dpc_status_t dpc_mc_servo_init_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 保护检测、三环串级伺服（S 曲线/前馈/双陷波/无扰切态）与故障清除
+ * ============================================================================ */
+
 static uint32_t dpc_priv_sv_check(const dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_SERVO_MODE_TORQUE) ||
@@ -132,7 +147,7 @@ static uint32_t dpc_priv_sv_check(const dpc_mc_servo_f32_t *servo, const dpc_mc_
     }
     if (dpc_priv_sv_abs(in->vel_fb) >= servo->vel_trip)
     {
-        return DPC_FAULT_ENCODER;
+        return DPC_FAULT_OVERSPEED;
     }
     return 0u;
 }
@@ -303,7 +318,11 @@ void dpc_mc_servo_fast_step_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in
 
 dpc_status_t dpc_mc_servo_clear_f32(dpc_mc_servo_f32_t *servo)
 {
-    if ((servo == NULL) || (servo->ready == 0u) || (servo->armed != 0u))
+    if (servo == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((servo->ready == 0u) || (servo->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

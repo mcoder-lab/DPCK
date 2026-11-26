@@ -91,14 +91,14 @@ static uint32_t dpc_m2_pfc_matrix(void)
     DPC_PFC_CFG_BAD(ts, 0.0f);
     DPC_PFC_CFG_BAD(ts, 0.002f);
     DPC_PFC_CFG_BAD(ac_peak, 0.5f);
-    DPC_PFC_CFG_BAD(ac_peak, 901.0f);
+    DPC_PFC_CFG_BAD(ac_peak, 1501.0f);
     DPC_PFC_CFG_BAD(ac_limit, 325.0f);
-    DPC_PFC_CFG_BAD(ac_limit, 1001.0f);
+    DPC_PFC_CFG_BAD(ac_limit, 2001.0f);
     DPC_PFC_CFG_BAD(bus_min, 0.0f);
     DPC_PFC_CFG_BAD(bus_trip, 99.0f);
-    DPC_PFC_CFG_BAD(bus_trip, 1001.0f);
+    DPC_PFC_CFG_BAD(bus_trip, 3001.0f);
     DPC_PFC_CFG_BAD(current_trip, 0.0f);
-    DPC_PFC_CFG_BAD(current_trip, 101.0f);
+    DPC_PFC_CFG_BAD(current_trip, 1001.0f);
     DPC_PFC_CFG_BAD(duty_max, 0.0f);
     DPC_PFC_CFG_BAD(duty_max, 0.98f);
     DPC_PFC_CFG_BAD(zero_band, -1.0f);
@@ -142,7 +142,7 @@ static uint32_t dpc_m2_pfc_matrix(void)
     DPC_PFC_CHECK(dpc_boost_pfc_init_f32(&pfc, &cfg) == DPC_OK);
     dpc_boost_pfc_fast_step_f32(&pfc, NULL, &out);
     DPC_PFC_CHECK(out.pwm_enable == 0u && (out.faults & DPC_FAULT_INPUT) != 0u);
-    DPC_PFC_CHECK(dpc_boost_pfc_clear_f32(NULL) == DPC_ERR_STATE);
+    DPC_PFC_CHECK(dpc_boost_pfc_clear_f32(NULL) == DPC_ERR_PARAM);
     DPC_PFC_CHECK(dpc_boost_pfc_init_f32(&pfc, &cfg) == DPC_OK);
     dpc_boost_pfc_fast_step_f32(&pfc, &valid, NULL);
     dpc_boost_pfc_in_f32_t zero = valid;

@@ -26,7 +26,7 @@ jobs:
       - name: Run pre-release C & Python verification and package artifacts
         run: |
           python -B -m unittest discover -s tools/ci -p 'test_*.py'
-          cmake -S . -B build/rel_verify -DDPC_DEFCONFIG=host_m3_defconfig -DDPC_FLOAT_TRAPS=ON
+          cmake -S . -B build/rel_verify -DDPC_DEFCONFIG=host_all_defconfig -DDPC_FLOAT_TRAPS=ON
           cmake --build build/rel_verify --parallel
           ctest --test-dir build/rel_verify --output-on-failure
           python -B tools/release/make_release.py --skip-chm --out-dir build/release_out

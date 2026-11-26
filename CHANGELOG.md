@@ -4,6 +4,57 @@
 
 ---
 
+## [2.0.0] - 2026-11-26
+
+重大架构清理与 L3 应用层全面治理版本：彻底移除历史阶段 Kconfig 配置兼容（`M1 / M2 / M3`）并精简重构配置预设体系；一次性修复 L3 深度审计暴露的全部 7 项 P1 + 6 项 P2 缺陷并统一全线 L2/L3 故障语义与安全契约；对全部 34 个 L3 源码与头文件完成结构分区与中文工程注释重构；新增 5 套可编译可运行的端到端 Host 示例套件，首次实现全部 33 个 L3 模块（含 6 大公共运行框架）100% 闭环示范覆盖。
+
+### 破坏性变更（Breaking Changes）
+
+- **移除 Kconfig 历史阶段兼容预设（`M1 / M2 / M3`）**：
+  - 删除 `src/L3/app/Kconfig` 中的“旧配置兼容（M1/M2/M3 阶段预设）”菜单及 `DPC_CFG_M1 / M2 / M3` 符号；CMake、PIL（Zynq / F2837xS）与 CI 全面切换为基于实际功能符号（`MOD_*` / `APP_*`）与 `test/support/dpc_test_suites.h` 判定；
+  - 清理 `configs/` 中 27 份历史 `*_m1/m2/m3_*_defconfig`，精简重构为按语义命名的规范预设（`host_all_defconfig`、`host_poly_defconfig`、`host_dab_only_defconfig`、`cortex_m4f_all_defconfig`、`cortex_m7f_all_defconfig`、`zynq7000_cpu0_all_defconfig`、`zynq7000_cpu1_all_defconfig`、`f2837xs_all_defconfig` 等）。
+- **统一全线 L2/L3 故障位与 `clear_f32(NULL)` 契约**：
+  - `include/L2/pe/protect/dpc_fault.h` 新增标准故障位 `DPC_FAULT_OVERTEMP (0x80)`、`DPC_FAULT_OVERSPEED (0x100)`、`DPC_FAULT_GRID_SYNC (0x200)`、`DPC_FAULT_HW_TRIP (0x400)`，并与 `dpc_app_common.h` 全位严格对齐；电机过速统一上报 `DPC_FAULT_OVERSPEED`；
+  - 全线 23 个 L3 `*_clear_f32(NULL)` 统一返回 `DPC_ERR_PARAM`（修复历史部分模块返回 `DPC_ERR_STATE` 的不一致）。
+- **`dpc_app_pwm_permitted()` 白名单收紧**：
+  - 仅在 `SOFTSTART / RUN / STOPPING` 三个明确许可态返回 `1`，`INIT` 预充/校准态与非法状态值严格返回 `0` 禁止发 PWM。
+
+### 新增（Added）
+
+- **5 套 L3 端到端 Host 示例套件（覆盖 100% L3 模块，接入 `tools/ci/check_examples.py` 自动验证）**：
+  - `examples/host_common_framework/`：串联全部 6 个 L3 公共运行框架（`dpc_ratediv` + `dpc_seq` + `dpc_app_common` + `dpc_fsm` + `dpc_param_shadow` + `dpc_scope_f32`）与同步 Buck 闭环，覆盖预充禁发波、在线热改电压、瞬态故障自动恢复及 `.dpck` 录波导出；
+  - `examples/host_dcdc_suite/`：覆盖全部 7 个 DC-DC 拓扑（含 Buck 预偏置软启、多相交错切相、FSBB 三区过渡、PSFB 轻载 Burst、DAB SPS/EPS、LLC PFM）；
+  - `examples/host_pfc_dcac_suite/`：覆盖全部 6 个 PFC 与 DC-AC 拓扑（Boost PFC、Totem PFC、Vienna 中点平衡、Grid-Tie LVRT、Inv-1ph 离网 PR、VSG PCS 构网）；
+  - `examples/host_energy_suite/`：覆盖全部 3 个新能源/储能拓扑（MPPT INC+限功率、多段充电器全流程、双向 DC-DC 过零切模）；
+  - `examples/host_motor_suite/`：覆盖全部 11 个电机/传感/伺服/辨识模块（Enc/Hall/FOC/SMO/MTPA+FW/HFI/Servo/BLDC/Motor-ID）。
+- **新增通用控制与调试能力接口**：
+  - `dpc_hall_reset_f32()`、`dpc_enc_inc_reset_f32()` 状态复位接口；
+  - `dpc_hall_cfg_f32_t` 与 `dpc_mc_bldc_cfg_f32_t` 新增可选 `hall_map[8]` 自定义霍尔码表（全零沿用默认 120° 码表）；
+  - `dpc_scope_force_trigger_f32()` 手动强制触发与 `dpc_scope_abort_f32()` 安全中止接口。
+
+### 修复（Fixed）
+
+- **L3 安全停机确认与传感鲁棒性（L3-01 / L3-02 / L3-03）**：
+  - `dpc_buck` / `dpc_mc_foc` / `dpc_mc_hall` / `dpc_mc_smo` 在 `in == NULL` 或 `enable > 1` 时保持 `armed = 1` 并复位内部状态，堵住绕过停机确认清故障的漏洞；
+  - `dpc_hall_f32` 停转超时后归零转速并自然重同步（返回 `DPC_OK`，不再锁死重启），补齐空指针/未就绪防护并放宽高速 `omega_max` 上限至 `100000 rad/s`；
+  - `dpc_enc_inc_f32` 补齐 `NULL / ready` 检查及 `count >= period` 模运算防无符号下溢。
+- **L3 PFC / 并网控制环路加固（L3-05 / L3-06 / L3-10）**：
+  - `dpc_boost_pfc` 外环抗饱和改在“前馈 + 反馈”总占空比限幅后判定，补齐 SOGI-PLL 有限性保护并放宽高压/大电流参数范围；`dpc_totem_pfc` 过零换向封波期冻结电压外环 PI 与软启动；
+  - `dpc_vienna_pfc` 与 `dpc_grid_tie` 补齐 PLL 失锁防抖迟滞；Vienna 补齐电压圆方向抗饱和与 `<2%` 轻载中点 PI 冻结；Grid-Tie 改用欧氏电流圆 $\sqrt{I_{\lim}^2 - I_q^2}$ 分配 LVRT/HVRT 有功电流。
+- **L3 电机无感/霍尔/参数辨识与 DC-DC 预偏置启动（L3-07 / L3-08 / L3-09 / L3-11 / L3-12）**：
+  - `dpc_mc_hall` 补齐速度 PI 增益上限、转速一阶低通滤波与 `1.5×` 过速保护；`dpc_mc_smo` 优先检查 `transfer` 切闭环条件于 `if_timeout` 之前、切入闭环执行无扰积分接管并补齐 `CLOSED` 态过速保护；
+  - `dpc_seq` 稳态 `RUN` 持续 `recovery_delay` 拍后自动清零 `retries_used`，并增加 `STOP → INIT` `disarm_req` 联锁；
+  - `dpc_scope_f32` 在校验采样有限性后再清零抽取计数器，并在 `COMPLETE` 发布/读取两侧插入 `DPC_MEM_BARRIER()`；
+  - `dpc_buck` / `dpc_fsbb` / `dpc_buck_il` / `dpc_psfb` 补齐预偏置输出电容软启播种（以 `dpc_softstart_reset_f32` 钳位 `vout ∈ [0, reference]` 起步，防止预充电容倒灌）；
+  - `dpc_motor_id_f32` 电感回归改为物理缩尺 `di` 与 `(v - Rs*i)*Ts` 并采用 Kahan 补偿单精度累加（避免无硬双精度 MCU 引入软双精度库膨胀），电阻辨识增加 `vd > 0` 防护。
+
+### 优化与变更（Changed）
+
+- **L3 全层源码结构与中文工程注释标准化**：统一 34 个 L3 头文件与源文件的分区横幅、文件级 `@details` 架构说明、控制公式、状态转移条件与跨率并发契约注释，全仓通过 `check_code_style.py --check`。
+- 版本号升级至 `2.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`、`STUDIO_VERSION`；`dpc_version_get() == 0x00020000`），同步更新中文手册与离线 CHM（`dpck_v2.0.0_manual.chm`）。
+
+---
+
 ## [1.6.0] - 2026-11-25
 
 全面代码深度审计与工程加固版本：综合外部两轮审计清单与本轮独立全量源码审查，一次性修复 L1/L2 核心控制器、L3 电源/新能源/电机扩展应用及 Python 调试/导出/发版工具中的全部 P0–P3 缺陷，严格按语义化版本（SemVer）完成含结构体布局更新的次版本升级，并沉淀模块扩展审查清单防止同类问题复发。

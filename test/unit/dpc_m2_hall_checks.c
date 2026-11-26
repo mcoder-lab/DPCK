@@ -80,7 +80,7 @@ static uint32_t dpc_m2_hall_matrix(void)
     DPC_HALL_CFG_BAD(bus_min, DPC_TEST_NAN_F32, DPC_ERR_PARAM);
     DPC_HALL_CFG_BAD(bus_max, DPC_TEST_NAN_F32, DPC_ERR_PARAM);
     DPC_HALL_CFG_BAD(speed_limit, 0.0f, DPC_ERR_RANGE);
-    DPC_HALL_CFG_BAD(speed_limit, 1001.0f, DPC_ERR_RANGE);
+    DPC_HALL_CFG_BAD(speed_limit, 10001.0f, DPC_ERR_RANGE);
     DPC_HALL_CFG_BAD(current_trip, 0.0f, DPC_ERR_RANGE);
     DPC_HALL_CFG_BAD(current_trip, 1000001.0f, DPC_ERR_RANGE);
     DPC_HALL_CFG_BAD(bus_min, 0.0f, DPC_ERR_RANGE);
@@ -115,7 +115,7 @@ static uint32_t dpc_m2_hall_matrix(void)
     DPC_HALL_CHECK(dpc_mc_hall_init_f32(&motor, &cfg) == DPC_OK);
     dpc_mc_hall_fast_step_f32(&motor, NULL, &out);
     DPC_HALL_CHECK(out.pwm_enable == 0u && (out.faults & DPC_FAULT_INPUT) != 0u);
-    DPC_HALL_CHECK(dpc_mc_hall_clear_f32(NULL) == DPC_ERR_STATE);
+    DPC_HALL_CHECK(dpc_mc_hall_clear_f32(NULL) == DPC_ERR_PARAM);
     DPC_HALL_CHECK(dpc_mc_hall_init_f32(&motor, &cfg) == DPC_OK);
     dpc_mc_hall_fast_step_f32(&motor, &valid, NULL);
     dpc_mc_hall_slow_step_f32(&motor, DPC_TEST_NAN_F32);
@@ -165,14 +165,21 @@ uint32_t dpc_test_m2_hall_contracts(void)
     DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 5u) == DPC_OK);
     DPC_HALL_CHECK(hall.omega < -130.0f && hall.omega > -150.0f);
 
-    /* 超时计数饱和后到达的边沿不能误判为新速度：>= 必须拒绝。 */
+    /* v2.0.0 L3-02：静止超时后速度归零；再起动收到合法相邻沿应重同步（omega=0 且返回 DPC_OK），不锁死。 */
     DPC_HALL_CHECK(dpc_hall_init_f32(&hall, &config.hall) == DPC_OK);
     DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 1u) == DPC_OK);
     for (uint32_t n = 0u; n <= config.hall.timeout_ticks; ++n)
     {
         DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 1u) == DPC_OK);
     }
-    DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 5u) == DPC_ERR_STATE);
+    DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 5u) == DPC_OK);
+    DPC_HALL_CHECK((hall.omega >= -1.0e-6f) && (hall.omega <= 1.0e-6f));
+    for (uint32_t n = 0u; n < 150u; ++n)
+    {
+        DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 5u) == DPC_OK);
+    }
+    DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 4u) == DPC_OK);
+    DPC_HALL_CHECK((hall.omega < -130.0f) && (hall.omega > -150.0f));
     DPC_HALL_CHECK(dpc_hall_init_f32(&hall, &config.hall) == DPC_OK);
     DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 1u) == DPC_OK);
     DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 1u) == DPC_OK);

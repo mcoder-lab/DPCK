@@ -1,10 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_bidir_dcdc_f32.c
  *  @brief 双向同步半桥 Buck/Boost DC-DC 控制实现：单连续占空比过零无扰切换与三模式管理。
+ *  @details
+ *    物理统一模型：上管占空比 d ∈ [d_min, d_max] 对应稳态 V_low = d * V_high，
+ *    电感电流正向（HV->LV 降压充电）与负向（LV->HV 升压放电）采用同一套连续占空比
+ *    d = v_low / v_high + PI(i_ref - i_l) 无缝穿越零电流点，消除 Buck/Boost 切态冲击。
+ *    支持三模式：恒流（CURRENT）、低压稳压（LV_VOLT）与高压稳压（HV_VOLT）无扰切换。
  */
 #include "L3/app/power/energy/dpc_bidir_dcdc_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 
 static dpc_f32_t dpc_priv_bd_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
@@ -88,6 +97,10 @@ dpc_status_t dpc_bidir_dcdc_init_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_d
     dc->ready = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 运行期高低压/过流保护、单占空比双向快环步进与故障清除
+ * ============================================================================ */
 
 static uint32_t dpc_priv_bd_check(const dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc_in_f32_t *in)
 {
@@ -308,7 +321,11 @@ void dpc_bidir_dcdc_fast_step_f32(dpc_bidir_dcdc_f32_t *dc, const dpc_bidir_dcdc
 
 dpc_status_t dpc_bidir_dcdc_clear_f32(dpc_bidir_dcdc_f32_t *dc)
 {
-    if ((dc == NULL) || (dc->ready == 0u) || (dc->armed != 0u))
+    if (dc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((dc->ready == 0u) || (dc->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

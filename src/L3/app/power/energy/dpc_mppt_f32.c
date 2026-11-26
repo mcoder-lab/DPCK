@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mppt_f32.c
- *  @brief 光伏 MPPT 控制实现：P&O、变步长电导增量 INC、局部遮挡全局扫描与限功率回退。
+ *  @brief 光伏 MPPT 控制实现：扰动观察（P&O）、变步长电导增量（INC）、全局扫描与限功率回退。
+ *  @details
+ *    状态流转：IDLE -> TRACK(P&O 或 INC 寻优) <-> SCAN(定期全压扫描跳出局部遮挡峰)
+ *             <-> CURTAIL(功率超限主动抬升 V_pv 向开路侧退功) -> FAULT。
+ *    内环控制：V_pv 经电压环 PI 追踪 v_ref（反作用：v_pv > v_ref 时增大占空比拉低光伏电压）。
  */
 #include "L3/app/power/energy/dpc_mppt_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static dpc_f32_t dpc_priv_mppt_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
@@ -104,6 +112,10 @@ dpc_status_t dpc_mppt_init_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_cfg_f32_t *c
     mppt->ready = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 采样保护与 MPPT 寻优算法（P&O / 变步长 INC / 遮挡全局扫描 / 限功率）
+ * ============================================================================ */
 
 static uint32_t dpc_priv_mppt_check_sample(const dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in)
 {
@@ -268,6 +280,10 @@ static uint32_t dpc_priv_mppt_decide(dpc_mppt_f32_t *mppt, dpc_f32_t v_f, dpc_f3
     return DPC_MPPT_STATE_TRACK;
 }
 
+/* ============================================================================
+ * 3. 快环步进（电压外环 PI 输出反作用占空比）与故障清除
+ * ============================================================================ */
+
 void dpc_mppt_fast_step_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in, dpc_mppt_out_f32_t *out)
 {
     static const dpc_mppt_out_f32_t off = {0};
@@ -350,7 +366,11 @@ void dpc_mppt_fast_step_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in, d
 
 dpc_status_t dpc_mppt_clear_f32(dpc_mppt_f32_t *mppt)
 {
-    if ((mppt == NULL) || (mppt->ready == 0u) || (mppt->armed != 0u))
+    if (mppt == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((mppt->ready == 0u) || (mppt->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

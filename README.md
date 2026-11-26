@@ -140,25 +140,25 @@ Requires **CMake 3.20+** and a C99 compiler:
 
 ```sh
 # Host build & CTest suite
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
+cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
 
 # Cross-compile for ARM Cortex-M4F (STM32G4 / F4) or Cortex-M7F (STM32H7)
 cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DDPC_DEFCONFIG=cortex_m4f_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
 cmake --build build/stm32g4
 
 # Cross-compile for Xilinx Zynq-7000 (Cortex-A9 + QEMU PIL)
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig \
+  -DDPC_DEFCONFIG=zynq7000_cpu0_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
 cmake --build build/zynq-cpu0
 ctest --test-dir build/zynq-cpu0 -V --no-tests=error
 
 # Cross-compile for TI TMS320F28377S (C28x + TMU0 + CLA1)
-cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig
+cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_all_defconfig
 cmake --build build/f2837xs
 ```
 

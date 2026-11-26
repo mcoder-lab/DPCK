@@ -1,9 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_dab_eps_f32.c
- *  @brief EPS 四桥臂调制复用 DAB SPS 保护和状态机。
+ *  @brief 双有源桥（DAB）扩展移相（EPS）四桥臂调制实现（复用 DAB SPS 闭环与保护）。
+ *  @details
+ *    在 SPS 外移相 d2 基础上叠加原边内移相 d1，降低轻载与宽电压变比下的回流功率，
+ *    提升全桥软开关（ZVS）覆盖范围；故障与停机闭锁完全继承内部 dpc_dab_sps_f32_t。
  */
 #include "L3/app/power/dcdc/dpc_dab_eps_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 初始化、快环 EPS 移相步进与故障清除
+ * ============================================================================ */
 #include <stddef.h>
 
 dpc_status_t dpc_dab_eps_init_f32(dpc_dab_eps_f32_t *eps, const dpc_dab_eps_cfg_f32_t *cfg)
@@ -59,7 +66,11 @@ void dpc_dab_eps_fast_step_f32(dpc_dab_eps_f32_t *eps, const dpc_dab_sps_in_f32_
 
 dpc_status_t dpc_dab_eps_clear_f32(dpc_dab_eps_f32_t *eps)
 {
-    if ((eps == NULL) || (eps->ready == 0u))
+    if (eps == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if (eps->ready == 0u)
     {
         return DPC_ERR_STATE;
     }

@@ -427,8 +427,13 @@ static uint32_t dpc_test_motor_rejections(void)
     DPC_CHECK((out.faults == DPC_FAULT_INPUT) && (out.pwm_enable == 0u));
     dpc_mc_foc_fast_step_f32(&motor, NULL, &out);
     DPC_CHECK(out.faults == DPC_FAULT_INPUT);
+    /* v2.0.0 L3-01: 空输入保持 armed=1，须显式观测 enable=0 后才允许清故障。 */
+    DPC_CHECK(dpc_mc_foc_clear_f32(NULL) == DPC_ERR_PARAM);
+    DPC_CHECK(dpc_mc_foc_clear_f32(&motor) == DPC_ERR_STATE);
+    dpc_mc_foc_in_f32_t in = {{0.0f, 0.0f, 0.0f}, 5.0f, 0u, 1u, 0u};
+    dpc_mc_foc_fast_step_f32(&motor, &in, &out);
     DPC_CHECK(dpc_mc_foc_clear_f32(&motor) == DPC_OK);
-    dpc_mc_foc_in_f32_t in = {{0.0f, 0.0f, 0.0f}, 5.0f, 0u, 1u, 1u};
+    in.enable = 1u;
     dpc_mc_foc_fast_step_f32(&motor, &in, &out);
     DPC_CHECK(out.faults == DPC_FAULT_BUS);
     in.enable = 0u;
@@ -436,10 +441,10 @@ static uint32_t dpc_test_motor_rejections(void)
     DPC_CHECK(dpc_mc_foc_clear_f32(&motor) == DPC_OK);
     dpc_mc_foc_slow_step_f32(&motor, 0u, 20.0f, 1u);
     dpc_mc_foc_slow_step_f32(&motor, 1024u, 20.0f, 1u);
-    DPC_CHECK(motor.fault.active == DPC_FAULT_ENCODER);
+    DPC_CHECK(motor.fault.active == DPC_FAULT_OVERSPEED);
     DPC_CHECK(dpc_mc_foc_clear_f32(&motor) == DPC_OK);
     dpc_mc_foc_slow_step_f32(&motor, 0u, DPC_TEST_INF_F32, 1u);
-    DPC_CHECK(motor.fault.active == DPC_FAULT_ENCODER);
+    DPC_CHECK(motor.fault.active == DPC_FAULT_INPUT);
     return 0u;
 }
 

@@ -75,7 +75,7 @@ class ConfigSummary:
 
 _PRESET_META: dict[str, tuple[str, str, int]] = {
     # TI F28377S
-    "f2837xs_m3_defconfig": (
+    "f2837xs_all_defconfig": (
         "【推荐】F28377S 全量版（含全部电源/电机模块 + TMU0 + CLA1）",
         "适合大多数用户起步：包含全量 L1/L2 算法、L3 电源与电机应用，启用 TMU0 硬件三角与 CLA1。",
         1,
@@ -85,30 +85,10 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         "体积极小，适合仅需核心 PI/基础架构、再按需勾选模块的工程。",
         2,
     ),
-    "f2837xs_m1_defconfig": (
-        "F28377S 基础电源与编码器 FOC（Buck + 编码器 FOC）",
-        "包含同步 Buck、编码器 FOC 及常用控制器/调制/保护模块。",
-        3,
-    ),
-    "f2837xs_m2_grid_defconfig": (
-        "F28377S 并网/PFC 专项（PLL + 并网逆变 + Boost/图腾柱 PFC）",
-        "侧重电网锁相、单相/三相 PFC 与并网控制算法。",
-        4,
-    ),
-    "f2837xs_m2_defconfig": (
-        "F28377S M2 扩展版（含无感 SMO / 霍尔 / PFC / 并网）",
-        "覆盖电机无感观测与交流并网主流控制算法。",
-        5,
-    ),
-    "f2837xs_m3_dab_defconfig": (
-        "F28377S 隔离 DC-DC 专项（DAB 移相 + LLC 变频）",
-        "针对双有源桥 DAB（SPS/EPS）与 LLC 谐振变换器。",
-        6,
-    ),
     # Xilinx Zynq-7000
-    "zynq7000_cpu0_m3_defconfig": (
-        "【推荐】Zynq-7000 CPU0 全量版（含全部电源/电机模块 + POLY）",
-        "推荐单核/主核起步：Cortex-A9 CPU0 裸机全量模块，启用高速多项式三角后端。",
+    "zynq7000_cpu0_all_defconfig": (
+        "【推荐】Zynq-7000 CPU0 全量版（含全部电源/电机模块 + POLY + f64）",
+        "推荐单核/主核起步：Cortex-A9 CPU0 裸机全量模块，启用高速多项式三角后端与双精度。",
         1,
     ),
     "zynq7000_cpu0_baremetal_defconfig": (
@@ -116,27 +96,7 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         "最小裸机配置，适合从零勾选所需算法。",
         2,
     ),
-    "zynq7000_cpu0_m1_defconfig": (
-        "Zynq-7000 CPU0 基础电源与 FOC（Buck + 编码器 FOC）",
-        "包含同步 Buck、编码器 FOC 及基础控制/调制模块。",
-        3,
-    ),
-    "zynq7000_cpu0_m2_grid_defconfig": (
-        "Zynq-7000 CPU0 并网/PFC 专项",
-        "侧重锁相环、PFC 与并网逆变算法。",
-        4,
-    ),
-    "zynq7000_cpu0_m2_defconfig": (
-        "Zynq-7000 CPU0 M2 扩展版（含 SMO / 霍尔 / PFC / 并网）",
-        "覆盖交流并网、PFC 与多种电机控制模式。",
-        5,
-    ),
-    "zynq7000_cpu0_m3_dab_defconfig": (
-        "Zynq-7000 CPU0 隔离 DC-DC 专项（DAB / LLC）",
-        "针对 DAB 移相控制与 LLC 谐振控制。",
-        6,
-    ),
-    "zynq7000_cpu1_m3_defconfig": (
+    "zynq7000_cpu1_all_defconfig": (
         "Zynq-7000 CPU1 全量版（双核 AMP 从核实时控制）",
         "运行在 Cortex-A9 CPU1（如 CPU0 跑通信/Linux，CPU1 专跑实时控制环）。",
         10,
@@ -146,33 +106,13 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         "CPU1 从核最小裸机配置。",
         11,
     ),
-    "zynq7000_cpu1_m1_defconfig": (
-        "Zynq-7000 CPU1 基础电源与 FOC",
-        "CPU1 运行 Buck 与编码器 FOC。",
-        12,
-    ),
-    "zynq7000_cpu1_m2_grid_defconfig": (
-        "Zynq-7000 CPU1 并网/PFC 专项",
-        "CPU1 运行锁相环与并网控制。",
-        13,
-    ),
-    "zynq7000_cpu1_m2_defconfig": (
-        "Zynq-7000 CPU1 M2 扩展版",
-        "CPU1 运行 M2 电源与电机算法。",
-        14,
-    ),
-    "zynq7000_cpu1_m3_dab_defconfig": (
-        "Zynq-7000 CPU1 隔离 DC-DC 专项（DAB / LLC）",
-        "CPU1 运行 DAB / LLC 控制。",
-        15,
-    ),
     # ARM Cortex-M (STM32G4 / F4 / H7)
-    "cortex_m4f_m3_defconfig": (
+    "cortex_m4f_all_defconfig": (
         "【推荐】STM32G4 / F4 全量版（Cortex-M4F 单精度 + POLY + .RamFunc）",
         "适合 STM32G474 / STM32F407 等数字电源与电机控制 MCU：全量算法，f32 单精度零软件模拟。",
         1,
     ),
-    "cortex_m7f_m3_defconfig": (
+    "cortex_m7f_all_defconfig": (
         "【推荐】STM32H7 全量版（Cortex-M7F 双精度 FPU + f64 + .RamFunc）",
         "适合 STM32H743 / STM32H723 等高端 MCU：启用硬件 FPv5-D16 双精度，默认开启 f32 + f64。",
         2,
@@ -193,8 +133,8 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         5,
     ),
     # Host PC
-    "host_m3_defconfig": (
-        "【推荐】PC 主机全量版（全量模块 + f64 双精度）",
+    "host_all_defconfig": (
+        "【推荐】PC 主机全量版（全量 L1/L2/L3 模块 + f64 双精度）",
         "适合 PC 上做 C99 闭环仿真、算法验证与上位机联调。",
         1,
     ),
@@ -203,20 +143,15 @@ _PRESET_META: dict[str, tuple[str, str, int]] = {
         "最轻量的 PC 仿真配置，编译极快。",
         2,
     ),
-    "host_m1_defconfig": (
-        "PC 主机 M1 仿真版（Buck + 编码器 FOC）",
-        "包含基础电源与电机模块及闭环仿真。",
-        3,
-    ),
-    "host_m2_defconfig": (
-        "PC 主机 M2 全量版（无感电机 + PFC + 并网）",
-        "包含全部 M2 控制、观测与电力电子模块。",
-        4,
-    ),
-    "host_m2_poly_defconfig": (
+    "host_poly_defconfig": (
         "PC 主机高速多项式数学版（验证 POLY 后端）",
         "在 PC 上提前验证与嵌入式一致的多项式三角函数精度。",
-        5,
+        3,
+    ),
+    "host_dab_only_defconfig": (
+        "PC 主机单拓扑裁剪版（DAB 移相专项）",
+        "演示零冗余单拓扑按需裁剪配置。",
+        4,
     ),
 }
 

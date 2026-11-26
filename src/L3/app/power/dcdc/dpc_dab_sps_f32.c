@@ -1,9 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_dab_sps_f32.c
- *  @brief DAB 单移相 PI/软启动与保护停机。
+ *  @brief 双有源桥（DAB）单移相（SPS）电压闭环、预偏置软启动与保护停机实现。
+ *  @details
+ *    控制律：传输功率 P = n*V1*V2*phi*(1 - 2|phi|) / (2*fs*Lk)，外环 PI 由 (v_ref - v_sec)
+ *    直接输出有符号移相角 phi ∈ [-phase_limit, +phase_limit]，支持正反向能量流。
  */
 #include "L3/app/power/dcdc/dpc_dab_sps_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 初始化与状态复位
+ * ============================================================================ */
 #include <stddef.h>
 
 dpc_status_t dpc_dab_sps_init_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_cfg_f32_t *cfg)
@@ -131,7 +138,11 @@ void dpc_dab_sps_fast_step_f32(dpc_dab_sps_f32_t *dab, const dpc_dab_sps_in_f32_
 
 dpc_status_t dpc_dab_sps_clear_f32(dpc_dab_sps_f32_t *dab)
 {
-    if ((dab == NULL) || (dab->ready == 0u) || (dab->armed != 0u))
+    if (dab == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((dab->ready == 0u) || (dab->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

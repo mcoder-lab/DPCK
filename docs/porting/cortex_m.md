@@ -27,8 +27,8 @@ DPCK 的 Cortex-M 移植层位于 `port/cortex_m/`，通过 Kconfig `PLATFORM_CO
 
 1. 双击仓库根目录的 `DPCK_Studio.bat`；
 2. 第 1 步点击 **STM32 / Cortex-M (CubeIDE)**，从 5 套官方预设中快速起步：
-   - `cortex_m4f_m3_defconfig`：STM32G4 / F4 全量推荐（f32 + POLY + `.RamFunc`）
-   - `cortex_m7f_m3_defconfig`：STM32H7 全量推荐（f32 + 硬件 f64 + `.RamFunc`）
+   - `cortex_m4f_all_defconfig`：STM32G4 / F4 全量推荐（f32 + POLY + `.RamFunc`）
+   - `cortex_m7f_all_defconfig`：STM32H7 全量推荐（f32 + 硬件 f64 + `.RamFunc`）
    - `cortex_m4f_foc_defconfig`：STM32 电机 FOC 专项（FOC + SMO + MTPA/FW + BLDC + Q15/Q31）
    - `cortex_m4f_power_defconfig`：STM32 数字电源专项（Buck + PFC + DAB + LLC + FSM）
    - `cortex_m4f_defconfig`：精简入门版（仅核心 PI）
@@ -77,13 +77,13 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${DPCK_INCLUDE_DIRS})
 # STM32G4 / STM32F4 (Cortex-M4F)
 cmake -S . -B build/stm32g4 -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake \
-  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig
+  -DDPC_DEFCONFIG=cortex_m4f_all_defconfig
 cmake --build build/stm32g4
 
 # STM32H7 (Cortex-M7F 双精度 FPU)
 cmake -S . -B build/stm32h7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m7f-none-eabi.cmake \
-  -DDPC_DEFCONFIG=cortex_m7f_m3_defconfig
+  -DDPC_DEFCONFIG=cortex_m7f_all_defconfig
 cmake --build build/stm32h7
 ```
 

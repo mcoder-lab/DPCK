@@ -1,10 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_motor_id_f32.c
- *  @brief 分阶段线性最小二乘 PMSM Rs/Ld/Lq/ψf 辨识与电流 PI 自整定。
+ *  @brief 分阶段线性最小二乘 PMSM Rs/Ld/Lq/ψf 辨识与电流 PI 自整定实现。
+ *  @details
+ *    辨识顺序（强依赖门控 RS -> LD/LQ -> FLUX）：
+ *      1. RS  ：静止稳态直流注入（|di/dt| <= min_di, vd > 0），回归 Rs = Σ(id*vd)/Σ(id^2)；
+ *      2. LD/LQ：静止斜坡/阶跃激励，采用尺度归一化回归 L = Σ[(v-Rs*i)*Ts]*Δi / Σ(Δi^2)，
+ *               配合 Kahan 补偿求和彻底消除百万样本 f32 精度漂移与 1/Ts^2 溢出；
+ *      3. FLUX：匀速旋转反电势方程回归 ψf = Σ[ω*(vq - Rs*iq - Lq*diq/dt - ω*Ld*id)] / Σ(ω^2)；
+ *      4. 自整定：按零极点对消 Kp = L*2π*fc、Ki = Rs*2π*fc 生成共享 FOC 电流环参数。
  */
 #include "L3/app/motor/ident/dpc_motor_id_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 参数限幅初始化与辨识阶段切换
+ * ============================================================================ */
 
 dpc_status_t dpc_motor_id_init_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_cfg_f32_t *cfg)
 {
@@ -30,6 +41,7 @@ dpc_status_t dpc_motor_id_init_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_cf
     {
         return DPC_ERR_RANGE;
     }
+    id->ts             = cfg->ts;
     id->inv_ts         = 1.0f / cfg->ts;
     id->min_current    = cfg->min_current;
     id->min_di         = cfg->min_di;
@@ -67,7 +79,9 @@ dpc_status_t dpc_motor_id_begin_f32(dpc_motor_id_f32_t *id, uint32_t stage)
     }
     id->stage   = stage;
     id->sum_xy  = 0.0f;
+    id->comp_xy = 0.0f;
     id->sum_xx  = 0.0f;
+    id->comp_xx = 0.0f;
     id->samples = 0u;
     id->primed  = 0u;
     /* 重测前撤销本阶段及所有依赖后续阶段的有效资格。 */
@@ -115,10 +129,11 @@ dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_
     id->primed                 = 1u;
     dpc_f32_t x                = 0.0f;
     dpc_f32_t y                = 0.0f;
+    dpc_f32_t di_rate          = 0.0f;
     if (id->stage == DPC_MOTOR_ID_RS)
     {
         if ((sample->omega <= -id->min_omega) || (sample->omega >= id->min_omega) || (sample->id < id->min_current) ||
-            (sample->iq > id->min_current) || (sample->iq < -id->min_current))
+            (sample->vd <= 0.0f) || (sample->iq > id->min_current) || (sample->iq < -id->min_current))
         {
             return DPC_ERR_STATE;
         }
@@ -135,13 +150,19 @@ dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_
     }
     else if (id->stage == DPC_MOTOR_ID_LD)
     {
-        x = (sample->id - previous_d) * id->inv_ts;
-        y = sample->vd - id->result.rs * sample->id;
+        /* LD 尺度归一化回归：L = Σ[(vd - Rs*id)*Ts]*di / Σ(di^2)，避免 1/Ts^2 造成 f32 平方累加溢出。 */
+        const dpc_f32_t di = sample->id - previous_d;
+        di_rate            = di * id->inv_ts;
+        x                  = di;
+        y                  = (sample->vd - id->result.rs * sample->id) * id->ts;
     }
     else if (id->stage == DPC_MOTOR_ID_LQ)
     {
-        x = (sample->iq - previous_q) * id->inv_ts;
-        y = sample->vq - id->result.rs * sample->iq;
+        /* LQ 尺度归一化回归：L = Σ[(vq - Rs*iq)*Ts]*dq / Σ(dq^2)。 */
+        const dpc_f32_t dq = sample->iq - previous_q;
+        di_rate            = dq * id->inv_ts;
+        x                  = dq;
+        y                  = (sample->vq - id->result.rs * sample->iq) * id->ts;
     }
     else
     {
@@ -155,7 +176,7 @@ dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_
     }
     if (((id->stage == DPC_MOTOR_ID_LD) || (id->stage == DPC_MOTOR_ID_LQ)) &&
         ((sample->omega <= -id->min_omega) || (sample->omega >= id->min_omega) ||
-         ((x < id->min_di) && (x > -id->min_di))))
+         ((di_rate < id->min_di) && (di_rate > -id->min_di))))
     {
         return DPC_ERR_STATE;
     }
@@ -167,8 +188,18 @@ dpc_status_t dpc_motor_id_sample_f32(dpc_motor_id_f32_t *id, const dpc_motor_id_
     {
         return DPC_ERR_STATE;
     }
-    id->sum_xy += x * y;
-    id->sum_xx += x * x;
+    /* Kahan 补偿求和：在不引入 Cortex-M4F/C28x 软件 double 库开销的前提下消除百万级样本舍入漂移。 */
+    {
+        const dpc_f32_t term_xy = (x * y) - id->comp_xy;
+        const dpc_f32_t next_xy = id->sum_xy + term_xy;
+        id->comp_xy             = (next_xy - id->sum_xy) - term_xy;
+        id->sum_xy              = next_xy;
+
+        const dpc_f32_t term_xx = (x * x) - id->comp_xx;
+        const dpc_f32_t next_xx = id->sum_xx + term_xx;
+        id->comp_xx             = (next_xx - id->sum_xx) - term_xx;
+        id->sum_xx              = next_xx;
+    }
     ++id->samples;
     if (!dpc_isfinite_f32(id->sum_xy) || !dpc_isfinite_f32(id->sum_xx) || (id->samples > 1000000u))
     {

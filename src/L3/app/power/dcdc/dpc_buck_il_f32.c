@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_buck_il_f32.c
  *  @brief 多相交错并联 Buck 公共电压环、独立均流与动态切相实现。
+ *  @details
+ *    控制框图：v_ref(预偏置软启动) - vout -> 公共电压 PI -> i_total_ref / N ->
+ *    各相独立电流 PI(i_phase_ref - i_k) -> duty[k]，叠加 360°/N 交错相位偏移。
+ *    切相逻辑：软启动完成后，按单相均流低于切相阈值滞回减相、高于切回阈值无扰加相。
  */
 #include "L3/app/power/dcdc/dpc_buck_il_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static uint32_t dpc_priv_il_finite(const dpc_buck_il_cfg_f32_t *cfg)
@@ -167,6 +175,7 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
         return;
     }
 
+    const uint32_t was_armed    = il_buck->armed;
     il_buck->armed              = 1u;
     const uint32_t sample_fault = dpc_priv_il_check(il_buck, in);
     if (sample_fault != 0u)
@@ -181,6 +190,16 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
         return;
     }
 
+    if (was_armed == 0u)
+    {
+        /* 预偏置软启动：以实测输出电压钳位至 [0, reference] 起坡，防止多相倒灌。 */
+        dpc_f32_t seed = (in->vout > 0.0f) ? in->vout : 0.0f;
+        if (seed > in->reference)
+        {
+            seed = in->reference;
+        }
+        dpc_softstart_reset_f32(&il_buck->start, seed);
+    }
     const dpc_f32_t v_ref       = dpc_softstart_run_f32(&il_buck->start, in->reference, 1u);
     const dpc_f32_t i_total_ref = dpc_pi_run_f32(&il_buck->outer, v_ref - in->vout);
 

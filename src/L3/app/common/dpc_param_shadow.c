@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_param_shadow.c
  *  @brief 基于双缓冲与 L0 内存屏障的跨上下文无锁参数影子实现。
+ *  @details
+ *    单写者（后台任务/通信协议栈）调 publish() 写非激活槽并经内存屏障置 pending=1；
+ *    单读者（快环 ISR）调 consume() 经内存屏障切换 active_idx 并清 pending=0。
+ *    使用 uint32_t 定宽字数组保证在 TI C28x（16 位 char）与 ARM Cortex-A9/M7 均无撕裂。
  */
 #include "L3/app/common/dpc_param_shadow.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 双缓冲初始化（两槽同时写入初始参数）
+ * ============================================================================ */
 
 dpc_status_t dpc_param_shadow_init(dpc_param_shadow_t *shadow, const uint32_t *initial_words, uint32_t word_count)
 {

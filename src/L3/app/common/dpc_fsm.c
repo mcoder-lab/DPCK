@@ -1,9 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_fsm.c
- *  @brief 表驱动有限状态机实现（无函数指针）。
+ *  @brief 表驱动有限状态机实现（无函数指针、定长数组扫描，适配 MISRA C 与 TI CLA）。
+ *  @details
+ *    转移规则按声明顺序做首次匹配（First-Match），命中后清零驻留拍数并输出 action_id；
+ *    未命中时驻留拍数饱和自增（UINT32_MAX 上限），便于上层实现状态超时检测。
  */
 #include "L3/app/common/dpc_fsm.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 初始化与规则表静态边界验证
+ * ============================================================================ */
 
 dpc_status_t dpc_fsm_init(dpc_fsm_t *fsm, const dpc_fsm_cfg_t *cfg)
 {
@@ -37,6 +44,10 @@ dpc_status_t dpc_fsm_init(dpc_fsm_t *fsm, const dpc_fsm_cfg_t *cfg)
     fsm->ready       = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 状态复位、单拍事件驱动迁移与紧急强制切态
+ * ============================================================================ */
 
 dpc_status_t dpc_fsm_reset(dpc_fsm_t *fsm, uint16_t state)
 {

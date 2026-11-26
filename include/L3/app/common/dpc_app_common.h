@@ -33,10 +33,10 @@ extern "C" {
 #define DPC_APP_FAULT_SENSOR DPC_FAULT_ENCODER          /**< 编码器/霍尔/采样传感器故障。 */
 #define DPC_APP_FAULT_NUMERIC DPC_FAULT_NUMERIC         /**< 数值非有限（NaN/Inf）。 */
 #define DPC_APP_FAULT_ESTIMATOR DPC_FAULT_ESTIMATOR     /**< 观测器/锁相环失锁。 */
-#define DPC_APP_FAULT_OT UINT32_C(0x80)                 /**< 过温（功率管/绕组）。 */
-#define DPC_APP_FAULT_OVERSPEED UINT32_C(0x100)         /**< 电机超速/飞车。 */
-#define DPC_APP_FAULT_GRID_SYNC UINT32_C(0x200)         /**< 电网频率/相序/LVRT 同步异常。 */
-#define DPC_APP_FAULT_HW_TRIP UINT32_C(0x400)           /**< 硬件比较器/TripZone 封波。 */
+#define DPC_APP_FAULT_OT DPC_FAULT_OVERTEMP             /**< 过温（功率管/绕组）。 */
+#define DPC_APP_FAULT_OVERSPEED DPC_FAULT_OVERSPEED     /**< 电机超速/飞车。 */
+#define DPC_APP_FAULT_GRID_SYNC DPC_FAULT_GRID_SYNC     /**< 电网频率/相序/LVRT 同步异常。 */
+#define DPC_APP_FAULT_HW_TRIP DPC_FAULT_HW_TRIP         /**< 硬件比较器/TripZone 封波。 */
 
 /** L3 标准生命周期管理实例。 */
 typedef struct
@@ -77,12 +77,13 @@ dpc_status_t dpc_app_lifecycle_step(dpc_app_lifecycle_t *lc, const dpc_app_lifec
  */
 const char *dpc_app_state_name(uint16_t state);
 
-/** @brief 判断当前是否处于允许发波的状态（INIT/SOFTSTART/RUN/STOPPING）。 */
+/** @brief 判断当前是否处于允许发波的状态（仅 SOFTSTART / RUN / STOPPING 白名单，严禁 INIT 预充期发波）。 */
 DPC_FORCE_INLINE uint16_t dpc_app_pwm_permitted(const dpc_app_lifecycle_t *lc)
 {
     DPC_ASSERT(lc != NULL);
-    return (uint16_t)((lc->ready != 0u) && (lc->fault.active == 0u) && (lc->state != DPC_APP_STATE_IDLE) &&
-                      (lc->state != DPC_APP_STATE_FAULT));
+    return (uint16_t)((lc->ready != 0u) && (lc->fault.active == 0u) &&
+                      ((lc->state == DPC_APP_STATE_SOFTSTART) || (lc->state == DPC_APP_STATE_RUN) ||
+                       (lc->state == DPC_APP_STATE_STOPPING)));
 }
 
 /** @brief 判断当前是否处于正常闭环运行态。 */

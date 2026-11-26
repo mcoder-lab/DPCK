@@ -1,13 +1,13 @@
 # DPCK Kconfig 配置体系规范
 
-> 版本：v1.5.0
+> 版本：v2.0.0
 > 对应决策：`DPCK_Decisions.md` D10。
 
 ---
 
-## 现行配置菜单（v1.5.0）
+## 现行配置菜单（v2.0.0）
 
-本节描述当前 `v1.5.0` 已实现并通过 CI 自动测试的配置界面；具体可选符号与依赖以根目录 `Kconfig` 及各模块同目录 `Kconfig` 为准。推荐使用根目录 **`DPCK_Studio.bat`** 图形化向导调用 `guiconfig` 并一键导出目标 IDE 工程。
+本节描述当前 `v2.0.0` 已实现并通过 CI 自动测试的配置界面；自 `v2.0.0` 起已彻底移除历史阶段兼容预设（`M1 / M2 / M3`），统一采用按功能语义命名的 `*_defconfig` 预设（如 `host_all_defconfig`、`cortex_m4f_all_defconfig`、`zynq7000_cpu0_all_defconfig`、`f2837xs_all_defconfig`）。具体可选符号与依赖以根目录 `Kconfig` 及各模块同目录 `Kconfig` 为准。推荐使用根目录 **`DPCK_Studio.bat`** 图形化向导调用 `guiconfig` 并一键导出目标 IDE 工程。
 
 | 主菜单 | 可配置项目 |
 |---|---|
@@ -16,7 +16,7 @@
 | L1 基础算法 | 数学/三角/插值/矩阵/统计/Q15-Q31 定点（`MOD_QMATH`）、LPF1/HPF1/Biquad/FIR/Goertzel/SDFT/Clarke/Park/对称分量 |
 | L2 控制与观测 | PI/PID/2P2Z/3P3Z/PR/Notch/ADRC/SMC/重复/无差拍/Q31 PI、SRF/SOGI/DSOGI/DDSRF PLL、ATO/SMO/Flux/EKF/FRA、Ramp/Softstart/S-Curve |
 | L2 电力电子基础 | SVPWM/Q15 SVPWM/SPWM/DPWM/THI/过调制/SPS/EPS/PFM/Burst/Interleave/死区/抖动、ADC/RMS/功率/电能/THD/NTC、Threshold/I²t/Derate/Fault |
-| L3 控制应用 | 6 个公共运行框架 + 16 个数字电源与新能源应用 + 8 个电机与工业伺服应用 + 3 个电机传感/公共子模块；历史兼容预设折叠项 |
+| L3 控制应用 | 6 个公共运行框架 + 16 个数字电源与新能源应用 + 8 个电机与工业伺服应用 + 3 个电机传感/公共子模块 |
 | 主机测试、仿真与性能基准 | Unity 单元测试、闭环 SIL 与性能基准（仅 Host 目标可见） |
 
 **配置菜单按功能分组，无顶层序号或强制捆绑方案。** 新工程直接在 L1/L2/L3 按需勾选算法与应用，例如启用 `APP_BOOST_PFC=y`、`APP_DAB_SPS=y` 或 `APP_MC_FOC=y` 时仅自动拉起其直接依赖。`configs/` 中为四大平台均提供了开箱即用的精简、专项及全量 `*_defconfig` 预设。

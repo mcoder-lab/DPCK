@@ -197,9 +197,7 @@ def stable_defconfig_order(contents):
             return (9, 0)
         if symbol.startswith("HOST_"):
             return (10, 0)
-        if symbol == "M1" or symbol.startswith("M2"):
-            return (11, 0)
-        return (12, 0)
+        return (11, 0)
 
     lines = contents.splitlines()
     return "\n".join(sorted(lines, key=group)) + ("\n" if lines else "")

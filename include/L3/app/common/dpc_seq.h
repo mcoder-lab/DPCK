@@ -68,6 +68,8 @@ typedef struct
     uint16_t      retries_used; /**< 已消耗重试次数。 */
     uint16_t      timeout_flag; /**< 最近一次超时故障标记。 */
     uint16_t      ready;        /**< 初始化成功为 1。 */
+    uint16_t      disarm_req;   /**< 停机后需见 enable_cmd==0 才可再启。 */
+    uint16_t      reserved;     /**< 32 位对齐保留字段，固定 0。 */
 } dpc_seq_t;
 
 /** @brief 初始化通用电源时序框架；失败清零实例。

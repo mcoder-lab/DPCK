@@ -1,9 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_psfb_f32.c
  *  @brief 移相全桥（PSFB）双环控制、轻载 Burst 门控与故障保护实现。
+ *  @details
+ *    控制框图：v_ref(预偏置软启动) - vout -> 电压外环 PI -> i_ref -> 原边电流内环 PI ->
+ *    滞后桥臂移相角 phi（归一化 [0, phi_max]）；轻载且软启结束后可启用滞回 Burst 节能。
  */
 #include "L3/app/power/dcdc/dpc_psfb_f32.h"
 #include "L0/core/dpc_finite.h"
+
+/* ============================================================================
+ * 1. 参数校验、复位与初始化
+ * ============================================================================ */
 #include <stddef.h>
 
 static uint32_t dpc_priv_psfb_finite(const dpc_psfb_cfg_f32_t *cfg)
@@ -127,6 +134,7 @@ void dpc_psfb_fast_step_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_in_f32_t *in, d
         return;
     }
 
+    const uint32_t was_armed    = psfb->armed;
     psfb->armed                 = 1u;
     const uint32_t sample_fault = dpc_priv_psfb_check(psfb, in);
     if (sample_fault != 0u)
@@ -141,6 +149,16 @@ void dpc_psfb_fast_step_f32(dpc_psfb_f32_t *psfb, const dpc_psfb_in_f32_t *in, d
         return;
     }
 
+    if (was_armed == 0u)
+    {
+        /* 预偏置软启动：以实测输出电压钳位至 [0, reference] 起坡，避免副边预充电容冲击。 */
+        dpc_f32_t seed = (in->vout > 0.0f) ? in->vout : 0.0f;
+        if (seed > in->reference)
+        {
+            seed = in->reference;
+        }
+        dpc_softstart_reset_f32(&psfb->start, seed);
+    }
     const dpc_f32_t v_ref = dpc_softstart_run_f32(&psfb->start, in->reference, 1u);
     const dpc_f32_t i_ref = dpc_pi_run_f32(&psfb->outer, v_ref - in->vout);
     if (!dpc_isfinite_f32(v_ref) || !dpc_isfinite_f32(i_ref))

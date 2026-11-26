@@ -1,9 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_seq.c
  *  @brief 通用电源上电、软启动、停机、故障锁存与受限恢复时序实现。
+ *  @details
+ *    标准路径：INIT -> SELF_TEST -> PRECHARGE -> SOFTSTART -> RUN -> STOP -> INIT。
+ *    保护契约：
+ *      1. 任意态检测到 fault_active=1 立即进 FAULT 并撤回所有继电器/PWM 许可；
+ *      2. 可恢复故障在冷静期 recovery_delay 后消耗 1 次重试额度重走自检，连续健康运行满
+ *         recovery_delay 后豁免历史重试计数；
+ *      3. STOP 泄放结束回到 INIT 时若 enable_cmd 仍为高电平，置 require_disarm 防误重启。
  */
 #include "L3/app/common/dpc_seq.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 内部辅助：状态切换与拍数范围校验
+ * ============================================================================ */
 
 static void dpc_seq_enter(dpc_seq_t *seq, uint16_t next_state)
 {
@@ -50,10 +61,11 @@ dpc_status_t dpc_seq_reset(dpc_seq_t *seq)
     {
         return DPC_ERR_STATE;
     }
-    seq->state        = DPC_SEQ_INIT;
-    seq->state_ticks  = 0u;
-    seq->retries_used = 0u;
-    seq->timeout_flag = 0u;
+    seq->state          = DPC_SEQ_INIT;
+    seq->state_ticks    = 0u;
+    seq->retries_used   = 0u;
+    seq->timeout_flag   = 0u;
+    seq->disarm_req = 0u;
     return DPC_OK;
 }
 
@@ -90,10 +102,19 @@ dpc_status_t dpc_seq_step(dpc_seq_t *seq, const dpc_seq_in_t *in, dpc_seq_out_t 
         switch (seq->state)
         {
         case DPC_SEQ_INIT:
-            if (in->enable_cmd != 0u)
+            /* 停机回落或故障复位后若存在防误重启联锁，必须先观测到 enable_cmd==0 才能再次启动。 */
+            if (in->enable_cmd == 0u)
+            {
+                seq->disarm_req = 0u;
+            }
+            else if (seq->disarm_req == 0u)
             {
                 seq->timeout_flag = 0u;
                 dpc_seq_enter(seq, DPC_SEQ_SELF_TEST);
+            }
+            else
+            {
+                /* 等待上层撤销使能信号以解除防误重启联锁。 */
             }
             break;
         case DPC_SEQ_SELF_TEST:
@@ -153,10 +174,21 @@ dpc_status_t dpc_seq_step(dpc_seq_t *seq, const dpc_seq_in_t *in, dpc_seq_out_t 
             {
                 dpc_seq_enter(seq, DPC_SEQ_STOP);
             }
+            else if ((seq->retries_used > 0u) && (seq->state_ticks >= seq->cfg.recovery_delay))
+            {
+                /* 持续稳定运行达到冷静期长度后，豁免历史瞬态重试计数，避免长期累积耗尽额度。 */
+                seq->retries_used = 0u;
+            }
+            else
+            {
+                /* 维持正常闭环运行。 */
+            }
             break;
         case DPC_SEQ_STOP:
             if (seq->state_ticks >= seq->cfg.stop_ticks)
             {
+                /* 若泄放结束时 enable_cmd 仍为高电平，要求先拉低再拉高方可重启。 */
+                seq->disarm_req = (in->enable_cmd != 0u) ? 1u : 0u;
                 dpc_seq_enter(seq, DPC_SEQ_INIT);
             }
             break;
