@@ -196,6 +196,18 @@ if(DPC_CFG_APP_MPPT AND DPC_CFG_APP_CHARGER AND DPC_CFG_APP_BIDIR_DCDC AND DPC_C
     add_test(NAME l3_energy_vienna COMMAND dpck_energy_vienna_tests)
 endif()
 
+# L3 数字电源 v2 扩展 4 拓扑（全桥 LLC / 同步 Boost / 双向 CLLC / 三相双向 AFE）闭环与保护测试。
+if(DPC_CFG_APP_LLC_FB AND DPC_CFG_APP_BOOST AND DPC_CFG_APP_CLLC AND DPC_CFG_APP_AFE_3PH)
+    add_executable(dpck_power_v2_tests test/unit/L3/app/power/test_dpc_power_v2.c)
+    target_include_directories(dpck_power_v2_tests PRIVATE test/support)
+    target_link_libraries(dpck_power_v2_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_power_v2_tests)
+    dpc_instrument(dpck_power_v2_tests)
+    dpc_test_assert(dpck_power_v2_tests)
+    dpc_test_fp_traps(dpck_power_v2_tests)
+    add_test(NAME l3_power_v2 COMMAND dpck_power_v2_tests)
+endif()
+
 # L3 高端电机与工业伺服 4 应用（IPMSM MTPA+弱磁 / 三环位置伺服 / HFI 无感融合 / BLDC 六步）闭环与保护测试。
 if(DPC_CFG_APP_MC_MTPA_FW AND DPC_CFG_APP_MC_SERVO AND DPC_CFG_APP_MC_HFI AND DPC_CFG_APP_MC_BLDC)
     add_executable(dpck_motor_ext_tests test/unit/L3/app/motor/test_dpc_motor_ext.c)

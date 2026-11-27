@@ -18,11 +18,17 @@
 | `examples/host_energy_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 3 个 L3 新能源与储能拓扑套件**：`APP_MPPT`（INC 寻峰+限功率回退）、`APP_CHARGER`（TRICKLE→CC→CV→FLOAT 全流程）、`APP_BIDIR_DCDC`（充放电无扰过零） |
 | `examples/host_motor_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 11 个 L3 电机/传感/伺服/辨识模块套件**：`MOD_ENC_INC`、`MOD_HALL`（停转超时无锁死重启）、`MOD_FOC_CURRENT`、`APP_MC_FOC`、`APP_MC_HALL`、`APP_MC_SMO`（ALIGN→I/f→CLOSED）、`APP_MC_MTPA_FW`、`APP_MC_HFI`、`APP_MC_SERVO`、`APP_MC_BLDC`、`APP_MOTOR_ID` |
 
-> **按需生成指定拓扑示例 & 无损更新（DPCK Studio & CLI）**：所有框架与单拓扑示例已统一登记在 `examples/catalog.json` 中（共 **30 套**，覆盖全部 16 个电源/新能源拓扑与 8 个电机/伺服拓扑，如 `llc`、`boost_pfc`、`totem_pfc`、`buck_il`、`fsbb`、`psfb`、`dab_sps`、`dab_eps`、`vienna_pfc`、`inv_1ph`、`grid_tie`、`vsg_pcs`、`mppt`、`bidir_dcdc` 等）。在 **DPCK Studio** 右侧「工程示例」工作台按分类或关键字勾选即可导出，后续修改配置可一键无损更新已有工程；命令行同样支持：
+> **统一 C99 示例源码框架与 8 套准上板电源实战工程（DPCK Studio & CLI）**：
+> - 所有示例 C 源码均统一沉淀在 `examples/` 目录下（零 Python 拼接 C 字符串）：
+>   - `examples/apps/`（30 套全平台单拓扑应用，遵循 `examples/common/dpc_app_iface.h`）+ `examples/launchers/{host,stm32,f28377s,zynq7000}/` 薄启动壳；
+>   - **4 套 TI F28377S 准上板电源工程**：`board_f28377s_llc_fb`（全桥 LLC）、`board_f28377s_totem_pfc`（图腾柱 PFC）、`board_f28377s_cllc`（双向 CLLC）、`board_f28377s_buck_il`（三相交错 Buck）；
+>   - **4 套 Xilinx Zynq-7000 准上板电源工程**：`board_zynq7000_vienna_pfc`（三相三电平 Vienna）、`board_zynq7000_afe_3ph`（三相双向 AFE）、`board_zynq7000_vsg_pcs`（构网 VSG PCS）、`board_zynq7000_dab_eps`（双向 DAB EPS）；
+>   - 8 套准上板工程全部集成 `dpc_adc_cal + dpc_seq + dpc_app_common + dpc_ratediv + dpc_param_shadow + dpc_scope`，默认 `DPC_BOARD_USE_SIM_PLANT=1` 开箱闭环自检，置 `0` 按 `bsp_board.c` 钩子直接接入实板外设。
+> - 在 **DPCK Studio** 右侧「工程示例」按分类筛选（含置顶「上板实战」分类）并查看 **L3→L2→L1 全层依赖树**一键导出或无损更新；命令行同样支持：
 > ```sh
 > PYTHONPATH=tools python -m dpck_tools.studio --list-examples
-> PYTHONPATH=tools python -m dpck_tools.studio --export -c configs/host_sim_defconfig -k host_cmake -n my_llc -o build/my_llc -e llc --auto-deps --verify
-> PYTHONPATH=tools python -m dpck_tools.studio --update build/my_llc -c configs/host_all_defconfig --verify
+> PYTHONPATH=tools python -m dpck_tools.studio --export -c configs/f2837xs_defconfig -k ccs -n my_llc_fb -o build/my_llc_fb -e board_f28377s_llc_fb --auto-deps
+> PYTHONPATH=tools python -m dpck_tools.studio --update build/my_llc_fb -c configs/f2837xs_all_defconfig
 > ```
 
 ---

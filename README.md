@@ -31,7 +31,7 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 | Capability | DPCK | Vendor SDKs *(TI / ST / NXP)* | Generic DSP Libs *(CMSIS-DSP)* |
 |---|---|---|---|
 | **Silicon Portability** | Pure C99, zero peripheral register coupling | Tightly tied to one silicon family | ARM Cortex-M/A focused |
-| **Domain Coverage** | **16 power/energy + 8 motor/servo apps + 82 L1/L2 blocks** | Split across separate SDKs per domain | Math/DSP primitives only |
+| **Domain Coverage** | **20 power/energy + 8 motor/servo apps + 82 L1/L2 blocks** | Split across separate SDKs per domain | Math/DSP primitives only |
 | **Real-Time Contract** | Zero `malloc`, fixed-size reentrant structs, init/ISR split | Varies across reference demos | Low-level operators |
 | **Precision & Math** | `f32` primary, 78 mirrored `f64`, Q15/Q31 cores, inline `POLY` / `TMU0` | Target-specific IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
 | **Visual Config & Export** | Kconfig SSOT + **DPCK Studio** → CCS / Vitis / STM32 / CMake (UTF-8) | Vendor IDE / SysConfig only | Manual file selection |
@@ -50,14 +50,14 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 </p>
 
 <details>
-<summary><strong>Explore all 117 Kconfig-selectable modules (L0 – L3 &amp; CLA1)</strong></summary>
+<summary><strong>Explore all 121 Kconfig-selectable modules (L0 – L3 &amp; CLA1)</strong></summary>
 
 | Layer | Directory | Modules & Highlights |
 |---|---|---|
 | **L0 Core & Port** | `include/L0/core/` · `port/` | Unified `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI, non-finite & denormal protection, RAMFUNC/FASTDATA macros, memory barriers, inline `POLY`/`TMU0`/`VFPv3` backends, version & Kconfig SHA-256 |
 | **L1 Math & DSP (24)** | `include/L1/{math,dsp}/` | Angle wrapping, inline `sincos`, fastmath, 1D/2D LUT, 3×3 matrix, Horner polynomials, Welford stats, Q15/Q31 fixed-point `dpc_qmath`; Clarke/Park, LPF1/HPF1, DF2T Biquad, FIR, moving average, median, diff, integrator, Goertzel, SDFT, symmetrical components, 1D Kalman |
 | **L2 Control & PE (58)** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch (all with bumpless online `update_cfg`) / Repetitive / ADRC / SMC / Deadbeat / FF / GainSched / Ramp / S-Curve / SoftStart / SineGen; SRF/SOGI/DSOGI/DDSRF-PLL, SOGI-FLL, ATO, SMO, Flux, EKF, Luenberger, DOB, FRA, RelayTune; SVPWM/Q15, SPWM, DPWM, THI, Overmod, Deadtime Comp, SPS/EPS, PFM, Interleave, Burst, MinPulse, Dither; ADC Cal, RMS, Power, Energy, THD, NTC, ZCD, I²t, Derate, Plausibility, Threshold, Fault Latch |
-| **L3 Frameworks & Apps (33)** | `include/L3/app/` | **Common (6)**: FSM, RateDiv, ParamShadow, Seq, Scope, AppCommon · **DC-DC (7)**: Buck, Interleaved Buck, FSBB, PSFB, DAB-SPS, DAB-EPS, LLC · **PFC (3)**: Boost, Totem-Pole, 3-Level Vienna · **DC-AC (3)**: 1-Ph Inverter, 3-Ph Grid-Tie, Grid-Forming VSG PCS · **Energy (3)**: MPPT, Battery Charger, Bidir DC-DC · **Motor & Servo (8+3)**: Encoder/Hall/SMO/MTPA+FW/HFI FOC, 3-Loop Position Servo, 6-Step BLDC, Parameter ID, FOC Current Loop, Enc/Hall Sensors |
+| **L3 Frameworks & Apps (37)** | `include/L3/app/` | **Common (6)**: FSM, RateDiv, ParamShadow, Seq, Scope, AppCommon · **DC-DC (10)**: Buck, Sync Boost, Interleaved Buck, FSBB, PSFB, DAB-SPS, DAB-EPS, Half-Bridge LLC, **Full-Bridge LLC (PFM+PSM+HB+SR)**, **Bidir CLLC (Dead-Dwell)** · **PFC / Rectifier (4)**: Boost, Totem-Pole, 3-Level Vienna, **3-Ph Bidir AFE (SVPWM Regen)** · **DC-AC (3)**: 1-Ph Inverter, 3-Ph Grid-Tie, Grid-Forming VSG PCS · **Energy (3)**: MPPT, Battery Charger, Bidir DC-DC · **Motor & Servo (8+3)**: Encoder/Hall/SMO/MTPA+FW/HFI FOC, 3-Loop Position Servo, 6-Step BLDC, Parameter ID, FOC Current Loop, Enc/Hall Sensors |
 | **TI CLA1 Kernels (2)** | `include/L2/` · `include/L3/` | Zero-overhead C28x CLA1 coprocessor kernels: `CLA_MOD_PI` (`dpc_cla_pi_run_f32`) & `CLA_MOD_FOC_CURRENT` (`dpc_cla_foc_current_run_f32`) |
 
 </details>
@@ -66,7 +66,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-No long CMake flags or manual source-file wrangling required. **DPCK Studio** provides a modern dual-pane Workbench wrapping Kconfig `guiconfig`, one-click quick switches (`f64` / `.RamFunc` / MCU core / CLA1), **30 selectable framework & power/motor example templates** (`examples/catalog.json`, covering all 24 L3 topologies individually with one-click missing-module auto-fill), **lossless in-place project updates** (refreshes `dpck/` & build manifests while preserving all user `src/` code), toolchain detection, and turnkey IDE exporters with **UTF-8 project encoding configured by default** for TI CCS, Xilinx Vitis, and STM32CubeIDE.
+No long CMake flags or manual source-file wrangling required. **DPCK Studio** offers a clean dual-pane Workbench starting from a **zero-module clean platform baseline** (with one-click **Clear Config**, `.config` import, and Kconfig `guiconfig` customization), **42 real C99 framework examples** in `examples/` (including **8 board-ready power projects for TI F28377S and Xilinx Zynq-7000** + 30 unified cross-platform topology apps + 4 host simulation suites), a **recursive full-layer L3 → L2 → L1 dependency tree** with one-click clean apply or missing-dep fill, **path-traversal-hardened lossless in-place project updates** (refreshes `dpck/` & build manifests while preserving all user `src/` code), and UTF-8 IDE exporters for TI CCS, Xilinx Vitis, and STM32CubeIDE.
 
 <p align="center">
   <picture>
@@ -104,10 +104,10 @@ No long CMake flags or manual source-file wrangling required. **DPCK Studio** pr
 | Target Platform | Toolchain / Environment | Status | Verified Evidence |
 |---|---|---|---|
 | **Xilinx Zynq-7020 Board (PS-only)** | Vitis 2021.1 ARM GCC 10.2 (Cortex-A9 VFPv3, 666.7 MHz) | **168/168 PASS** | PI `39.09 ns`, FOC `540.71 ns`, 20 kHz 1M-ISR soak with 0 overruns, dual-core DDR contention PASS ([report](docs/verification/zynq7020_ps_board.md)) |
-| **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | **CI PASS** | Full 117-module matrix, non-ideal SIL, `f64` mirror & random Kconfig fuzzing |
+| **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | **CI PASS** | Full 121-module matrix, non-ideal SIL, `f64` mirror & random Kconfig fuzzing |
 | **Windows Host (GCC & MSVC 2022)** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | Zero-warning strict C99/C11 build + full host CTest |
 | **Zynq-7000 Bare-Metal (QEMU)** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 static archives (`data=0, bss=0`) + QEMU PIL suites |
-| **ARM Cortex-M (STM32G4/F4/H7)** | `arm-none-eabi-gcc` (M4F FPv4-SP & M7F FPv5-D16) | **CI PASS** | Full 117-module M4F (`f32`) & M7F (`f32+f64`) archives + Studio STM32 export verify |
+| **ARM Cortex-M (STM32G4/F4/H7)** | `arm-none-eabi-gcc` (M4F FPv4-SP & M7F FPv5-D16) | **CI PASS** | Full 121-module M4F (`f32`) & M7F (`f32+f64`) archives + Studio STM32 export verify |
 | **TI TMS320F28377S (C28x + CLA1)** | TI C2000 CGT `25.11.1.LTS` (`--emit_warnings_as_errors`) | **CI PASS** | CPU + CLA1 archives, RAM PIL & self-contained CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]

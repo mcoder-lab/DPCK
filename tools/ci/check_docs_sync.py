@@ -91,7 +91,6 @@ def check_modules_json(errors: list[str]) -> set[str]:
 
 def check_examples_catalog(errors: list[str], known_symbols: set[str]) -> int:
     from dpck_tools.studio.catalog import load_catalog
-    from dpck_tools.studio.example_templates import _core_profile_body
 
     entries = load_catalog()
     disk_hosts = sorted(
@@ -99,25 +98,51 @@ def check_examples_catalog(errors: list[str], known_symbols: set[str]) -> int:
         for p in (ROOT / "examples").iterdir()
         if p.is_dir() and p.name.startswith("host_")
     )
+    disk_boards = sorted(
+        f"examples/{p.name}"
+        for p in (ROOT / "examples").iterdir()
+        if p.is_dir() and p.name.startswith("board_")
+    )
     reg_hosts = {e.host_source for e in entries if e.host_source}
+    reg_boards = {e.board_source for e in entries if e.board_source}
 
     for dh in disk_hosts:
         if dh not in reg_hosts:
             errors.append(f"examples/catalog.json missing registration for host example: {dh}")
+    for db in disk_boards:
+        if db not in reg_boards:
+            errors.append(f"examples/catalog.json missing registration for board example: {db}")
 
     for entry in entries:
+        if not (entry.board_source or entry.app_source or entry.host_source):
+            errors.append(f"examples/catalog.json '{entry.id}': must declare board_source, app_source, or host_source")
+        if entry.board_source:
+            bdir = ROOT / entry.board_source
+            for req in ("main.c", "bsp_board.c"):
+                if not (bdir / req).is_file():
+                    errors.append(f"examples/catalog.json '{entry.id}': missing {entry.board_source}/{req}")
+        if entry.app_source:
+            if not (ROOT / entry.app_source / "dpck_app.c").is_file():
+                errors.append(f"examples/catalog.json '{entry.id}': missing {entry.app_source}/dpck_app.c")
         if entry.host_source:
-            src_main = ROOT / entry.host_source / "main.c"
-            if not src_main.is_file():
+            if not (ROOT / entry.host_source / "main.c").is_file():
                 errors.append(f"examples/catalog.json '{entry.id}': missing {entry.host_source}/main.c")
         for sym in entry.required_symbols:
             if sym not in known_symbols:
                 errors.append(f"examples/catalog.json '{entry.id}': unknown required symbol '{sym}'")
-        if entry.embedded_profile not in ("none", "minimal"):
-            try:
-                _core_profile_body(entry.embedded_profile)
-            except ValueError as exc:
-                errors.append(f"examples/catalog.json '{entry.id}': {exc}")
+
+    # Verify shared C interface headers and platform thin launchers exist on disk
+    for req_file in (
+        "examples/common/dpc_app_iface.h",
+        "examples/common/dpc_board_bsp.h",
+        "examples/launchers/host/main.c",
+        "examples/launchers/f28377s/main.c",
+        "examples/launchers/zynq7000/main.c",
+        "examples/launchers/stm32/dpck_stm32_app.h",
+        "examples/launchers/stm32/dpck_stm32_app.c",
+    ):
+        if not (ROOT / req_file).is_file():
+            errors.append(f"missing examples framework file: {req_file}")
     return len(entries)
 
 

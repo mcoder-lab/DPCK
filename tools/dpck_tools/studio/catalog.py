@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Single-source-of-truth framework example catalog loader for DPCK Studio & CLI."""
+"""Single-source-of-truth framework example catalog and transitive dependency resolver."""
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 from dpck_tools.studio.session import ConfigSummary, ROOT
 
 CATALOG_PATH = ROOT / "examples" / "catalog.json"
+MODULES_JSON_PATH = ROOT / "modules.json"
 
 NO_STARTER_ID = "none"
 NO_STARTER_LABEL = "仅导出裁剪库（不生成示例主程序）"
@@ -24,23 +26,56 @@ class ExampleEntry:
     category: str
     description: str
     required_symbols: tuple[str, ...]
+    board_source: str | None
+    app_source: str | None
     host_source: str | None
     needs_dbg_proto: bool
-    embedded_profile: str
     platforms: tuple[str, ...]
 
     @property
     def display_label(self) -> str:
         return f"[{self.category}] {self.name}"
 
+    @property
+    def is_board_ready(self) -> bool:
+        return self.board_source is not None
+
     def supports_platform(self, platform: str) -> bool:
         return platform in self.platforms
+
+
+@dataclass(frozen=True)
+class DependencyNode:
+    """One resolved Kconfig module in an example's full transitive dependency tree."""
+
+    symbol: str
+    layer: str          # "L3" | "L2" | "L1" | "CLA" | "OTHER"
+    category: str
+    brief: str
+    direct: bool        # True = directly listed in example.required_symbols
+    required_by: tuple[str, ...]
+    enabled: bool       # Live status in current ConfigSummary
+
+
+_MODULES_CACHE: dict[str, dict] | None = None
+
+
+def load_module_graph(path: Path = MODULES_JSON_PATH) -> dict[str, dict]:
+    """Load symbol -> metadata (layer, category, brief, selects) from modules.json."""
+    global _MODULES_CACHE
+    if path == MODULES_JSON_PATH and _MODULES_CACHE is not None:
+        return _MODULES_CACHE
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    graph = {str(m["symbol"]): m for m in raw.get("modules", [])}
+    if path == MODULES_JSON_PATH:
+        _MODULES_CACHE = graph
+    return graph
 
 
 def load_catalog(path: Path = CATALOG_PATH) -> list[ExampleEntry]:
     """Load and validate all framework examples from examples/catalog.json."""
     raw = json.loads(path.read_text(encoding="utf-8"))
-    if raw.get("schema_version") != 1:
+    if raw.get("schema_version") not in (1, 2):
         raise ValueError(f"Unsupported examples/catalog.json schema_version: {raw.get('schema_version')}")
     entries: list[ExampleEntry] = []
     seen_ids: set[str] = set()
@@ -56,9 +91,10 @@ def load_catalog(path: Path = CATALOG_PATH) -> list[ExampleEntry]:
                 category=str(item["category"]),
                 description=str(item["description"]),
                 required_symbols=tuple(str(s) for s in item.get("required_symbols", [])),
+                board_source=str(item["board_source"]) if item.get("board_source") else None,
+                app_source=str(item["app_source"]) if item.get("app_source") else None,
                 host_source=str(item["host_source"]) if item.get("host_source") else None,
                 needs_dbg_proto=bool(item.get("needs_dbg_proto", False)),
-                embedded_profile=str(item.get("embedded_profile", "minimal")),
                 platforms=tuple(str(p) for p in item.get("platforms", [])),
             )
         )
@@ -82,16 +118,72 @@ def get_example(example_id: str) -> ExampleEntry:
     raise KeyError(f"未知的示例 ID：{example_id!r}（可选：{available}）")
 
 
+def resolve_full_dependency_tree(
+    example: ExampleEntry,
+    summary: ConfigSummary | None = None,
+) -> dict[str, list[DependencyNode]]:
+    """Expand transitive Kconfig select closure for `example`, grouped by layer (L3/L2/L1/CLA).
+
+    Returns an ordered dict {"L3": [...], "L2": [...], "L1": [...], "CLA": [...]} with every
+    direct AND transitive dependency, its provenance (`required_by`), brief, and live enabled status.
+    """
+    graph = load_module_graph()
+    direct_set = set(example.required_symbols)
+    parents: dict[str, list[str]] = {sym: [] for sym in example.required_symbols}
+    queue: deque[str] = deque(example.required_symbols)
+    visited: set[str] = set(example.required_symbols)
+
+    while queue:
+        cur = queue.popleft()
+        meta = graph.get(cur)
+        if not meta:
+            continue
+        for child in meta.get("selects", []):
+            parents.setdefault(child, [])
+            if cur not in parents[child]:
+                parents[child].append(cur)
+            if child not in visited:
+                visited.add(child)
+                queue.append(child)
+
+    grouped: dict[str, list[DependencyNode]] = {"L3": [], "L2": [], "L1": [], "CLA": []}
+    for sym in sorted(visited):
+        meta = graph.get(sym, {})
+        dtype = str(meta.get("dtype", ""))
+        layer = "CLA" if dtype == "cla_f32" else str(meta.get("layer", "L3"))
+        if layer not in grouped:
+            grouped[layer] = []
+        val = summary.values.get(sym) if summary is not None else None
+        enabled = bool(val and val != "n")
+        grouped[layer].append(
+            DependencyNode(
+                symbol=sym,
+                layer=layer,
+                category=str(meta.get("category", "")),
+                brief=str(meta.get("brief", "")),
+                direct=(sym in direct_set),
+                required_by=tuple(sorted(parents.get(sym, []))),
+                enabled=enabled,
+            )
+        )
+
+    # Sort each layer: direct requirements first, then alphabetically
+    for layer_key in grouped:
+        grouped[layer_key].sort(key=lambda n: (0 if n.direct else 1, n.symbol))
+    return grouped
+
+
 def missing_symbols(example: ExampleEntry, summary: ConfigSummary) -> list[str]:
-    """Return required Kconfig symbol names that are not currently enabled in summary."""
+    """Return all missing Kconfig symbols across the full transitive dependency closure."""
+    tree = resolve_full_dependency_tree(example, summary)
     missing: list[str] = []
-    for sym in example.required_symbols:
-        val = summary.values.get(sym)
-        if not val or val == "n":
-            missing.append(sym)
+    for layer in ("L3", "L2", "L1", "CLA"):
+        for node in tree.get(layer, []):
+            if not node.enabled:
+                missing.append(node.symbol)
     return missing
 
 
 def compute_dependency_overrides(example: ExampleEntry) -> dict[str, str]:
-    """Return symbol->'y' override dict for StudioSession.apply_symbol_overrides()."""
+    """Return symbol->'y' override dict for StudioSession (direct roots auto-select transitive deps)."""
     return {sym: "y" for sym in example.required_symbols}

@@ -249,7 +249,7 @@ class StudioExporterTests(unittest.TestCase):
             )
             cmakelists = (out_dir / "CMakeLists.txt").read_text(encoding="utf-8")
             self.assertIn("project(my_host_sim C)", cmakelists)
-            self.assertIn("add_executable(my_host_sim src/main.c)", cmakelists)
+            self.assertIn("add_executable(my_host_sim src/dpck_app.c src/main.c)", cmakelists)
             self.assertIn("dpck/src/L0/core/dpc_version.c", cmakelists)
             self.assertTrue((out_dir / "src" / "main.c").is_file())
             self.assertTrue((out_dir / "dpck" / "include" / "L0" / "core" / "dpc_autoconf.h").is_file())
@@ -412,7 +412,7 @@ class StudioExporterTests(unittest.TestCase):
             if can_compile:
                 self.assertTrue(res_cf.verified)
 
-            # Single-topology rendered Host example (vienna_pfc) also auto-enables deps and compiles+runs!
+            # Single-topology unified C99 Host example (vienna_pfc) also auto-enables deps and compiles+runs!
             session2 = StudioSession(tmp_path / "session2")
             session2.load_config_file(ROOT / "configs" / "host_sim_defconfig")
             out_vn = tmp_path / "host_vienna"
@@ -427,23 +427,22 @@ class StudioExporterTests(unittest.TestCase):
                     verify_build=can_compile,
                 ),
             )
-            self.assertIn("dpc_vienna_pfc_fast_step_f32", (out_vn / "src" / "main.c").read_text(encoding="utf-8"))
+            self.assertIn("dpc_vienna_pfc_fast_step_f32", (out_vn / "src" / "dpck_app.c").read_text(encoding="utf-8"))
             if can_compile:
                 self.assertTrue(res_vn.verified)
 
-    def test_all_embedded_example_profiles_syntax_clean(self):
+    def test_all_examples_and_board_demos_syntax_clean(self):
         import subprocess
-        from dpck_tools.studio.catalog import list_examples_for_platform
-        from dpck_tools.studio.example_templates import render_host_profile_main_c
+        from dpck_tools.studio.catalog import list_examples_for_platform, load_catalog
         from dpck_tools.studio.exporters import _can_run_exe, detect_arm_gcc
 
         has_gcc = _can_run_exe("gcc")
         arm_gcc = detect_arm_gcc()
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            # 1. Verify every single rendered profile (_core_profile_body) compiles with -std=c99 -Wall -Wextra -Werror!
+            # 1. Verify every single unified app_source AND board_source compiles with -std=c99 -Wall -Wextra -Werror!
             session_host = StudioSession(tmp_path / "sess_host")
-            sum_host = session_host.load_config_file(ROOT / "configs" / "host_all_defconfig")
+            session_host.load_config_file(ROOT / "configs" / "host_all_defconfig")
             host_base = tmp_path / "host_base"
             export_project(
                 session_host,
@@ -454,15 +453,32 @@ class StudioExporterTests(unittest.TestCase):
                     example_id="minimal",
                 ),
             )
-            for entry in list_examples_for_platform("cortex_m"):
-                if entry.embedded_profile == "minimal":
-                    continue
-                probe_c = tmp_path / f"probe_{entry.id}.c"
-                probe_c.write_text(
-                    render_host_profile_main_c(f"probe_{entry.id}", sum_host, entry),
-                    encoding="utf-8",
-                )
-                if has_gcc:
+            inc_dpck = str(host_base / "dpck" / "include")
+            inc_common = str(ROOT / "examples" / "common")
+            for entry in load_catalog():
+                if not has_gcc:
+                    break
+                if entry.board_source:
+                    bdir = ROOT / entry.board_source
+                    for cfile in ("main.c", "bsp_board.c"):
+                        proc = subprocess.run(
+                            [
+                                "gcc",
+                                "-std=c99",
+                                "-Wall",
+                                "-Wextra",
+                                "-Werror",
+                                "-fsyntax-only",
+                                f"-I{inc_dpck}",
+                                f"-I{inc_common}",
+                                str(bdir / cfile),
+                            ],
+                            capture_output=True,
+                            text=True,
+                        )
+                        self.assertEqual(proc.returncode, 0, f"Board {entry.id}/{cfile} failed:\n{proc.stderr}")
+                elif entry.app_source:
+                    cpath = ROOT / entry.app_source / "dpck_app.c"
                     proc = subprocess.run(
                         [
                             "gcc",
@@ -471,15 +487,16 @@ class StudioExporterTests(unittest.TestCase):
                             "-Wextra",
                             "-Werror",
                             "-fsyntax-only",
-                            f"-I{host_base / 'dpck' / 'include'}",
-                            str(probe_c),
+                            f"-I{inc_dpck}",
+                            f"-I{inc_common}",
+                            str(cpath),
                         ],
                         capture_output=True,
                         text=True,
                     )
-                    self.assertEqual(proc.returncode, 0, f"Profile {entry.id} failed gcc -Werror:\n{proc.stderr}")
+                    self.assertEqual(proc.returncode, 0, f"App {entry.id} failed:\n{proc.stderr}")
 
-            # 2. Verify STM32 export for all Cortex-M examples (and cross-syntax check if arm-none-eabi-gcc is present).
+            # 2. Verify STM32 export for Cortex-M examples + CCS/Vitis board-ready & unified app exports.
             session_cm = StudioSession(tmp_path / "sess_cm")
             session_cm.load_config_file(ROOT / "configs" / "cortex_m4f_all_defconfig")
             for entry in list_examples_for_platform("cortex_m"):
@@ -493,8 +510,8 @@ class StudioExporterTests(unittest.TestCase):
                         example_id=entry.id,
                     ),
                 )
-                app_c = out_dir / "src" / "dpck_stm32_app.c"
-                self.assertTrue(app_c.is_file())
+                self.assertTrue((out_dir / "src" / "dpck_stm32_app.c").is_file())
+                self.assertTrue((out_dir / "src" / "dpck_app.c").is_file())
                 if arm_gcc is not None:
                     proc = subprocess.run(
                         [
@@ -510,16 +527,31 @@ class StudioExporterTests(unittest.TestCase):
                             "-fsyntax-only",
                             f"-I{out_dir / 'dpck' / 'include'}",
                             f"-I{out_dir / 'src'}",
-                            str(app_c),
+                            str(out_dir / "src" / "dpck_app.c"),
                         ],
                         capture_output=True,
                         text=True,
                     )
-                    self.assertEqual(proc.returncode, 0, f"STM32 profile {entry.id} failed arm-gcc:\n{proc.stderr}")
+                    self.assertEqual(proc.returncode, 0, f"STM32 app {entry.id} failed arm-gcc:\n{proc.stderr}")
 
-            # Verify CCS & Vitis portable also render topology-specific main.c cleanly.
+            # Verify CCS board-ready export (board_f28377s_llc_fb) & unified app export (common_framework).
             session_ccs = StudioSession(tmp_path / "sess_ccs")
             session_ccs.load_config_file(ROOT / "configs" / "f2837xs_all_defconfig")
+            out_ccs_board = tmp_path / "ccs_llc_fb_board"
+            export_project(
+                session_ccs,
+                ExportRequest(
+                    export_kind="ccs",
+                    project_name="ccs_llc_fb",
+                    output_dir=out_ccs_board,
+                    example_id="board_f28377s_llc_fb",
+                ),
+            )
+            self.assertTrue((out_ccs_board / "src" / "bsp_board.c").is_file())
+            self.assertIn("dpc_llc_fb_fast_step_f32", (out_ccs_board / "src" / "main.c").read_text(encoding="utf-8"))
+            spec_txt = (out_ccs_board / "ccs_llc_fb.projectspec").read_text(encoding="utf-8")
+            self.assertIn('path="src/bsp_board.c"', spec_txt)
+
             out_ccs = tmp_path / "ccs_cf"
             export_project(
                 session_ccs,
@@ -530,10 +562,24 @@ class StudioExporterTests(unittest.TestCase):
                     example_id="common_framework",
                 ),
             )
-            self.assertIn("dpc_app_lifecycle_step", (out_ccs / "src" / "main.c").read_text(encoding="utf-8"))
+            self.assertIn("dpc_app_lifecycle_step", (out_ccs / "src" / "dpck_app.c").read_text(encoding="utf-8"))
 
+            # Verify Vitis portable board-ready export (board_zynq7000_afe_3ph) & unified app export (mc_servo).
             session_z = StudioSession(tmp_path / "sess_zynq")
             session_z.load_config_file(ROOT / "configs" / "zynq7000_cpu0_all_defconfig")
+            out_z_board = tmp_path / "zynq_afe_board"
+            export_project(
+                session_z,
+                ExportRequest(
+                    export_kind="vitis_portable",
+                    project_name="zynq_afe",
+                    output_dir=out_z_board,
+                    example_id="board_zynq7000_afe_3ph",
+                ),
+            )
+            self.assertTrue((out_z_board / "src" / "bsp_board.c").is_file())
+            self.assertIn("dpc_afe_3ph_fast_step_f32", (out_z_board / "src" / "main.c").read_text(encoding="utf-8"))
+
             out_z = tmp_path / "zynq_servo"
             export_project(
                 session_z,
@@ -544,17 +590,22 @@ class StudioExporterTests(unittest.TestCase):
                     example_id="mc_servo",
                 ),
             )
-            self.assertIn("dpc_mc_servo_fast_step_f32", (out_z / "src" / "main.c").read_text(encoding="utf-8"))
+            self.assertIn("dpc_mc_servo_fast_step_f32", (out_z / "src" / "dpck_app.c").read_text(encoding="utf-8"))
 
-    def test_power_topologies_llc_and_boost_pfc_compile_run(self):
+    def test_power_topologies_llc_fb_and_afe_compile_run(self):
         from dpck_tools.studio.exporters import _can_run_exe
 
         can_compile = bool(_can_run_exe("cmake") and _can_run_exe("gcc") and _can_run_exe("mingw32-make"))
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            for ex_id, expected_sym in (("llc", "dpc_llc_fast_step_f32"), ("boost_pfc", "dpc_boost_pfc_fast_step_f32")):
+            for ex_id, expected_file, expected_sym in (
+                ("llc_fb", "dpck_app.c", "dpc_llc_fb_fast_step_f32"),
+                ("boost_pfc", "dpck_app.c", "dpc_boost_pfc_fast_step_f32"),
+                ("board_f28377s_llc_fb", "main.c", "dpc_llc_fb_fast_step_f32"),
+                ("board_zynq7000_afe_3ph", "main.c", "dpc_afe_3ph_fast_step_f32"),
+            ):
                 sess = StudioSession(tmp_path / f"sess_{ex_id}")
-                sess.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+                sess.reset_to_clean_platform("host")
                 out_dir = tmp_path / f"proj_{ex_id}"
                 res = export_project(
                     sess,
@@ -567,10 +618,58 @@ class StudioExporterTests(unittest.TestCase):
                         verify_build=can_compile,
                     ),
                 )
-                self.assertIn(expected_sym, (out_dir / "src" / "main.c").read_text(encoding="utf-8"))
+                self.assertIn(expected_sym, (out_dir / "src" / expected_file).read_text(encoding="utf-8"))
                 self.assertTrue((out_dir / ".dpck_project.json").is_file())
                 if can_compile:
                     self.assertTrue(res.verified)
+
+    def test_studio_clean_config_full_dep_tree_and_ui_layout(self):
+        from dpck_tools.studio.catalog import get_example, resolve_full_dependency_tree
+        import tkinter as tk
+        from dpck_tools.studio.app import DPCKStudioApp
+
+        # 1. Verify clean platform baseline + full transitive dependency closure.
+        with tempfile.TemporaryDirectory() as tmp:
+            sess = StudioSession(Path(tmp) / "sess")
+            sm0 = sess.reset_to_clean_platform("f2837xs")
+            self.assertEqual(len(sm0.enabled_modules), 0)
+            ex = get_example("board_f28377s_llc_fb")
+            tree0 = resolve_full_dependency_tree(ex, sm0)
+            self.assertTrue(tree0["L3"] and tree0["L2"] and tree0["L1"])
+            self.assertTrue(all(not n.enabled for nodes in tree0.values() for n in nodes))
+
+            sm1 = sess.apply_clean_example_config("f2837xs", ex.required_symbols)
+            tree1 = resolve_full_dependency_tree(ex, sm1)
+            self.assertTrue(all(n.enabled for nodes in tree1.values() for n in nodes))
+            self.assertEqual(len(sm1.enabled_modules), sum(len(v) for v in tree1.values()))
+
+        # 2. Verify Studio GUI: no presets, clean 0-module startup, left-aligned cat, live dep_tree & clear button.
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("No display available for Tk UI check")
+        root.withdraw()
+        try:
+            app = DPCKStudioApp(root)
+            root.update_idletasks()
+            self.assertFalse(hasattr(app, "combo_preset"))
+            self.assertEqual(str(app.ex_tree.column("cat", "anchor")), "w")
+            self.assertIsNotNone(app.session.summary)
+            self.assertEqual(len(app.session.summary.enabled_modules), 0)
+            self.assertGreater(len(app.dep_tree.get_children()), 0)
+
+            app._on_clean_apply_example_deps()
+            root.update_idletasks()
+            self.assertGreater(len(app.session.summary.enabled_modules), 0)
+            self.assertEqual(len(app.mod_tree.get_children()), len(app.session.summary.enabled_modules))
+
+            app._on_clear_config()
+            root.update_idletasks()
+            self.assertEqual(len(app.session.summary.enabled_modules), 0)
+            self.assertEqual(len(app.mod_tree.get_children()), 0)
+            app.session.cleanup()
+        finally:
+            root.destroy()
 
     def test_lossless_update_preserves_user_code_and_syncs_config(self):
         from dpck_tools.studio.exporters import _can_run_exe
@@ -647,6 +746,72 @@ class StudioExporterTests(unittest.TestCase):
             # Updating STM32 project with a Host session must raise ValueError!
             with self.assertRaises(ValueError):
                 update_existing_project(sess_h, proj_cm)
+
+    def test_sec001_updater_blocks_path_traversal_abs_symlink_and_bad_name(self):
+        import json
+        import os
+        from dpck_tools.studio.updater import inspect_existing_project, update_existing_project
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            victim = tmp_path / "outside_victim"
+            victim.mkdir()
+            sentinel = victim / "precious.txt"
+            sentinel.write_text("DO NOT DELETE", encoding="utf-8")
+            (victim / ".config").write_text("DPC_CFG_PLATFORM_HOST=y\n", encoding="utf-8")
+
+            sess = StudioSession(tmp_path / "sess")
+            sess.load_config_file(ROOT / "configs" / "host_sim_defconfig")
+
+            proj = tmp_path / "proj"
+            export_project(
+                sess,
+                ExportRequest(
+                    export_kind="host_cmake",
+                    project_name="safe_proj",
+                    output_dir=proj,
+                    example_id="minimal",
+                ),
+            )
+            meta_file = proj / ".dpck_project.json"
+            base_meta = json.loads(meta_file.read_text(encoding="utf-8"))
+
+            # 1. Relative traversal ("../outside_victim")
+            bad_rel = dict(base_meta, dpck_subdir="../outside_victim")
+            meta_file.write_text(json.dumps(bad_rel), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                inspect_existing_project(proj)
+            with self.assertRaises(ValueError):
+                update_existing_project(sess, proj)
+            self.assertTrue(sentinel.is_file())
+
+            # 2. Absolute path injection
+            bad_abs = dict(base_meta, dpck_subdir=str(victim.resolve()))
+            meta_file.write_text(json.dumps(bad_abs), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                inspect_existing_project(proj)
+            self.assertTrue(sentinel.is_file())
+
+            # 3. Malicious project_name traversal
+            bad_name = dict(base_meta, project_name="../escape")
+            meta_file.write_text(json.dumps(bad_name), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                inspect_existing_project(proj)
+
+            # 4. Symlink / junction escape at proj/dpck -> victim
+            meta_file.write_text(json.dumps(base_meta), encoding="utf-8")
+            shutil.rmtree(proj / "dpck")
+            try:
+                os.symlink(victim, proj / "dpck", target_is_directory=True)
+                has_symlink = True
+            except OSError:
+                has_symlink = False
+            if has_symlink:
+                with self.assertRaises(ValueError):
+                    inspect_existing_project(proj)
+                with self.assertRaises(ValueError):
+                    update_existing_project(sess, proj)
+                self.assertTrue(sentinel.is_file())
 
 
 if __name__ == "__main__":

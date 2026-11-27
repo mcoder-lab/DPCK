@@ -306,6 +306,86 @@ class StudioSession:
         self.summary = self._summarize(kconf)
         return self.summary
 
+    def reset_to_clean_platform(
+        self,
+        platform: str,
+        *,
+        preserve_platform_opts: bool = False,
+    ) -> ConfigSummary:
+        """Reset session to a clean zero-module baseline for the given target platform.
+
+        Enables ONLY the target platform choice and its recommended math/section defaults,
+        with 0 L1/L2/L3/CLA algorithm modules enabled.
+        """
+        prev = self.summary if preserve_platform_opts else None
+        cli = load_dpc_kconfig_module()
+        kconf = cli.new_config()
+
+        def _choose(sym_name: str) -> None:
+            sym = kconf.syms.get(sym_name)
+            if sym is None:
+                return
+            if sym.choice is not None:
+                for peer in sym.choice.syms:
+                    if peer is not sym:
+                        peer.unset_value()
+            sym.set_value("y")
+
+        if platform == "f2837xs":
+            _choose("PLATFORM_F2837XS")
+            if prev is not None and prev.platform == "f2837xs":
+                kconf.syms["ENABLE_F64"].set_value("y" if prev.enable_f64 else "n")
+                kconf.syms["ENABLE_CLA"].set_value("y" if prev.enable_cla else "n")
+                kconf.syms["SECT_RAMFUNC_ENABLE"].set_value("y" if prev.ramfunc_enabled else "n")
+        elif platform == "zynq7000":
+            _choose("PLATFORM_ZYNQ7000")
+            if prev is not None and prev.platform == "zynq7000":
+                _choose("CORE_CPU1" if prev.zynq_core == "CPU1" else "CORE_CPU0")
+                kconf.syms["ENABLE_F64"].set_value("y" if prev.enable_f64 else "n")
+                kconf.syms["SECT_RAMFUNC_ENABLE"].set_value("y" if prev.ramfunc_enabled else "n")
+            else:
+                _choose("CORE_CPU0")
+            _choose("BACKEND_TRIG_POLY")
+        elif platform == "cortex_m":
+            _choose("PLATFORM_CORTEX_M")
+            if prev is not None and prev.platform == "cortex_m":
+                cm_sym = (
+                    "CORTEX_M_M7F_DP"
+                    if prev.cortex_m_core == "M7F_DP"
+                    else ("CORTEX_M_M7F_SP" if prev.cortex_m_core == "M7F_SP" else "CORTEX_M_M4F")
+                )
+                _choose(cm_sym)
+                kconf.syms["ENABLE_F64"].set_value("y" if prev.enable_f64 else "n")
+                kconf.syms["SECT_RAMFUNC_ENABLE"].set_value("y" if prev.ramfunc_enabled else "n")
+            else:
+                _choose("CORTEX_M_M4F")
+                kconf.syms["SECT_RAMFUNC_ENABLE"].set_value("y")
+            _choose("BACKEND_TRIG_POLY")
+        else:
+            _choose("PLATFORM_HOST")
+            if prev is not None and prev.platform == "host":
+                kconf.syms["ENABLE_F64"].set_value("y" if prev.enable_f64 else "n")
+
+        # Explicitly ensure zero algorithm/app/CLA modules are turned on
+        for sym in kconf.unique_defined_syms:
+            if sym.name.startswith(("MOD_", "APP_", "CLA_MOD_")):
+                sym.set_value("n")
+
+        cli.verify(kconf)
+        cli.generate(kconf, self.work_dir)
+        kconf.write_config(str(self.dotconfig), save_old=False)
+        self.seed_path = None
+        self.summary = self._summarize(kconf)
+        return self.summary
+
+    def apply_clean_example_config(self, platform: str, required_symbols: list[str] | tuple[str, ...]) -> ConfigSummary:
+        """Clear all modules on `platform` and enable ONLY `required_symbols` (plus Kconfig selects)."""
+        self.reset_to_clean_platform(platform, preserve_platform_opts=True)
+        if not required_symbols:
+            assert self.summary is not None
+            return self.summary
+        return self.apply_symbol_overrides({sym: "y" for sym in required_symbols})
+
     def reload_current(self) -> ConfigSummary:
         """Reload and validate the session's .config after external editing (e.g. guiconfig)."""
         if not self.dotconfig.is_file():

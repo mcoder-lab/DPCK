@@ -24,12 +24,12 @@
 | 序号 | 文档 | 核心内容 |
 |---:|---|---|
 | 1 | [1. 库架构与设计原则](manual/01_architecture.md) | 四层单向架构、实时内存契约、目录结构与硬件安全边界 |
-| 2 | [2. 模块功能全览（L0–L3）](manual/02_modules_catalog.md) | 117 个 L1/L2/L3 与 CLA1 模块按 Kconfig 分类速查 |
+| 2 | [2. 模块功能全览（L0–L3）](manual/02_modules_catalog.md) | 121 个 L1/L2/L3 与 CLA1 模块按 Kconfig 分类速查 |
 | 3 | [3. 配置裁剪与工程集成](manual/03_configuration_and_integration.md) | DPCK Studio 图形导出、Kconfig 裁剪、CMake 与四大平台集成 |
 | 4 | [4. C 语言编程实战与示例](manual/04_usage_examples.md) | PI、同步 Buck、编码器 FOC、无锁调参 + 触发录波完整代码 |
-| 5 | [5. 端到端示例工程与调试工具](manual/05_examples_and_debug_tools.md) | Vitis / CCS 示例工程与 `dpck_tools.debug` 示波/扫频/调参上位机 |
+| 5 | [5. 端到端示例工程与调试工具](manual/05_examples_and_debug_tools.md) | 8 套 F28377S/Zynq 准上板电源工程、统一示例框架与 `dpck_tools.debug` |
 | 6 | [6. L1/L2 核心算法原理与整定详解](manual/06_l1_l2_algorithm_reference.md) | 每个 L1/L2 算法背后的数学公式、离散化边界与整定法则 |
-| 7 | [7. L3 框架与电源/新能源/电机应用详解](manual/07_l3_application_reference.md) | 6 个运行框架与 24 个电源/新能源/电机拓扑闭环结构与时序 |
+| 7 | [7. L3 框架与电源/新能源/电机应用详解](manual/07_l3_application_reference.md) | 6 个运行框架与 28 个电源/新能源/电机拓扑闭环结构与时序 |
 | 8 | [8. 离线补偿器设计与 Python 仿真](verification/design_and_bindings.md) | 纯 Python 综合 Type II/III/PI/PR/Notch 并生成 C99 结构体 |
 | 9 | [9. 性能基准与 CPU 周期预算](manual/08_performance_benchmarks.md) | 23 个核心热路径 `libm` vs 内联 `POLY` 实测耗时与加速比 |
 

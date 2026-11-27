@@ -21,6 +21,7 @@ from dpck_tools.studio.catalog import (
     compute_dependency_overrides,
     list_examples_for_platform,
     missing_symbols,
+    resolve_full_dependency_tree,
 )
 from dpck_tools.studio.exporters import (
     ExportRequest,
@@ -34,11 +35,8 @@ from dpck_tools.studio.exporters import (
 )
 from dpck_tools.studio.session import (
     ConfigSummary,
-    PresetInfo,
     ROOT,
     StudioSession,
-    default_preset_for_platform,
-    discover_presets,
     load_preferences,
     save_preferences,
 )
@@ -87,8 +85,9 @@ CORTEX_M_SYM_BY_LABEL = {lbl: sym for sym, lbl in CORTEX_M_CORE_OPTIONS}
 
 EXAMPLE_CATEGORIES: list[str] = [
     "全部",
+    "上板实战",
     "DC-DC 电源",
-    "PFC 整流",
+    "PFC / 整流",
     "DC-AC 逆变/并网",
     "新能源/储能",
     "电机/伺服",
@@ -96,6 +95,13 @@ EXAMPLE_CATEGORIES: list[str] = [
     "基础模板",
     "综合仿真套件",
 ]
+
+DEP_LAYER_TITLES: dict[str, str] = {
+    "L3": "L3 应用与运行框架",
+    "L2": "L2 控制 / 调制 / 观测 / 保护",
+    "L1": "L1 基础数学与数字信号处理",
+    "CLA": "CLA1 协处理器加速",
+}
 
 
 def _enable_hidpi() -> None:
@@ -149,10 +155,9 @@ class DPCKStudioApp:
         self.events: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.busy = False
         self.mode = "create"  # "create" | "update"
-        self.current_presets: list[PresetInfo] = []
         self.current_examples: list[ExampleEntry] = []
         self.filtered_examples: list[ExampleEntry] = []
-        self.selected_example_id: str = "minimal"
+        self.selected_example_id: str = "board_f28377s_llc_fb"
         self.loaded_existing: ExistingProjectInfo | None = None
         self._custom_project_name = False
         self._syncing_quick = False
@@ -214,8 +219,6 @@ class DPCKStudioApp:
         detected_arm_gcc = self.prefs.get("arm_gcc_path") or (str(detect_arm_gcc()) if detect_arm_gcc() else "")
 
         self.var_platform = tk.StringVar(value="f2837xs")
-        self.var_preset = tk.StringVar()
-        self.var_preset_desc = tk.StringVar(value="")
 
         self.var_quick_f64 = tk.BooleanVar(value=False)
         self.var_quick_ramfunc = tk.BooleanVar(value=False)
@@ -549,16 +552,16 @@ class DPCKStudioApp:
             self.platform_buttons[pid] = btn
 
     def _build_left_kconfig_card(self, parent: tk.Widget) -> None:
-        c2 = self._make_card(parent, "2", "Kconfig 算法裁剪", "单一事实源自动生成头文件与源码清单")
+        c2 = self._make_card(parent, "2", "Kconfig 模块配置", "干净起步 · 可按示例补齐或自由增删")
 
-        row_pre = tk.Frame(c2, bg=self.BG_CARD)
-        row_pre.pack(fill="x")
-        tk.Label(row_pre, text="预设：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).pack(side="left")
-        self.combo_preset = ttk.Combobox(row_pre, textvariable=self.var_preset, state="readonly")
-        self.combo_preset.pack(side="left", fill="x", expand=True, padx=(4, 6))
-        self.combo_preset.bind("<<ComboboxSelected>>", self._on_preset_selected)
-        self.btn_import_cfg = self._make_secondary_button(row_pre, "导入 .config", self._on_import_config)
-        self.btn_import_cfg.pack(side="right")
+        row_cfg = tk.Frame(c2, bg=self.BG_CARD)
+        row_cfg.pack(fill="x")
+        self.btn_clear_cfg = self._make_secondary_button(row_cfg, "🧹 清空配置", self._on_clear_config, padx=10, pady=5)
+        self.btn_clear_cfg.pack(side="left")
+        self.btn_import_cfg = self._make_secondary_button(row_cfg, "📂 导入 .config", self._on_import_config, padx=10, pady=5)
+        self.btn_import_cfg.pack(side="left", padx=(6, 0))
+        self.btn_save_def = self._make_secondary_button(row_cfg, "💾 另存配置", self._on_save_defconfig, padx=10, pady=5)
+        self.btn_save_def.pack(side="right")
 
         self.quick_bar = tk.Frame(c2, bg=self.BG_SUBTLE, highlightbackground="#E1E8F2", highlightthickness=1, padx=8, pady=5)
         self.quick_bar.pack(fill="x", pady=(7, 7))
@@ -567,17 +570,13 @@ class DPCKStudioApp:
         btn_row.pack(fill="x")
         self.btn_guiconfig = self._make_primary_button(
             btn_row,
-            "⚙  打开 guiconfig 精细勾选",
+            "⚙  打开 guiconfig 自由增删模块",
             self._on_launch_guiconfig,
             font_size=9,
             padx=12,
             pady=6,
         )
         self.btn_guiconfig.pack(side="left", fill="x", expand=True)
-        self.btn_save_def = self._make_secondary_button(btn_row, "另存预设", self._on_save_defconfig, pady=6)
-        self.btn_save_def.pack(side="left", padx=(6, 0))
-        self.btn_reset_tpl = self._make_secondary_button(btn_row, "重置", self._on_reset_preset, pady=6)
-        self.btn_reset_tpl.pack(side="left", padx=(5, 0))
 
         self.lbl_sum_warn = tk.Label(
             c2, text="", bg=self.BG_CARD, fg=self.WARN, font=(self.font_family, 8), anchor="w", wraplength=420, justify="left"
@@ -745,11 +744,11 @@ class DPCKStudioApp:
             btn.pack(side="left", padx=(0, 5))
             self.cat_buttons[cat] = btn
 
-        # Split pane: Left Example Tree + Right Detail Card
+        # Split pane: Left Example Tree + Right Full-Layer Dependency Detail Card
         split = tk.Frame(wrap, bg=self.BG_CARD)
         split.pack(fill="both", expand=True)
         split.columnconfigure(0, weight=5, uniform="ex")
-        split.columnconfigure(1, weight=4, uniform="ex")
+        split.columnconfigure(1, weight=5, uniform="ex")
         split.rowconfigure(0, weight=1)
 
         list_wrap = tk.Frame(split, bg=self.BORDER, padx=1, pady=1)
@@ -758,22 +757,23 @@ class DPCKStudioApp:
         list_inner.pack(fill="both", expand=True)
 
         self.ex_tree = ttk.Treeview(list_inner, columns=("cat", "name"), show="headings", selectmode="browse")
-        self.ex_tree.heading("cat", text="分类")
-        self.ex_tree.heading("name", text="可选框架示例（点击选中）")
-        self.ex_tree.column("cat", width=95, minwidth=80, anchor="center", stretch=False)
+        self.ex_tree.heading("cat", text="分类", anchor="w")
+        self.ex_tree.heading("name", text="可选框架示例（点击查看全层依赖）", anchor="w")
+        self.ex_tree.column("cat", width=102, minwidth=88, anchor="w", stretch=False)
         self.ex_tree.column("name", width=260, anchor="w", stretch=True)
         self.ex_tree.tag_configure("odd", background="#F8FAFD")
         self.ex_tree.tag_configure("even", background="#FFFFFF")
+        self.ex_tree.tag_configure("board", background="#EFF6FF", foreground="#1E3A8A")
         ex_sb = ttk.Scrollbar(list_inner, orient="vertical", command=self.ex_tree.yview)
         self.ex_tree.configure(yscrollcommand=ex_sb.set)
         self.ex_tree.pack(side="left", fill="both", expand=True)
         ex_sb.pack(side="right", fill="y")
         self.ex_tree.bind("<<TreeviewSelect>>", self._on_example_tree_select)
 
-        # Right Detail Card
+        # Right Detail Card with Full-Layer Dependency Tree
         detail_outer = tk.Frame(split, bg=self.BORDER, padx=1, pady=1)
         detail_outer.grid(row=0, column=1, sticky="nsew")
-        detail = tk.Frame(detail_outer, bg=self.BG_SUBTLE, padx=12, pady=12)
+        detail = tk.Frame(detail_outer, bg=self.BG_SUBTLE, padx=12, pady=10)
         detail.pack(fill="both", expand=True)
 
         self.lbl_ex_title = tk.Label(
@@ -783,7 +783,7 @@ class DPCKStudioApp:
             fg=self.TEXT_PRIMARY,
             font=(self.font_family, 10, "bold"),
             anchor="w",
-            wraplength=280,
+            wraplength=330,
             justify="left",
         )
         self.lbl_ex_title.pack(fill="x")
@@ -795,7 +795,7 @@ class DPCKStudioApp:
             fg=self.ACCENT,
             font=(self.font_family, 8, "bold"),
             anchor="w",
-            pady=4,
+            pady=3,
         )
         self.lbl_ex_meta.pack(fill="x")
 
@@ -806,34 +806,68 @@ class DPCKStudioApp:
             fg=self.TEXT_MUTED,
             font=(self.font_family, 8),
             anchor="w",
-            wraplength=280,
+            wraplength=330,
             justify="left",
         )
-        self.lbl_ex_desc.pack(fill="x", pady=(2, 10))
+        self.lbl_ex_desc.pack(fill="x", pady=(1, 8))
 
+        dep_hdr = tk.Frame(detail, bg=self.BG_SUBTLE)
+        dep_hdr.pack(fill="x")
         tk.Label(
-            detail,
-            text="Kconfig 依赖模块检查",
+            dep_hdr,
+            text="全层依赖树（L3 → L2 → L1 自动递归解析）",
             bg=self.BG_SUBTLE,
             fg=self.TEXT_PRIMARY,
             font=(self.font_family, 8, "bold"),
             anchor="w",
-        ).pack(fill="x")
+        ).pack(side="left")
 
-        self.ex_deps_frame = tk.Frame(detail, bg="#FFFFFF", highlightbackground="#E1E8F2", highlightthickness=1, padx=8, pady=6)
-        self.ex_deps_frame.pack(fill="both", expand=True, pady=(4, 10))
+        dep_wrap = tk.Frame(detail, bg=self.BORDER, padx=1, pady=1)
+        dep_wrap.pack(fill="both", expand=True, pady=(4, 8))
+        dep_inner = tk.Frame(dep_wrap, bg="#FFFFFF")
+        dep_inner.pack(fill="both", expand=True)
+
+        self.dep_tree = ttk.Treeview(dep_inner, columns=("status", "note"), show="tree headings", selectmode="none")
+        self.dep_tree.heading("#0", text="层级 / 模块符号", anchor="w")
+        self.dep_tree.heading("status", text="状态", anchor="w")
+        self.dep_tree.heading("note", text="来源与说明", anchor="w")
+        self.dep_tree.column("#0", width=155, minwidth=130, anchor="w", stretch=False)
+        self.dep_tree.column("status", width=66, minwidth=58, anchor="w", stretch=False)
+        self.dep_tree.column("note", width=140, anchor="w", stretch=True)
+        self.dep_tree.tag_configure("group", background="#F1F5F9", foreground=self.TEXT_PRIMARY, font=(self.font_family, 8, "bold"))
+        self.dep_tree.tag_configure("ok", background="#FFFFFF", foreground=self.SUCCESS)
+        self.dep_tree.tag_configure("miss", background="#FFFBEB", foreground=self.WARN)
+        dep_sb = ttk.Scrollbar(dep_inner, orient="vertical", command=self.dep_tree.yview)
+        self.dep_tree.configure(yscrollcommand=dep_sb.set)
+        self.dep_tree.pack(side="left", fill="both", expand=True)
+        dep_sb.pack(side="right", fill="y")
 
         self.lbl_ex_dep_summary = tk.Label(
-            detail, text="", bg=self.BG_SUBTLE, fg=self.SUCCESS, font=(self.font_family, 8, "bold"), anchor="w", wraplength=280
+            detail,
+            text="",
+            bg=self.BG_SUBTLE,
+            fg=self.SUCCESS,
+            font=(self.font_family, 8, "bold"),
+            anchor="w",
+            wraplength=330,
+            justify="left",
         )
         self.lbl_ex_dep_summary.pack(fill="x", pady=(0, 6))
 
-        self.btn_autofill_deps = self._make_primary_button(
+        self.btn_clean_apply_deps = self._make_primary_button(
             detail,
-            "✨  一键补齐缺失依赖模块",
-            self._on_autofill_example_deps,
+            "✨  仅按此示例配置（清冗余 + 补齐全部依赖）",
+            self._on_clean_apply_example_deps,
             font_size=9,
-            pady=7,
+            pady=6,
+        )
+        self.btn_clean_apply_deps.pack(fill="x", pady=(0, 5))
+
+        self.btn_autofill_deps = self._make_secondary_button(
+            detail,
+            "➕  补齐缺失依赖（保留当前已选附加模块）",
+            self._on_autofill_example_deps,
+            pady=5,
         )
         self.btn_autofill_deps.pack(fill="x")
 
@@ -963,6 +997,7 @@ class DPCKStudioApp:
                 self._try_inspect_update_dir(auto_load=True)
             else:
                 self.var_status.set("更新模式：请选择之前导出的工程目录，自动回读 .config 后修改并无损更新。")
+        self._update_bottom_preview()
 
     def _style_platform_buttons(self, active_platform: str) -> None:
         locked = self.mode == "update" and self.loaded_existing is not None
@@ -992,20 +1027,16 @@ class DPCKStudioApp:
             else:
                 btn.configure(bg="#EDF2F8", fg=self.TEXT_PRIMARY, activebackground="#DCE6F2", activeforeground=self.TEXT_PRIMARY)
 
-    # ---------------- Platform, Preset & Summary Sync ----------------
+    # ---------------- Platform & Summary Sync ----------------
 
     def _select_platform(self, platform: str, *, load_default: bool) -> None:
         self.var_platform.set(platform)
         self._style_platform_buttons(platform)
 
-        self.current_presets = discover_presets(platform)
-        self.combo_preset.configure(values=[p.display_label for p in self.current_presets])
-
-        if load_default and self.current_presets:
-            default_preset = default_preset_for_platform(platform)
-            self.var_preset.set(default_preset.display_label)
-            self.var_preset_desc.set(default_preset.description)
-            self._load_config_into_session(default_preset.path)
+        if load_default:
+            summary = self.session.reset_to_clean_platform(platform)
+            self._apply_summary(summary)
+            self._append_log(f"已初始化干净基线：{summary.platform_label}（0 模块，SHA256={summary.config_hash[:12]}）")
 
         if not self._custom_project_name:
             self.var_project_name.set(DEFAULT_PROJECT_NAMES.get(platform, "dpck_app"))
@@ -1013,6 +1044,7 @@ class DPCKStudioApp:
         default_fmt = DEFAULT_EXPORT_FOR_PLATFORM.get(platform, "generic")
         self.var_export_format.set(EXPORT_LABEL_BY_KIND[default_fmt])
         self._refresh_dynamic_options()
+        self._update_bottom_preview()
 
     def _load_config_into_session(self, path: Path) -> None:
         try:
@@ -1023,31 +1055,46 @@ class DPCKStudioApp:
         self._apply_summary(summary)
         self._append_log(f"已加载配置：{path} -> {summary.platform_label} (SHA256={summary.config_hash[:12]})")
 
+    def _update_bottom_preview(self) -> None:
+        summary = self.session.summary
+        if summary is None:
+            return
+        prec = "f32+f64" if summary.enable_f64 else "f32"
+        c = summary.layer_counts
+        if self.mode == "update" and self.loaded_existing is not None:
+            target_desc = f"待更新：{self.loaded_existing.project_name}"
+        elif self._current_export_kind() == "generic" or self.var_pure_lib_only.get():
+            target_desc = "待导出：仅裁剪算法库（无示例主程序）"
+        else:
+            ex = self._selected_example()
+            target_desc = f"待导出：{ex.name}" if ex is not None else "待导出：未选择示例"
+        self.var_bottom_summary.set(
+            f"{target_desc}  |  {summary.platform_label} ({summary.trig_backend}/{prec})  ·  "
+            f"L3:{c.get('L3', 0)}  L2:{c.get('L2', 0)}  L1:{c.get('L1', 0)}  CLA:{c.get('CLA', 0)}  ·  "
+            f"{len(summary.cpu_sources)} 个 .c  [#{summary.config_hash[:8]}]"
+        )
+
     def _apply_summary(self, summary: ConfigSummary) -> None:
         if summary.platform != self.var_platform.get():
             self.var_platform.set(summary.platform)
             self._style_platform_buttons(summary.platform)
-            self.current_presets = discover_presets(summary.platform)
-            self.combo_preset.configure(values=[p.display_label for p in self.current_presets])
             if not self._custom_project_name:
                 self.var_project_name.set(DEFAULT_PROJECT_NAMES.get(summary.platform, "dpck_app"))
             default_fmt = DEFAULT_EXPORT_FOR_PLATFORM.get(summary.platform, "generic")
             self.var_export_format.set(EXPORT_LABEL_BY_KIND[default_fmt])
             self._refresh_dynamic_options()
 
-        prec = "f32+f64" if summary.enable_f64 else "f32"
-        c = summary.layer_counts
-        self.var_bottom_summary.set(
-            f"{summary.platform_label}  ·  {summary.trig_backend}  ·  {prec}  ·  "
-            f"L1:{c.get('L1', 0)}  L2:{c.get('L2', 0)}  L3:{c.get('L3', 0)}  CLA:{c.get('CLA', 0)}  ·  "
-            f"{len(summary.cpu_sources)} 源文件  [#{summary.config_hash[:8]}]"
-        )
-
+        total_mods = len(summary.enabled_modules)
         if summary.warnings:
             self.lbl_sum_warn.configure(text="⚠ " + "；".join(summary.warnings), fg=self.WARN)
+        elif total_mods == 0:
+            self.lbl_sum_warn.configure(
+                text="○ 当前为干净空配置（0 模块）：请在右侧选示例点「仅按此示例配置」，或点上方 guiconfig 自由勾选。",
+                fg=self.TEXT_MUTED,
+            )
         else:
             self.lbl_sum_warn.configure(
-                text=f"✓ 配置校验通过（{len(summary.cpu_sources)} CPU + {len(summary.cla_sources)} CLA 源文件）",
+                text=f"✓ 已选 {total_mods} 个模块（{len(summary.cpu_sources)} CPU + {len(summary.cla_sources)} CLA 源文件）",
                 fg=self.SUCCESS,
             )
 
@@ -1055,6 +1102,7 @@ class DPCKStudioApp:
         self._refresh_examples_tab()
         self._refresh_modules_tab()
         self._refresh_autoconf_tab(summary)
+        self._update_bottom_preview()
 
     def _rebuild_quick_bar(self, summary: ConfigSummary) -> None:
         self._syncing_quick = True
@@ -1202,7 +1250,10 @@ class DPCKStudioApp:
                 if q and q not in hay:
                     continue
                 self.filtered_examples.append(entry)
-                tag = "odd" if len(self.filtered_examples) % 2 else "even"
+                if entry.is_board_ready:
+                    tag = "board"
+                else:
+                    tag = "odd" if len(self.filtered_examples) % 2 else "even"
                 self.ex_tree.insert("", "end", iid=entry.id, values=(entry.category, entry.name), tags=(tag,))
 
             if self.selected_example_id in {e.id for e in self.filtered_examples}:
@@ -1225,20 +1276,19 @@ class DPCKStudioApp:
         return self.current_examples[0] if self.current_examples else None
 
     def _refresh_example_detail(self) -> None:
-        for child in self.ex_deps_frame.winfo_children():
-            child.destroy()
+        self.dep_tree.delete(*self.dep_tree.get_children())
 
         if self._current_export_kind() == "generic" or self.var_pure_lib_only.get():
             self.lbl_ex_title.configure(text="仅导出裁剪算法库（无示例主程序）")
-            self.lbl_ex_meta.configure(text="纯库模式 · 无额外示例模块依赖")
+            self.lbl_ex_meta.configure(text="纯库模式 · 按当前 Kconfig 配置导出")
             self.lbl_ex_desc.configure(
-                text="将仅导出根据当前 Kconfig 裁剪后的头文件、源文件、dpc_autoconf.h 与构建清单，适合直接集成进您已有的固件工程。"
+                text="仅导出当前 Kconfig 选中的头文件、源文件、dpc_autoconf.h 与构建清单，适合直接集成进已有固件工程。"
             )
-            tk.Label(
-                self.ex_deps_frame, text="✓ 无需额外依赖模块", bg="#FFFFFF", fg=self.SUCCESS, font=(self.font_family, 8), anchor="w"
-            ).pack(fill="x")
-            self.lbl_ex_dep_summary.configure(text="✓ 已就绪", fg=self.SUCCESS)
+            self.dep_tree.insert("", "end", text="纯库模式", values=("✓ 就绪", "无额外示例依赖"), tags=("ok",))
+            self.lbl_ex_dep_summary.configure(text="✓ 已就绪（自由通过 guiconfig 勾选所需模块）", fg=self.SUCCESS)
+            self.btn_clean_apply_deps.configure(state="disabled")
             self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
             return
 
         example = self._selected_example()
@@ -1247,46 +1297,90 @@ class DPCKStudioApp:
             self.lbl_ex_meta.configure(text="")
             self.lbl_ex_desc.configure(text="请尝试清空搜索关键词或切换到「全部」分类。")
             self.lbl_ex_dep_summary.configure(text="")
+            self.btn_clean_apply_deps.configure(state="disabled")
             self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
             return
 
         self.lbl_ex_title.configure(text=example.name)
         plats = " · ".join(example.platforms)
-        self.lbl_ex_meta.configure(text=f"ID: {example.id}   |   分类: {example.category}   |   支持: {plats}")
+        src_tag = example.board_source or example.app_source or example.host_source or ""
+        self.lbl_ex_meta.configure(text=f"源码: {src_tag}  |  支持: {plats}")
         self.lbl_ex_desc.configure(text=example.description)
 
         summary = self.session.summary
-        if not example.required_symbols:
-            tk.Label(
-                self.ex_deps_frame,
-                text="✓ 零强制模块依赖（兼容任意 Kconfig 配置）",
-                bg="#FFFFFF",
-                fg=self.SUCCESS,
-                font=(self.font_family, 8),
-                anchor="w",
-            ).pack(fill="x")
-            self.lbl_ex_dep_summary.configure(text="✓ 当前配置已满足导出条件", fg=self.SUCCESS)
+        tree = resolve_full_dependency_tree(example, summary)
+        all_nodes = [n for lyr in ("L3", "L2", "L1", "CLA") for n in tree.get(lyr, [])]
+
+        if not all_nodes:
+            self.dep_tree.insert(
+                "", "end", text="零强制模块依赖", values=("✓ 兼容", "适用于任意 Kconfig 裁剪组合"), tags=("ok",)
+            )
+            self.lbl_ex_dep_summary.configure(text="✓ 零强制依赖，可直接导出或在 guiconfig 中按需添加模块", fg=self.SUCCESS)
+            self.btn_clean_apply_deps.configure(state="normal")
             self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
             return
 
-        missing = missing_symbols(example, summary) if summary is not None else list(example.required_symbols)
-        for sym in example.required_symbols:
-            is_ok = sym not in missing
-            tk.Label(
-                self.ex_deps_frame,
-                text=("✓  " if is_ok else "⚠  ") + sym + ("（已启用）" if is_ok else "（未启用）"),
-                bg="#FFFFFF",
-                fg=self.SUCCESS if is_ok else self.WARN,
-                font=("Consolas", 8, "bold" if not is_ok else "normal"),
-                anchor="w",
-            ).pack(fill="x", pady=1)
+        total_cnt = 0
+        miss_cnt = 0
+        layer_parts: list[str] = []
+        for lyr in ("L3", "L2", "L1", "CLA"):
+            nodes = tree.get(lyr, [])
+            if not nodes:
+                continue
+            ok_in_layer = sum(1 for n in nodes if n.enabled)
+            total_cnt += len(nodes)
+            miss_cnt += len(nodes) - ok_in_layer
+            layer_parts.append(f"{lyr}:{len(nodes)}")
+            grp_id = self.dep_tree.insert(
+                "",
+                "end",
+                text=f"{DEP_LAYER_TITLES.get(lyr, lyr)} ({ok_in_layer}/{len(nodes)})",
+                values=("✓ 齐备" if ok_in_layer == len(nodes) else f"缺 {len(nodes) - ok_in_layer}", ""),
+                open=True,
+                tags=("group",),
+            )
+            for node in nodes:
+                st_txt = "✓ 已启用" if node.enabled else "○ 缺失"
+                if node.direct:
+                    src_note = "直接需求"
+                else:
+                    src_note = "由 " + ",".join(node.required_by[:2]) + " 依赖"
+                brief_short = (node.brief[:26] + "…") if len(node.brief) > 27 else node.brief
+                note_txt = f"{src_note} · {brief_short}" if brief_short else src_note
+                self.dep_tree.insert(
+                    grp_id,
+                    "end",
+                    text=node.symbol,
+                    values=(st_txt, note_txt),
+                    tags=("ok" if node.enabled else "miss",),
+                )
 
-        if not missing:
-            self.lbl_ex_dep_summary.configure(text="✓ 全部依赖模块已启用，可直接导出！", fg=self.SUCCESS)
+        # Count extra user modules beyond this example's closure
+        req_set = {n.symbol for n in all_nodes}
+        extra_cnt = (
+            sum(1 for m in summary.enabled_modules if m.symbol not in req_set)
+            if summary is not None
+            else 0
+        )
+
+        if miss_cnt == 0:
+            extra_hint = f"（另含您额外选中的 {extra_cnt} 个模块）" if extra_cnt else "（纯净零冗余）"
+            self.lbl_ex_dep_summary.configure(
+                text=f"✓ 全层 {total_cnt} 项依赖已齐备（{' · '.join(layer_parts)}）{extra_hint}",
+                fg=self.SUCCESS,
+            )
+            self.btn_clean_apply_deps.configure(state="normal" if extra_cnt > 0 else "disabled")
             self.btn_autofill_deps.configure(state="disabled")
         else:
-            self.lbl_ex_dep_summary.configure(text=f"⚠ 尚缺 {len(missing)} 个模块，点击下方按钮自动补齐：", fg=self.WARN)
+            self.lbl_ex_dep_summary.configure(
+                text=f"⚠ 全层共 {total_cnt} 项依赖（{' · '.join(layer_parts)}），当前缺失 {miss_cnt} 项：",
+                fg=self.WARN,
+            )
+            self.btn_clean_apply_deps.configure(state="normal")
             self.btn_autofill_deps.configure(state="normal")
+        self._update_bottom_preview()
 
     def _refresh_modules_tab(self) -> None:
         summary = self.session.summary
@@ -1463,15 +1557,14 @@ class DPCKStudioApp:
         if not busy:
             self._style_platform_buttons(self.var_platform.get())
 
-        self.combo_preset.configure(state=ro)
         self.combo_format.configure(state=ro)
         for widget in (
             self.btn_mode_create,
             self.btn_mode_update,
+            self.btn_clear_cfg,
             self.btn_import_cfg,
             self.btn_guiconfig,
             self.btn_save_def,
-            self.btn_reset_tpl,
             self.btn_browse_out,
             self.btn_browse_upd,
             self.btn_load_existing,
@@ -1482,6 +1575,7 @@ class DPCKStudioApp:
         ):
             widget.configure(state=state)
         if busy:
+            self.btn_clean_apply_deps.configure(state="disabled")
             self.btn_autofill_deps.configure(state="disabled")
         else:
             self._refresh_example_detail()
@@ -1511,18 +1605,16 @@ class DPCKStudioApp:
         if self.mode == "update" and self.loaded_existing is not None:
             return
         self._select_platform(platform, load_default=True)
-        self.var_status.set(f"已切换目标平台：{platform}，可挑选右侧工程示例或点击「打开 guiconfig」裁剪。")
+        self.var_status.set(f"已切换目标平台：{platform}（已重置为干净基线，请选右侧示例或打开 guiconfig 配置）。")
 
-    def _on_preset_selected(self, _event=None) -> None:
+    def _on_clear_config(self) -> None:
         if self.busy:
             return
-        label = self.var_preset.get()
-        for preset in self.current_presets:
-            if preset.display_label == label:
-                self.var_preset_desc.set(preset.description)
-                self._load_config_into_session(preset.path)
-                self.var_status.set(f"已加载预设：{preset.name}")
-                return
+        platform = self.var_platform.get()
+        summary = self.session.reset_to_clean_platform(platform, preserve_platform_opts=True)
+        self._apply_summary(summary)
+        self._append_log(f"已清空配置：保留平台 {summary.platform_label}，全部算法模块已清零（SHA256={summary.config_hash[:12]}）")
+        self.var_status.set("已清空全部已选算法模块（0 模块）。现在可在右侧选示例或打开 guiconfig 重新勾选。")
 
     def _on_select_category(self, category: str) -> None:
         self.var_ex_category.set(category)
@@ -1543,6 +1635,26 @@ class DPCKStudioApp:
     def _on_pure_lib_toggled(self) -> None:
         self._refresh_example_detail()
 
+    def _on_clean_apply_example_deps(self) -> None:
+        if self.busy:
+            return
+        example = self._selected_example()
+        if example is None:
+            return
+        platform = self.var_platform.get()
+        try:
+            summary = self.session.apply_clean_example_config(platform, example.required_symbols)
+        except Exception as exc:
+            messagebox.showerror("应用示例配置失败", str(exc))
+            return
+        self._apply_summary(summary)
+        self._append_log(
+            f"已按示例「{example.id}」生成纯净配置：L3:{summary.layer_counts.get('L3', 0)} "
+            f"L2:{summary.layer_counts.get('L2', 0)} L1:{summary.layer_counts.get('L1', 0)} "
+            f"({len(summary.cpu_sources)} 个 .c)"
+        )
+        self.var_status.set(f"已清空冗余并仅启用「{example.name}」所需全层依赖！可继续打开 guiconfig 增删或直接导出。")
+
     def _on_autofill_example_deps(self) -> None:
         if self.busy:
             return
@@ -1551,7 +1663,7 @@ class DPCKStudioApp:
             return
         self._apply_quick_override(
             compute_dependency_overrides(example),
-            f"已自动勾选示例「{example.id}」所需全部依赖模块。",
+            f"已补齐示例「{example.id}」缺失的全层依赖模块（已保留您原有模块）。",
         )
 
     def _on_project_name_typed(self, _event=None) -> None:
@@ -1599,12 +1711,6 @@ class DPCKStudioApp:
             messagebox.showinfo("保存成功", f"已将当前配置保存为精简 defconfig：\n{saved}")
         except Exception as exc:
             messagebox.showerror("保存失败", str(exc))
-
-    def _on_reset_preset(self) -> None:
-        if self.busy or self.session.seed_path is None:
-            return
-        self._load_config_into_session(self.session.seed_path)
-        self.var_status.set(f"已重置为：{self.session.seed_path.name}")
 
     def _on_launch_guiconfig(self) -> None:
         if self.busy:

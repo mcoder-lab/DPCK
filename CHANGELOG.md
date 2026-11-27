@@ -21,6 +21,18 @@
 
 ### 新增（Added）
 
+- **4 个高价值 L3 数字电源新拓扑（总模块数扩展至 121 个，L3 达 37 个）**：
+  - `APP_LLC_FB`（`dpc_llc_fb_f32.h/.c`）：全桥 LLC 谐振变换器，集成高频移相软启动、归一化电压 PI 连续映射 PFM+PSM 混合调制、可选宽降压全/半桥滞回切模、轻载 Burst 门控与副边同步整流（SR）滞回使能；
+  - `APP_BOOST`（`dpc_boost_f32.h/.c`）：同步升压 DC-DC，电压/电感电流双环 + `1 - Vin/Vout` 解析占空比前馈 + 预偏置软启动 + RHPZ 安全占空比上限（`<= 0.92`）；
+  - `APP_CLLC`（`dpc_cllc_f32.h/.c`）：双向 CLLC 谐振变换器，正反向 PFM+PSM 调制、换向消磁全封波死区驻留（`DEAD_DWELL`）与原/副边主从桥互斥 SR 门控；
+  - `APP_AFE_3PH`（`dpc_afe_3ph_f32.h/.c`）：三相两电平双向 PWM 整流器 / 有源前端（AFE），SRF-PLL + 双向母线外环 + dq 解耦电流内环 + L2 SVPWM 四象限能量回馈电网。
+- **统一纯 C99 示例框架与 8 套面向 TI F28377S & Xilinx Zynq-7000 的准上板电源实战工程**：
+  - 彻底移除 Python 内嵌 C 代码模板（删除 `example_templates.py`），全部 30 个单拓扑应用迁移至 `examples/apps/`，平台薄启动壳迁移至 `examples/launchers/{host,stm32,f28377s,zynq7000}/`，零外部 SDK 依赖；
+  - 新增 **8 套准上板电源工程**（TI F28377S：全桥 LLC / 图腾柱 PFC / 双向 CLLC / 三相交错 Buck；Xilinx Zynq-7000：三相三电平 Vienna / 三相双向 AFE / 构网型 VSG PCS / 隔离双向 DAB EPS），均集成 `dpc_adc_cal + dpc_seq + dpc_app_common + dpc_ratediv + dpc_param_shadow + dpc_scope` 与 `DPC_BOARD_USE_SIM_PLANT` 仿真/实板一键切换开关；
+  - `examples/catalog.json` 升级至 schema v2（共 42 套示例），纳入 `check_docs_sync.py` 与 `gcc -Werror` 自动化验证。
+- **DPCK Studio 工作台重塑与 SEC-001 安全加固**：
+  - 取消预设下拉框，默认 0 模块干净起步，新增「🧹 清空配置」；分类列统一左对齐并置顶高亮「上板实战」；右侧升级为可展开的 **L3→L2→L1 全层递归依赖树**（支持「仅按此示例纯净配置」与「保留已选补齐缺失依赖」），底部栏实时预览精确待导出内容；
+  - 修复 SEC-001（`updater.py` / `exporters.py`）：对 `.dpck_project.json` 中的 `dpck_subdir` 与 `project_name` 实施严格白名单、防 `..` 路径穿越、防绝对路径及防符号链接/目录联接越界校验，并增补专项安全回归单测。
 - **5 套 L3 端到端 Host 示例套件（覆盖 100% L3 模块，接入 `tools/ci/check_examples.py` 自动验证）**：
   - `examples/host_common_framework/`：串联全部 6 个 L3 公共运行框架（`dpc_ratediv` + `dpc_seq` + `dpc_app_common` + `dpc_fsm` + `dpc_param_shadow` + `dpc_scope_f32`）与同步 Buck 闭环，覆盖预充禁发波、在线热改电压、瞬态故障自动恢复及 `.dpck` 录波导出；
   - `examples/host_dcdc_suite/`：覆盖全部 7 个 DC-DC 拓扑（含 Buck 预偏置软启、多相交错切相、FSBB 三区过渡、PSFB 轻载 Burst、DAB SPS/EPS、LLC PFM）；

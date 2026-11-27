@@ -20,12 +20,6 @@ from dpck_tools.studio.catalog import (
     get_example,
     missing_symbols,
 )
-from dpck_tools.studio.example_templates import (
-    render_ccs_profile_main_c,
-    render_host_profile_main_c,
-    render_stm32_profile_app_c,
-    render_vitis_profile_main_c,
-)
 from dpck_tools.studio.session import ConfigSummary, ROOT, StudioSession
 from dpck_tools.studio.updater import write_project_metadata
 from dpck_tools.studio.templates import (
@@ -33,20 +27,15 @@ from dpck_tools.studio.templates import (
     ECLIPSE_UTF8_WORKSPACE_PREFS,
     render_ccs_cla_shared_h,
     render_ccs_cla_tasks_cla,
-    render_ccs_main_c,
     render_ccs_projectspec,
     render_host_cmakelists,
-    render_host_main_c,
     render_open_guide_zh,
     render_open_vitis_bat,
-    render_stm32_app_c,
-    render_stm32_app_h,
     render_stm32_build_bat,
     render_stm32_cmakelists,
     render_stm32_keil_iar_guide,
     render_stm32_sources_cmake,
     render_stm32_toolchain_cmake,
-    render_vitis_main_c,
     render_vitis_portable_bat,
     render_vitis_tcl,
     sanitize_project_name,
@@ -270,8 +259,28 @@ def _prepare_output_dir(dest: Path, overwrite: bool) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
 
 
-def _commit_staged_dir(stage: Path, dest: Path, overwrite: bool) -> None:
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junc = getattr(os.path, "isjunction", None)
+    return bool(is_junc is not None and is_junc(path))
+
+
+def _commit_staged_dir(
+    stage: Path,
+    dest: Path,
+    overwrite: bool,
+    *,
+    allowed_root: Path | None = None,
+) -> None:
     """Atomically swap a fully generated staging directory into dest, restoring backup on failure."""
+    if _is_link_or_junction(dest):
+        raise ValueError(f"安全拦截：拒绝覆盖符号链接或目录联接：{dest}")
+    if allowed_root is not None:
+        root_res = allowed_root.resolve()
+        dest_res = dest.resolve()
+        if dest_res == root_res or not dest_res.is_relative_to(root_res):
+            raise ValueError(f"安全拦截：目标路径越界：{dest} 不在 {root_res} 内")
     backup: Path | None = None
     if dest.exists():
         if not overwrite:
@@ -619,6 +628,72 @@ def _resolve_export_example(
     return summary, example
 
 
+_LAUNCHER_DIRS = {
+    "host": ROOT / "examples" / "launchers" / "host",
+    "cortex_m": ROOT / "examples" / "launchers" / "stm32",
+    "f2837xs": ROOT / "examples" / "launchers" / "f28377s",
+    "zynq7000": ROOT / "examples" / "launchers" / "zynq7000",
+}
+
+
+def _stage_example_sources(
+    example: ExampleEntry,
+    platform: str,
+    src_dir: Path,
+    stage_root: Path,
+    *,
+    rel_prefix: str = "src",
+) -> list[str]:
+    """Copy real C99 example/board/launcher source files from examples/ into src_dir.
+
+    Returns sorted relative POSIX paths (e.g. ["src/bsp_board.c", "src/dpc_board_bsp.h", "src/main.c"]).
+    Zero C source code is embedded in Python strings.
+    """
+    src_dir.mkdir(parents=True, exist_ok=True)
+    copied: list[str] = []
+
+    def _copy_in(src: Path, dst_name: str | None = None) -> None:
+        name = dst_name or src.name
+        _copy_file(src, src_dir / name)
+        rel = f"{rel_prefix}/{name}" if rel_prefix else name
+        if rel not in copied:
+            copied.append(rel)
+
+    if example.board_source:
+        bdir = (ROOT / example.board_source).resolve()
+        _copy_in(ROOT / "examples" / "common" / "dpc_board_bsp.h")
+        for f in sorted(bdir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        if (bdir / "README.md").is_file():
+            _copy_file(bdir / "README.md", stage_root / "EXAMPLE_README.md")
+    elif platform == "host" and example.host_source:
+        hdir = (ROOT / example.host_source).resolve()
+        for f in sorted(hdir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        if example.needs_dbg_proto:
+            _copy_in(ROOT / "examples" / "common" / "dpc_dbg_proto.h")
+        if (hdir / "README.md").is_file():
+            _copy_file(hdir / "README.md", stage_root / "EXAMPLE_README.md")
+    elif example.app_source:
+        adir = (ROOT / example.app_source).resolve()
+        ldir = _LAUNCHER_DIRS.get(platform)
+        if ldir is None or not ldir.is_dir():
+            raise ValueError(f"未找到平台 {platform!r} 对应的启动壳目录")
+        _copy_in(ROOT / "examples" / "common" / "dpc_app_iface.h")
+        for f in sorted(adir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        for f in sorted(ldir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+    else:
+        raise ValueError(f"示例「{example.id}」未声明可用的 C 源码目录")
+
+    return sorted(copied)
+
+
 def export_project(
     session: StudioSession,
     request: ExportRequest,
@@ -689,14 +764,10 @@ def _export_ccs(
         _copy_file(CCS_CMD_TEMPLATE, stage / "cmd" / "dpck_f28377s_ram.cmd")
         _copy_file(CCS_CCXML_TEMPLATE, stage / "targetConfigs" / "TMS320F28377S.ccxml")
 
+        starter_files: list[str] = []
         if has_starter:
             assert example is not None
-            main_src = (
-                render_ccs_main_c(project_name, summary)
-                if example.embedded_profile == "minimal"
-                else render_ccs_profile_main_c(project_name, summary, example)
-            )
-            _write_utf8(stage / "src" / "main.c", main_src)
+            starter_files = _stage_example_sources(example, "f2837xs", stage / "src", stage)
             if summary.enable_cla:
                 _write_utf8(stage / "src" / "dpck_cla_shared.h", render_ccs_cla_shared_h(summary))
                 _write_utf8(stage / "src" / "dpck_cla_tasks.cla", render_ccs_cla_tasks_cla(summary))
@@ -708,6 +779,7 @@ def _export_ccs(
             headers,
             include_starter=has_starter,
             enable_cla=summary.enable_cla,
+            starter_files=starter_files,
         )
         spec_path = stage / f"{project_name}.projectspec"
         _write_utf8(spec_path, spec_content)
@@ -805,12 +877,7 @@ def _export_vitis_workspace(
             headers = _copy_dpck_subset(session, summary, stage_src / "dpck")
             if has_starter:
                 assert example is not None
-                main_src = (
-                    render_vitis_main_c(project_name, summary)
-                    if example.embedded_profile == "minimal"
-                    else render_vitis_profile_main_c(project_name, summary, example)
-                )
-                _write_utf8(stage_src / "main.c", main_src)
+                _stage_example_sources(example, "zynq7000", stage_src, dest)
 
             auto_build = bool(request.vitis_auto_build and has_starter)
             tcl_path = tmp_path / "create_vitis_workspace.tcl"
@@ -907,12 +974,7 @@ def _export_vitis_portable(
         headers = _copy_dpck_subset(session, summary, stage / "src" / "dpck")
         if has_starter:
             assert example is not None
-            main_src = (
-                render_vitis_main_c(project_name, summary)
-                if example.embedded_profile == "minimal"
-                else render_vitis_profile_main_c(project_name, summary, example)
-            )
-            _write_utf8(stage / "src" / "main.c", main_src)
+            _stage_example_sources(example, "zynq7000", stage / "src", stage)
         _write_utf8(
             stage / "create_vitis_workspace.tcl",
             render_vitis_tcl(project_name, summary.zynq_core, auto_build=has_starter),
@@ -981,6 +1043,12 @@ def _export_stm32_cmake(
             stage / "dpck" / "dpck_sources.cmake",
             render_stm32_sources_cmake(summary.cpu_sources),
         )
+        starter_c_files: list[str] = []
+        if has_starter:
+            assert example is not None
+            staged = _stage_example_sources(example, "cortex_m", stage / "src", stage)
+            starter_c_files = [p for p in staged if p.endswith(".c")]
+
         _write_utf8(
             stage / "CMakeLists.txt",
             render_stm32_cmakelists(
@@ -988,17 +1056,9 @@ def _export_stm32_cmake(
                 summary.cpu_sources,
                 summary.cortex_m_core,
                 include_starter=has_starter,
+                starter_c_files=starter_c_files,
             ),
         )
-        if has_starter:
-            assert example is not None
-            _write_utf8(stage / "src" / "dpck_stm32_app.h", render_stm32_app_h(project_name, summary))
-            app_c = (
-                render_stm32_app_c(project_name, summary)
-                if example.embedded_profile == "minimal"
-                else render_stm32_profile_app_c(project_name, summary, example)
-            )
-            _write_utf8(stage / "src" / "dpck_stm32_app.c", app_c)
 
         _write_utf8(
             stage / "keil_iar" / "dpck_keil_iar_filelist.txt",
@@ -1077,26 +1137,21 @@ def _export_host_cmake(
     with tempfile.TemporaryDirectory(prefix=".dpck-host-", dir=dest.parent) as tmp:
         stage = Path(tmp) / "proj"
         headers = _copy_dpck_subset(session, summary, stage / "dpck")
-        _write_utf8(
-            stage / "CMakeLists.txt",
-            render_host_cmakelists(project_name, summary.cpu_sources, include_starter=has_starter),
-        )
+        starter_c_files: list[str] = []
         if has_starter:
             assert example is not None
-            if example.host_source:
-                src_dir = (ROOT / example.host_source).resolve()
-                _copy_file(src_dir / "main.c", stage / "src" / "main.c")
-                if example.needs_dbg_proto:
-                    _copy_file(ROOT / "examples" / "common" / "dpc_dbg_proto.h", stage / "src" / "dpc_dbg_proto.h")
-                if (src_dir / "README.md").is_file():
-                    _copy_file(src_dir / "README.md", stage / "EXAMPLE_README.md")
-            elif example.embedded_profile == "minimal":
-                _write_utf8(stage / "src" / "main.c", render_host_main_c(project_name, summary))
-            else:
-                _write_utf8(
-                    stage / "src" / "main.c",
-                    render_host_profile_main_c(project_name, summary, example),
-                )
+            staged = _stage_example_sources(example, "host", stage / "src", stage)
+            starter_c_files = [p for p in staged if p.endswith(".c")]
+
+        _write_utf8(
+            stage / "CMakeLists.txt",
+            render_host_cmakelists(
+                project_name,
+                summary.cpu_sources,
+                include_starter=has_starter,
+                starter_c_files=starter_c_files,
+            ),
+        )
 
         verified = False
         verify_detail = ""

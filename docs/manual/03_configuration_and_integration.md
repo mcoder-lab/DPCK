@@ -2,7 +2,7 @@
 
 DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 **DPCK Studio 桌面工具**、TI CCS、Xilinx Vitis、STM32CubeIDE / Keil / IAR 还是 CMake，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
 
-> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），在左右双栏工作台中完成芯片选择、可视化裁剪、**从 `examples/catalog.json` 全部 30 套示例（覆盖 LLC / Buck / Boost·图腾柱·Vienna PFC / FSBB / PSFB / DAB / 逆变并网 / 电机伺服等全部 L3 拓扑）中自由挑选并一键补齐依赖**、以及一键导出自包含工程（CCS / Vitis / STM32 Cortex-M / Host CMake）。后续增删 Kconfig 模块时，切换至顶部 **「🔄 无损更新已有工程」** 模式（或执行 CLI `python -m dpck_tools.studio --update <工程目录>`），即可只更新 `dpck/` 与构建源文件清单，**100% 保留您已修改的 `src/` 业务代码**。
+> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`）。工作台默认以**干净 0 模块基线**起步（支持「🧹 清空配置」、导入 `.config` 或打开 `guiconfig` 自由增删模块）；右侧整合 `examples/catalog.json` 中全部 **42 套纯 C99 示例**（含 **8 套 TI F28377S & Xilinx Zynq-7000 准上板电源实战工程** + 30 套全平台单拓扑应用 + 4 套 Host 仿真套件），选中任意示例自动展开 **L3 → L2 → L1 全层递归依赖树**并支持「仅按此示例纯净配置」或「保留已选补齐缺失依赖」。后续增删 Kconfig 模块时，切换至顶部 **「🔄 无损更新已有工程」** 模式（或执行 CLI `python -m dpck_tools.studio --update <工程目录>`），只刷新 `dpck/` 与构建清单，**100% 保留您已修改的 `src/` 业务代码**。
 
 ---
 

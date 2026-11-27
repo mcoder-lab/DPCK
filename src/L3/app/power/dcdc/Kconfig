@@ -10,6 +10,16 @@ config APP_BUCK
       包含 2P2Z 电压模式与双 PI 平均电流模式。
       此项独立选择 Buck 及所需基础模块，不自动启用其他应用。
 
+config APP_BOOST
+    bool "同步升压转换器（Boost 双环与占空比前馈）"
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      同步升压电压外环/电感电流内环、解析占空比前馈 1-Vin/Vout、
+      预偏置软启动及 RHPZ 最大占空比约束与故障锁存保护。
+      硬件死区与过流封波须由 BSP/硬件保障。
+
 config APP_FSBB
     bool "四开关升降压变换器（FSBB）"
     select MOD_PI
@@ -69,5 +79,30 @@ config APP_LLC
       从最高频率受控启动，限制保守感性频率下限，
       软件电压 PI、PFM 调频、Burst 空白和锁存故障。
       容性区/同步整流/磁芯过流须独立硬件实时保护。
+
+config APP_LLC_FB
+    bool "全桥 LLC 谐振变换器（PFM+PSM 混合调制 / 半桥切模 / SR 门控）"
+    select MOD_PFM
+    select MOD_BURST
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      面向大功率隔离 DC-DC 的全桥 LLC 控制器：高频移相软启动、
+      归一化电压 PI 连续映射 PFM+PSM 混合调制、可选全/半桥滞回切模、
+      轻载 Burst 门控与副边同步整流（SR）滞回使能。
+      上下管死区、移相寄存器装载与容性区硬件保护须由 BSP/硬件保障。
+
+config APP_CLLC
+    bool "双向 CLLC 谐振变换器（正反向 PFM+PSM / 换向消磁死区 / 互斥 SR）"
+    select MOD_PFM
+    select MOD_PI
+    select MOD_SOFTSTART
+    select MOD_FAULT
+    help
+      面向 OBC 与储能高压直流母线的双向隔离 CLLC 谐振控制器：
+      支持正向/反向切换时的谐振腔消磁封波驻留、PFM+PSM 混合调制、
+      原/副边主从桥互斥发波及同步整流滞回使能与双侧过压过流锁存。
+      双侧驱动死区与硬件过流快断须由 BSP/硬件保障。
 
 endmenu

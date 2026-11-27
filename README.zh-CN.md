@@ -31,7 +31,7 @@
 | 维度 | DPCK | 芯片厂商 SDK *(TI / ST / NXP)* | 通用 DSP 库 *(CMSIS-DSP)* |
 |---|---|---|---|
 | **芯片可移植性** | 纯 C99，零外设寄存器耦合 | 强绑定单一芯片家族 | 偏重 ARM Cortex-M/A |
-| **领域覆盖** | **16 个电源/新能源 + 8 个电机伺服应用 + 82 个 L1/L2 模块** | 按电源/电机拆分为多套独立 SDK | 仅含底层数学与滤波原语 |
+| **领域覆盖** | **20 个电源/新能源 + 8 个电机伺服应用 + 82 个 L1/L2 模块** | 按电源/电机拆分为多套独立 SDK | 仅含底层数学与滤波原语 |
 | **实时与内存契约** | 零 `malloc`、定长可重入结构体、初始化与快环严格分离 | 各参考例程风格不一 | 仅底层算子 |
 | **精度与加速后端** | `f32` 主源、78 模块自动镜像 `f64`、Q15/Q31 定点核、内联 `POLY`/`TMU0` | 绑定厂商 IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
 | **可视化配置导出** | Kconfig 单一事实源 + **DPCK Studio** → CCS / Vitis / STM32 / CMake（默认 UTF-8） | 依赖厂商 IDE / SysConfig | 手工挑选源文件 |
@@ -50,14 +50,14 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 </p>
 
 <details>
-<summary><strong>展开查看全部 117 个可裁剪模块（L0 – L3 &amp; CLA1）</strong></summary>
+<summary><strong>展开查看全部 121 个可裁剪模块（L0 – L3 &amp; CLA1）</strong></summary>
 
 | 层级 | 目录 | 模块与亮点 |
 |---|---|---|
 | **L0 核心与移植** | `include/L0/core/` · `port/` | 统一 `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI、非有限值与次正规数保护、RAMFUNC/FASTDATA 段宏、内存屏障、内联 `POLY`/`TMU0`/`VFPv3` 数学后端、版本号与配置 SHA-256 |
 | **L1 数学与 DSP（24）** | `include/L1/{math,dsp}/` | 角度回绕、内联 `sincos`、快速数学、1D/2D 查表、3×3 矩阵、Horner 多项式、Welford 统计、零浮点 Q15/Q31 `dpc_qmath`；Clarke/Park、LPF1/HPF1、DF2T Biquad、FIR、滑动平均、中值、微分、积分、Goertzel、SDFT、对称分量、一维卡尔曼 |
 | **L2 控制与电力电子（58）** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch（均支持无扰在线改参 `update_cfg`）/ 重复 / ADRC / SMC / 无差拍 / 前馈 / 增益调度 / 斜坡 / S 曲线 / 软启动 / 正弦发生；SRF/SOGI/DSOGI/DDSRF-PLL、SOGI-FLL、ATO、SMO、磁链、EKF、Luenberger、DOB、FRA、继电自整定；SVPWM/Q15、SPWM、DPWM、THI、过调制、死区补偿、SPS/EPS、PFM、交错、Burst、最小脉宽、抖频；ADC 标定、RMS、功率、电能、THD、NTC、过零、I²t、降额、合理性校验、阈值与故障锁存 |
-| **L3 框架与应用（33）** | `include/L3/app/` | **公共框架（6）**：FSM、RateDiv、ParamShadow、Seq、Scope、AppCommon · **DC-DC（7）**：Buck、交错 Buck、FSBB、PSFB、DAB-SPS、DAB-EPS、LLC · **PFC（3）**：Boost、图腾柱、三电平 Vienna · **DC-AC（3）**：单相逆变、三相并网、构网型 VSG PCS · **新能源（3）**：MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）**：编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
+| **L3 框架与应用（37）** | `include/L3/app/` | **公共框架（6）**：FSM、RateDiv、ParamShadow、Seq、Scope、AppCommon · **DC-DC（10）**：Buck、同步 Boost、交错 Buck、FSBB、PSFB、DAB-SPS、DAB-EPS、半桥 LLC、**全桥 LLC（PFM+PSM+半桥切模+SR）**、**双向 CLLC（换向消磁）** · **PFC / 整流（4）**：Boost、图腾柱、三电平 Vienna、**三相双向 AFE（SVPWM 四象限回馈）** · **DC-AC（3）**：单相逆变、三相并网、构网型 VSG PCS · **新能源（3）**：MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）**：编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
 | **TI CLA1 实时核（2）** | `include/L2/` · `include/L3/` | C28x CLA1 协处理器零开销实时核：`CLA_MOD_PI`（`dpc_cla_pi_run_f32`）与 `CLA_MOD_FOC_CURRENT`（`dpc_cla_foc_current_run_f32`） |
 
 </details>
@@ -66,7 +66,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-告别冗长的命令行和手工整理文件清单。**DPCK Studio** 提供左右双栏工作台界面，整合 Kconfig `guiconfig` 图形裁剪、快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、**30 套可选框架与电源/电机拓扑示例**（由 `examples/catalog.json` 单点驱动，完整覆盖 LLC / Buck / 交错 Buck / FSBB / PSFB / DAB / Boost·图腾柱·Vienna PFC / 逆变并网 / VSG / 电机伺服等全部 24 个 L3 拓扑，支持分类搜索与依赖一键补齐）、**已有工程无损增量更新**（修改 Kconfig 后只刷新 `dpck/` 与构建清单，绝不覆盖用户 `src/` 业务代码）以及常驻已选模块/头文件预览，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**，导入即编。
+告别冗长的命令行和手工整理文件清单。**DPCK Studio** 采用清爽的左右双栏工作台界面：**默认以 0 模块干净基线起步**（支持一键「清空配置」、导入已有 `.config` 或进入 Kconfig `guiconfig` 自由增删模块）；右侧整合 **42 套纯 C99 源码示例**（全部源码位于 `examples/`，含 **8 套面向 TI F28377S 与 Xilinx Zynq-7000 的准上板电源实战工程** + 30 套全平台单拓扑应用 + 4 套综合仿真套件），选中任意示例即实时展示 **L3 → L2 → L1 全层递归依赖树**并支持「仅按此示例纯净配置」或「保留已选补齐缺失依赖」；同时支持**已有工程无损增量更新**（带防路径穿越安全校验，只刷新 `dpck/` 与构建清单，绝不覆盖用户 `src/` 业务代码），导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**，导入即编。
 
 <p align="center">
   <picture>
@@ -104,10 +104,10 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 | 目标平台 | 工具链 / 环境 | 状态 | 实测证据 |
 |---|---|---|---|
 | **Xilinx Zynq-7020 实板（PS-only）** | Vitis 2021.1 ARM GCC 10.2（Cortex-A9 VFPv3，666.7 MHz） | **168/168 PASS** | PI `39.09 ns`、FOC `540.71 ns`、20 kHz 100 万中断 0 超期、双核 DDR 竞争 PASS（[实板报告](docs/verification/zynq7020_ps_board.md)） |
-| **Linux 主机（GCC 13 / Clang 18）** | `-Werror`、`cppcheck`、`gcov` 覆盖率、ASan/UBSan、浮点陷阱 | **CI PASS** | 全量 117 模块矩阵、非理想效应 SIL、`f64` 镜像与随机 Kconfig 回归 |
+| **Linux 主机（GCC 13 / Clang 18）** | `-Werror`、`cppcheck`、`gcov` 覆盖率、ASan/UBSan、浮点陷阱 | **CI PASS** | 全量 121 模块矩阵、非理想效应 SIL、`f64` 镜像与随机 Kconfig 回归 |
 | **Windows 主机（GCC & MSVC 2022）** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | 零警告严格 C99/C11 编译与全量单元测试 |
 | **Zynq-7000 裸机（QEMU）** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 静态库（`data=0, bss=0`）与 QEMU 回归 |
-| **ARM Cortex-M（STM32G4/F4/H7）** | `arm-none-eabi-gcc`（M4F FPv4-SP 与 M7F FPv5-D16） | **CI PASS** | 全量 117 模块 M4F（`f32`）与 M7F（`f32+f64`）静态库 + Studio STM32 导出实编 |
+| **ARM Cortex-M（STM32G4/F4/H7）** | `arm-none-eabi-gcc`（M4F FPv4-SP 与 M7F FPv5-D16） | **CI PASS** | 全量 121 模块 M4F（`f32`）与 M7F（`f32+f64`）静态库 + Studio STM32 导出实编 |
 | **TI TMS320F28377S（C28x + CLA1）** | TI C2000 CGT `25.11.1.LTS`（`--emit_warnings_as_errors`） | **CI PASS** | 全量 CPU + CLA1 静态库、RAM PIL 与自包含 CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]

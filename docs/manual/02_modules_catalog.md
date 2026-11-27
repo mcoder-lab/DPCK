@@ -1,11 +1,11 @@
 # 2. 模块功能全览
 
-DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（共 **117 个可配置模块**，由 `modules.json` 单点真相源同步）：
+DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（共 **121 个可配置模块**，由 `modules.json` 单点真相源同步）：
 
 - **L0 核心与移植层**：统一数据类型、数值安全与跨平台内联数学后端；
 - **82 个独立可裁剪的 L1/L2 通用算法模块**（78 个 `f32`/`f64` 双精度镜像模块 + 1 个通用整数故障锁存 `MOD_FAULT` + 3 个零浮点 Q15/Q31 定点核心模块）；
 - **6 个 L3 公共运行框架模块**（状态机、多速率分频、无锁参数影子、电源时序、触发示波器、统一生命周期与故障契约）；
-- **24 个 L3 控制应用**（16 个数字电源与新能源应用 + 8 个电机与工业伺服应用）+ **3 个电机专用可复用子模块** + **2 个 TI CLA 加速模块**。
+- **28 个 L3 控制应用**（20 个数字电源与新能源应用 + 8 个电机与工业伺服应用）+ **3 个电机专用可复用子模块** + **2 个 TI CLA 加速模块**。
 
 所有模块均可单独勾选，也可在勾选 L3 应用时自动拉起其依赖的 L1/L2 模块。需要查看某个函数的完整参数说明时，直接点击左侧「**四、C API 参考手册**」中对应的头文件，或阅读第 6、7 章原理与整定详解。
 
@@ -173,12 +173,13 @@ DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（�
 
 ---
 
-## 2.8 L3 公共运行框架（5 个独立基础设施模块）
+## 2.8 L3 公共运行框架（6 个独立基础设施模块）
 
 无需绑定任何具体电源或电机拓扑，所有工程均可直接选用 `include/L3/app/common/` 中的实时框架组件：
 
 | Kconfig 开关 | 头文件（`L3/app/common/`） | 核心功能说明 |
 |---|---|---|
+| `MOD_APP_COMMON` | `dpc_app_common.h` | 统一应用生命周期状态机（IDLE→INIT→SOFTSTART→RUN→STOPPING→FAULT）与白名单发波门控 |
 | `MOD_FSM` | `dpc_fsm.h` | 表驱动有限状态机（无函数指针、支持最多 64 状态 / 128 规则，兼容 MISRA 与 CLA） |
 | `MOD_RATEDIV` | `dpc_ratediv.h` | 多速率分频调度器，支持初始相位错峰以削平快速中断峰值 CPU 占用 |
 | `MOD_PARAM_SHADOW` | `dpc_param_shadow.h` | 跨上下文（后台写、快环读）无锁双缓冲参数影子更新，在线调参不关中断、不撕裂 |
@@ -187,29 +188,33 @@ DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（�
 
 ---
 
-## 2.9 L3 数字电源与新能源参考应用（16 个，`include/L3/app/power/`）
+## 2.9 L3 数字电源与新能源参考应用（20 个，`include/L3/app/power/`）
 
 勾选下列任一应用开关时，Kconfig 会自动启用其所需的 L1/L2 依赖模块。各应用控制架构、参数整定与安全边界详解见 [7. L3 公共框架与电源/新能源/电机应用控制详解](07_l3_application_reference.md)。
 
-### 2.9.1 DC-DC 变换器（7 个，`power/dcdc/`）
+### 2.9.1 DC-DC 变换器（10 个，`power/dcdc/`）
 
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
 | `APP_BUCK` | `power/dcdc/dpc_buck_f32.h` | 同步 Buck：支持电压模式（2P2Z）与平均电流模式（双 PI）、软启动、过压/欠压/过流锁存 |
+| `APP_BOOST` | `power/dcdc/dpc_boost_f32.h` | 同步 Boost：电压/电感电流双环、解析占空比前馈 `1-Vin/Vout`、预偏置软启动与 RHPZ 上限保护 |
 | `APP_FSBB` | `power/dcdc/dpc_fsbb_f32.h` | 四开关升降压（FSBB）：Buck / Buck-Boost / Boost 三区平滑无扰切换与双环控制 |
 | `APP_BUCK_IL` | `power/dcdc/dpc_buck_il_f32.h` | 多相交错并联 Buck（2–4 相）：公共电压外环、每相独立均流、L2 交错相位分配与动态切相/加相 |
 | `APP_PSFB` | `power/dcdc/dpc_psfb_f32.h` | 移相全桥隔离 DC-DC（PSFB）：移相双环、软启动、轻载 Burst 门控与原副边过流保护 |
 | `APP_DAB_SPS` | `power/dcdc/dpc_dab_sps_f32.h` | 隔离式双有源桥 DAB（单移相 SPS）：双向电压闭环、软启动与故障互锁 |
 | `APP_DAB_EPS` | `power/dcdc/dpc_dab_eps_f32.h` | 隔离式双有源桥 DAB（扩展移相 EPS）：保留 SPS 安全电压环，增加桥臂内移相自由度 |
 | `APP_LLC` | `power/dcdc/dpc_llc_f32.h` | 半桥 LLC 谐振变换器：高频安全软启动、PFM 电压闭环与轻载 Burst 切换 |
+| `APP_LLC_FB` | `power/dcdc/dpc_llc_fb_f32.h` | 全桥 LLC 谐振变换器：高频移相软启、PFM+PSM 混合调制、可选全半桥切模、Burst 与副边 SR 门控 |
+| `APP_CLLC` | `power/dcdc/dpc_cllc_f32.h` | 双向 CLLC 谐振变换器：正反向 PFM+PSM、换向死区消磁驻留与原/副边互斥 SR 门控 |
 
-### 2.9.2 PFC 功率因数校正（3 个，`power/pfc/`）
+### 2.9.2 PFC 功率因数校正与双向整流（4 个，`power/pfc/`）
 
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
 | `APP_BOOST_PFC` | `power/pfc/dpc_boost_pfc_f32.h` | 单相桥式 Boost PFC：母线电压外环 + 电网同步平均电流内环 |
 | `APP_TOTEM_PFC` | `power/pfc/dpc_totem_pfc_f32.h` | 单相无桥图腾柱 PFC：过零工频桥臂换向状态机与安全互锁 |
 | `APP_VIENNA_PFC` | `power/pfc/dpc_vienna_pfc_f32.h` | 三相三电平 Vienna 整流器：SRF-PLL 锁相、总母线外环、分裂母线中点平衡零序注入与 dq 解耦电流内环 |
+| `APP_AFE_3PH` | `power/pfc/dpc_afe_3ph_f32.h` | 三相两电平双向 PWM 整流器 / 有源前端（AFE）：SRF-PLL、双向母线外环、dq 解耦与 SVPWM 四象限回馈 |
 
 ### 2.9.3 DC-AC 逆变与并网 / 构网 PCS（3 个，`power/dcac/`）
 

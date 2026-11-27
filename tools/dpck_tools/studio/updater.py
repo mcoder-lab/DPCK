@@ -23,11 +23,69 @@ from dpck_tools.studio.templates import (
     render_stm32_keil_iar_guide,
     render_stm32_sources_cmake,
     render_stm32_toolchain_cmake,
+    sanitize_project_name,
 )
 
 LogFn = Callable[[str], None]
 
 PROJECT_META_FILENAME = ".dpck_project.json"
+ALLOWED_EXPORT_KINDS = frozenset({"ccs", "vitis_ws", "vitis_portable", "stm32_cmake", "host_cmake", "generic"})
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junc = getattr(os.path, "isjunction", None)
+    return bool(is_junc is not None and is_junc(path))
+
+
+def _ensure_no_symlink_escape(root: Path, target: Path) -> None:
+    """Reject any symlink or Windows junction along the path from root to target."""
+    root_res = root.resolve()
+    rel = target.relative_to(root_res)
+    cur = root_res
+    for part in rel.parts:
+        cur = cur / part
+        if cur.exists() and _is_link_or_junction(cur):
+            raise ValueError(f"安全拦截：检测到越界符号链接或目录联接：{cur}")
+
+
+def _resolve_safe_dpck_dir(proj: Path, export_kind: str, dpck_sub: str, project_name: str) -> Path:
+    """Strictly validate .dpck_project.json dpck_subdir against path traversal & symlink escape."""
+    if export_kind not in ALLOWED_EXPORT_KINDS:
+        raise ValueError(f"安全拦截：不支持的工程类型 {export_kind!r}")
+    safe_name = sanitize_project_name(project_name)
+    raw = dpck_sub.strip()
+    if export_kind == "generic":
+        if raw not in (".", ""):
+            raise ValueError(f"安全拦截：generic 工程只允许 dpck_subdir='.'，收到 {raw!r}")
+        return proj
+
+    if not raw or raw in (".", "/") or raw.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", raw):
+        raise ValueError(f"安全拦截：非法的 dpck_subdir 绝对路径或空路径：{raw!r}")
+    sub_path = Path(raw)
+    if sub_path.is_absolute() or any(part in ("..", "") for part in sub_path.parts):
+        raise ValueError(f"安全拦截：dpck_subdir 含非法穿越路径段：{raw!r}")
+
+    expected_by_kind = {
+        "ccs": ("dpck",),
+        "stm32_cmake": ("dpck",),
+        "host_cmake": ("dpck",),
+        "vitis_portable": ("src", "dpck"),
+        "vitis_ws": (safe_name, "src", "dpck"),
+    }
+    if sub_path.parts != expected_by_kind[export_kind]:
+        raise ValueError(
+            f"安全拦截：{export_kind} 工程的 dpck_subdir 必须为 "
+            f"{'/'.join(expected_by_kind[export_kind])!r}，收到 {raw!r}"
+        )
+
+    candidate = proj / sub_path
+    _ensure_no_symlink_escape(proj, candidate)
+    resolved = candidate.resolve()
+    if resolved == proj or not resolved.is_relative_to(proj):
+        raise ValueError(f"安全拦截：dpck_subdir 解析后越出工程边界：{resolved}")
+    return candidate
 
 
 @dataclass(frozen=True)
@@ -139,14 +197,16 @@ def inspect_existing_project(project_dir: Path) -> ExistingProjectInfo:
 
     meta_path = proj / PROJECT_META_FILENAME
     if meta_path.is_file():
+        if _is_link_or_junction(meta_path):
+            raise ValueError(f"安全拦截：拒绝读取符号链接元数据文件：{meta_path}")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         kind = str(meta["export_kind"])
-        name = str(meta["project_name"])
+        name = sanitize_project_name(str(meta["project_name"]))
         dpck_sub = str(meta.get("dpck_subdir", "dpck"))
-        dpck_dir = proj if dpck_sub in (".", "") else (proj / dpck_sub)
+        dpck_dir = _resolve_safe_dpck_dir(proj, kind, dpck_sub, name)
         dotcfg = dpck_dir / ".config"
-        if not dotcfg.is_file():
-            raise FileNotFoundError(f"工程缺少配置文件：{dotcfg}")
+        if _is_link_or_junction(dotcfg) or not dotcfg.is_file():
+            raise FileNotFoundError(f"工程缺少合法配置文件：{dotcfg}")
         plat = str(meta.get("platform") or _infer_platform_from_dotconfig(dotcfg))
         return ExistingProjectInfo(
             project_dir=proj,
@@ -390,13 +450,17 @@ def update_existing_project(
         dpck_subdir = "."
     else:
         dpck_target = info.dpck_dir
-        dpck_subdir = dpck_target.relative_to(proj).as_posix()
+        _ensure_no_symlink_escape(proj, dpck_target)
+        dpck_res = dpck_target.resolve()
+        if dpck_res == proj or not dpck_res.is_relative_to(proj):
+            raise ValueError(f"安全拦截：dpck 更新目录越出工程边界：{dpck_res}")
+        dpck_subdir = dpck_res.relative_to(proj).as_posix()
         with tempfile.TemporaryDirectory(prefix=".dpck-upd-", dir=dpck_target.parent) as tmp:
             stage = Path(tmp) / "dpck"
             headers = _copy_dpck_subset(session, summary, stage)
             if info.export_kind == "stm32_cmake":
                 _write_utf8(stage / "dpck_sources.cmake", render_stm32_sources_cmake(summary.cpu_sources))
-            _commit_staged_dir(stage, dpck_target, overwrite=True)
+            _commit_staged_dir(stage, dpck_target, overwrite=True, allowed_root=proj)
         updated_files.append(f"{dpck_subdir}/")
 
     # Refresh target-specific build manifests without touching user source files.

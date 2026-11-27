@@ -33,4 +33,17 @@ config APP_VIENNA_PFC
       dq 解耦电流内环与三相双向开关占空比输出。
       预充继电器、硬件过流/过压封波及并网谐波认证必须由 BSP 与硬件保证。
 
+config APP_AFE_3PH
+    bool "三相两电平双向 PWM 整流器 / 有源前端（AFE / SVPWM 四象限回馈）"
+    select MOD_SRF_PLL
+    select MOD_PI
+    select MOD_TRANSFORM
+    select MOD_SVPWM
+    select MOD_FAULT
+    help
+      三相两电平双向 PWM 整流器（Active Front End），
+      集成 SRF-PLL 锁相、双向直流母线电压外环（支持四象限再生能量回馈电网）、
+      dq 解耦电流内环与 SVPWM 六管调制输出。
+      预充继电器、硬件过流/过压封波及并网谐波认证必须由 BSP 与硬件保证。
+
 endmenu
