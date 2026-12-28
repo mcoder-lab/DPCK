@@ -144,7 +144,22 @@ dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *tab
             low = middle;
         }
     }
-    const dpc_f32_t fraction = (x - table->x[low]) * table->inv_dx[low];
+    const dpc_f32_t inv = table->inv_dx[low];
+    const dpc_f32_t fraction = (x - table->x[low]) * inv;
     const dpc_f32_t v0 = table->values[low];
-    return v0 + fraction * (table->values[low + 1u] - v0);
+    const dpc_f32_t v1 = table->values[high];
+    const dpc_f32_t span = v1 - v0;
+    if (fraction <= 0.5f)
+    {
+        return v0 + fraction * span;
+    }
+    /* 直接测量到右端的距离，避免 1 - fraction 丢失有效位。 */
+    const dpc_f32_t right = v1 - ((table->x[high] - x) * inv) * span;
+    /* 两种求值路径的舍入方向可能不同，用左半段末值约束切换点的单调性。 */
+    const dpc_f32_t middle = v0 + 0.5f * span;
+    if (span > 0.0f)
+    {
+        return (right < middle) ? middle : right;
+    }
+    return (right > middle) ? middle : right;
 }
