@@ -56,6 +56,7 @@
 | **TI F28377S 移植** | [f2837xs.md](porting/f2837xs.md) | C28x EABI + FPU32 + TMU0 + CLA1、`.TI.ramfunc` 与 CCS 12.x 集成 |
 | **Zynq-7020 实板报告** | [zynq7020_ps_board.md](verification/zynq7020_ps_board.md) | `XC7Z020` 实板 168/168 用例、20 kHz 100 万中断长跑、双核竞争与安全边界 |
 | **MISRA 偏离声明** | [misra_deviations.md](verification/misra_deviations.md) | MISRA C:2012 偏离项台账（DEV-01..DEV-05）与缓解措施 |
+| **数值精度回归** | [numerics.md](verification/numerics.md) | 复现插值和滑动平均边界用例，比较单、双精度结果与后续验证计划 |
 
 ---
 

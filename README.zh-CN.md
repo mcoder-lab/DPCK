@@ -42,6 +42,11 @@
 
 ## 维护与应用
 
+**在自己的编译器上验证数值精度。** 按下方快速开始配置主机工程后，运行
+`cmake --build build/host --config Release --target check_numerics`。
+[验证指南](docs/verification/numerics.md)列出了非等距插值、二维查表和大脉冲滑动平均的参考值与通过条件。
+单精度与双精度分别生成 JSON 报告，记录样本数、最大绝对误差和失败数。
+
 [@mcoder-lab](https://github.com/mcoder-lab) 负责维护 DPCK、审查变更和发布版本。
 例如，[v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) 增加了 PI 在线无扰调参接口，
 并修复了充电控制器长时间运行时的计时问题。详见[更新日志](CHANGELOG.md)和[该版本的六项 CI 检查](https://github.com/mcoder-lab/DPCK/actions/runs/45532044002)。

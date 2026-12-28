@@ -67,6 +67,7 @@ nav:
       - Zynq-7000 移植指南: porting/zynq7000.md
       - TI F28377S 移植指南: porting/f2837xs.md
       - Zynq-7020 实板报告: verification/zynq7020_ps_board.md
+      - 数值精度回归: verification/numerics.md
       - MISRA C:2012 偏离声明: verification/misra_deviations.md
   - 工程规范:
       - 模块扩展审查清单: verification/extension_checklist.md

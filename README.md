@@ -42,6 +42,12 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 
 ## Maintenance and adoption
 
+**Check numerical accuracy on your compiler.** After configuring the host build below, run
+`cmake --build build/host --config Release --target check_numerics`.
+The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
+for interpolation near a knot, clamped grid lookups and moving averages after large pulses.
+Each precision gets a JSON report with sample counts, maximum absolute error and failures.
+
 [@mcoder-lab](https://github.com/mcoder-lab) maintains DPCK, reviews changes and manages releases.
 For example, [v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) added bumpless PI retuning
 and addressed charger timing drift during long runs. See the [change log](CHANGELOG.md) and

@@ -889,6 +889,7 @@ def main():
         ("docs/porting/f2837xs.md", "TI TMS320F28377S (C28x/CLA1) 移植与集成"),
         ("docs/porting/cortex_m.md", "ARM Cortex-M (STM32G4 / F4 / H7) 移植与集成"),
         ("docs/verification/zynq7020_ps_board.md", "Zynq-7020 真实开发板综合测试报告（PS-only）"),
+        ("docs/verification/numerics.md", "数值精度回归与验证计划"),
         ("docs/verification/misra_deviations.md", "MISRA C:2012 偏离声明"),
         ("docs/verification/extension_checklist.md", "模块扩展工程审查清单与防漂移门禁"),
     ]
