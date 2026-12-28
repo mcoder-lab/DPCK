@@ -18,7 +18,7 @@ dpc_status_t dpc_stat_init_f64(dpc_stat_f64_t *stat)
     return DPC_OK;
 }
 
-dpc_status_t dpc_stat_update_f64(dpc_stat_f64_t *stat, dpc_f64_t sample)
+static dpc_status_t dpc_stat_accept_f64(dpc_stat_f64_t *stat, dpc_f64_t sample)
 {
     if ((stat == NULL) || (dpc_isfinite_f64(sample) == 0u))
     {
@@ -29,7 +29,6 @@ dpc_status_t dpc_stat_update_f64(dpc_stat_f64_t *stat, dpc_f64_t sample)
     {
         return DPC_ERR_RANGE;
     }
-    const uint32_t next = stat->count + 1u;
     if (stat->count == 0u)
     {
         stat->min = sample;
@@ -40,10 +39,61 @@ dpc_status_t dpc_stat_update_f64(dpc_stat_f64_t *stat, dpc_f64_t sample)
         stat->min = (sample < stat->min) ? sample : stat->min;
         stat->max = (sample > stat->max) ? sample : stat->max;
     }
+    ++stat->count;
+    return DPC_OK;
+}
+
+dpc_status_t dpc_stat_update_f64(dpc_stat_f64_t *stat, dpc_f64_t sample)
+{
+    const dpc_status_t status = dpc_stat_accept_f64(stat, sample);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
     const dpc_f64_t delta = sample - stat->mean;
-    stat->mean += delta / (dpc_f64_t)next;
+    stat->mean += delta / (dpc_f64_t)stat->count;
     stat->m2 += delta * (sample - stat->mean);
-    stat->count = next;
+    return DPC_OK;
+}
+
+dpc_status_t dpc_stat_compensated_init_f64(dpc_stat_compensated_f64_t *stat)
+{
+    if (stat == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_stat_compensated_f64_t empty = {0};
+    *stat = empty;
+    return DPC_OK;
+}
+
+/* TwoSum 记录低位，增量大于已有累计值时仍可用。 */
+static void dpc_stat_add_f64(dpc_f64_t *value, dpc_f64_t *tail, dpc_f64_t increment)
+{
+    const dpc_f64_t adjusted = increment + *tail;
+    const dpc_f64_t sum = *value + adjusted;
+    const dpc_f64_t part = sum - *value;
+    *tail = (*value - (sum - part)) + (adjusted - part);
+    *value = sum;
+}
+
+dpc_status_t dpc_stat_compensated_update_f64(dpc_stat_compensated_f64_t *stat, dpc_f64_t sample)
+{
+    if (stat == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    dpc_stat_f64_t *s = &stat->stats;
+    const dpc_status_t status = dpc_stat_accept_f64(s, sample);
+    if (status != DPC_OK)
+    {
+        return status;
+    }
+    /* 先消去直流量再减低位。用理论均值增量，避免再次减去舍入后的大均值。 */
+    const dpc_f64_t delta = (sample - s->mean) - stat->mean_tail;
+    const dpc_f64_t step = delta / (dpc_f64_t)s->count;
+    dpc_stat_add_f64(&s->mean, &stat->mean_tail, step);
+    dpc_stat_add_f64(&s->m2, &stat->m2_tail, delta * (delta - step));
     return DPC_OK;
 }
 
