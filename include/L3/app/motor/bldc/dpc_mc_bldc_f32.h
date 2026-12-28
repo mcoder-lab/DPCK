@@ -57,7 +57,7 @@ typedef struct
     dpc_f32_t        bus_max;           /**< 直流母线过压门限 [V]，> bus_min。 */
     dpc_f32_t        duty_min;          /**< 最小有效 PWM 占空比 [-]，范围 [0, 0.2]。 */
     dpc_f32_t        duty_max;          /**< 最大有效 PWM 占空比 [-]，范围 [0.2, 0.98]。 */
-    uint8_t          hall_map[8];       /**< 可选霍尔码→步序[0..5]表（全 0 用默认 5-1-3-2-6-4）。 */
+    uint_least8_t    hall_map[8];       /**< 可选霍尔码→步序[0..5]表（全 0 用默认 5-1-3-2-6-4）。 */
 } dpc_mc_bldc_cfg_f32_t;
 
 /** BLDC 六步驱动快环单拍输入。 */
@@ -126,7 +126,7 @@ typedef struct
     int32_t        direction;           /**< 当前转向（+1 正转，-1 反转）。 */
     uint32_t       ready;               /**< 初始化就绪。 */
     uint32_t       armed;               /**< 上拍使能状态。 */
-    uint8_t        hall_map[8];         /**< 生效的 3 位霍尔码→步序[0..5]查找表（非法码为 0xFF）。 */
+    uint_least8_t  hall_map[8];         /**< 生效的 3 位霍尔码→步序[0..5]查找表（非法码为 0xFF）。 */
 } dpc_mc_bldc_f32_t;
 
 /** @brief 初始化 BLDC 六步方波驱动器；失败清零实例。 */

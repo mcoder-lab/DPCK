@@ -570,6 +570,19 @@ static void test_mc_bldc_hall_and_sensorless_zcd_and_faults(void)
 
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_bldc_init_f32(NULL, &cfg));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_bldc_init_f32(&bl, NULL));
+    cfg.hall_map[0] = 6u;
+    cfg.hall_map[7] = 6u;
+    for (uint32_t i = 1u; i <= 6u; ++i)
+    {
+        cfg.hall_map[i] = (uint_least8_t)(i - 1u);
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_bldc_init_f32(&bl, &cfg));
+    TEST_ASSERT_EQUAL_UINT(0xFFu, bl.hall_map[0]);
+    TEST_ASSERT_EQUAL_UINT(0xFFu, bl.hall_map[7]);
+    TEST_ASSERT_EQUAL_UINT(5u, bl.hall_map[6]);
+    cfg.hall_map[6] = 0xFFu;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_bldc_init_f32(&bl, &cfg));
+    cfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);
     cfg.duty_max = 0.1f;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_bldc_init_f32(&bl, &cfg));
     cfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);

@@ -30,11 +30,11 @@ static const uint32_t dpc_priv_bldc_gates[6] = {
 /* 默认 120° BLDC 六步霍尔序列映射：5->0, 1->1, 3->2, 2->3, 6->4, 4->5；0/7 非法返回 0xFF。
  * 注：若需与 dpc_hall_f32 默认表（1-5-4-6-2-3）或厂家接线对齐，可通过 cfg->hall_map[8] 自定义。
  */
-static const uint8_t dpc_priv_hall_to_step[8] = {
+static const uint_least8_t dpc_priv_hall_to_step[8] = {
     0xFFu, 1u, 3u, 2u, 5u, 0u, 4u, 0xFFu
 };
 
-static uint16_t dpc_priv_bl_load_hall_map(uint8_t dest[8], const uint8_t src[8])
+static uint16_t dpc_priv_bl_load_hall_map(uint_least8_t dest[8], const uint_least8_t src[8])
 {
     uint16_t all_zero = 1u;
     for (uint32_t i = 0u; i < 8u; ++i)

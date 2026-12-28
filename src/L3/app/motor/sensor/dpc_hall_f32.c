@@ -12,7 +12,7 @@
 #include <stddef.h>
 
 /* 默认 120° 霍尔码到扇区号 [0..5] 的查找表；0 与 7 为非法编码（映射为 6）。 */
-static const uint8_t s_dpc_hall_default_map[8] = {6u, 0u, 4u, 5u, 2u, 1u, 3u, 6u};
+static const uint_least8_t s_dpc_hall_default_map[8] = {6u, 0u, 4u, 5u, 2u, 1u, 3u, 6u};
 
 /* 将任意电角度归约至 [0, 2π) 区间（增量步长 <= π/3，单次加减即可闭合）。 */
 static dpc_f32_t dpc_priv_hall_wrap(dpc_f32_t angle)
@@ -29,7 +29,7 @@ static dpc_f32_t dpc_priv_hall_wrap(dpc_f32_t angle)
 }
 
 /* 校验并装填霍尔码→扇区映射表：全 0 自动填充默认表；自定义表必须恰为 {0..5} 的置换且 [0]/[7] 非法。 */
-static uint16_t dpc_priv_hall_load_map(uint8_t dest[8], const uint8_t src[8])
+static uint16_t dpc_priv_hall_load_map(uint_least8_t dest[8], const uint_least8_t src[8])
 {
     uint16_t all_zero = 1u;
     for (uint32_t i = 0u; i < 8u; ++i)

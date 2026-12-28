@@ -137,6 +137,18 @@ uint32_t dpc_test_m2_hall_contracts(void)
     dpc_mc_hall_in_f32_t  in = {{0.0f, 0.0f, 0.0f}, 48.0f, 1u, 1u, 1u};
     DPC_HALL_CHECK(dpc_hall_init_f32(NULL, &config.hall) == DPC_ERR_PARAM);
     DPC_HALL_CHECK(dpc_hall_init_f32(&hall, NULL) == DPC_ERR_PARAM);
+    config.hall.hall_map[0] = 0xFFu;
+    config.hall.hall_map[7] = 0xFFu;
+    for (uint32_t i = 1u; i <= 6u; ++i)
+    {
+        config.hall.hall_map[i] = (uint_least8_t)(i - 1u);
+    }
+    DPC_HALL_CHECK(dpc_hall_init_f32(&hall, &config.hall) == DPC_OK);
+    DPC_HALL_CHECK(hall.cfg.hall_map[6] == 5u);
+    DPC_HALL_CHECK(dpc_hall_run_f32(&hall, 7u) == DPC_ERR_STATE);
+    config.hall.hall_map[6] = 4u;
+    DPC_HALL_CHECK(dpc_hall_init_f32(&hall, &config.hall) == DPC_ERR_RANGE);
+    config = dpc_hall_fixture();
     config.hall.direction = 0;
     DPC_HALL_CHECK(dpc_hall_init_f32(&hall, &config.hall) == DPC_ERR_RANGE);
     config             = dpc_hall_fixture();
