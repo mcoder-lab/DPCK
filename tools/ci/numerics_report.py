@@ -19,6 +19,7 @@ COUNTS = {
     "moving_average": 64 * 16384,
     "rms_recovery": 64 * 2048,
     "window_crest": 64 * 4096,
+    "ac_block": 64 * 1024,
     "dc_ripple": 250000,
     "energy_reversal": 2000000,
     "energy_split": 2 * 1000000 * 3,
@@ -26,7 +27,9 @@ COUNTS = {
 
 
 def validate(rows, precision, omitted=()):
-    if not set(omitted) <= {"dc_ripple", "energy_reversal", "energy_split", "rms_recovery", "window_crest"}:
+    optional = {"dc_ripple", "energy_reversal", "energy_split",
+                "rms_recovery", "window_crest", "ac_block"}
+    if not set(omitted) <= optional:
         raise ValueError("cannot omit required numerical case")
     expected = set(COUNTS).difference(omitted)
     if len(rows) != len(expected) or {row["case"] for row in rows} != expected:

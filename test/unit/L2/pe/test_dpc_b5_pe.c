@@ -62,6 +62,31 @@ static void test_adc_boot_and_legacy_calibration(void)
     TEST_ASSERT_EQUAL_UINT16(0u, boot.count);
 }
 
+static void test_ac_block(void)
+{
+    const dpc_f32_t ripple[] = {800000.0625f, 800000.0f, 800000.0f, 800000.0f};
+    const dpc_f32_t limits[] = {-1000000.0f, 1000000.0f};
+    const dpc_f32_t tiny[] = {-1.0e-25f, 1.0e-25f};
+    const dpc_f32_t invalid[] = {0.0f, DPC_TEST_NAN_F32, DPC_TEST_INF_F32, -1000001.0f};
+    dpc_f32_t value = 1.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_rms_ac_block_f32(NULL, 2u, &value));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, value);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_rms_ac_block_f32(ripple, 4u, NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_ac_block_f32(ripple, 0u, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_ac_block_f32(ripple, 65u, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_ac_block_f32(invalid, 2u, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_ac_block_f32(&invalid[2], 1u, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_ac_block_f32(&invalid[3], 1u, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_ac_block_f32(limits, 2u, &value));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 1000000.0f, value);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_ac_block_f32(tiny, 2u, &value));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-31f, 1.0e-25f, value);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_ac_block_f32(ripple, 4u, &value));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-8f, 0.027063294f, value);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_ac_block_f32(ripple, 1u, &value));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, value);
+}
+
 static void test_window_crest(void)
 {
     dpc_rms_window_f32_t m;
@@ -755,6 +780,9 @@ static void test_b5_double_precision_gold(void)
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_derate_init_f64(&derate, 50.0, 100.0, 0.2));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_init_f64(&energy, 0.1));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_i2t_init_f64(&i2t, 1.0, 0.1, 1.0, 0.9));
+    const dpc_f64_t tiny[] = {1.0e-200, -1.0e-200};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_ac_block_f64(tiny, 2u, &result));
+    TEST_ASSERT_DOUBLE_WITHIN(1.0e-214, 1.0e-200, result);
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_init_f64(&window, 4u));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_cycle_init_f64(&cycle));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_adc_boot_init_f64(&boot, 4u));
@@ -826,6 +854,7 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_adc_boot_and_legacy_calibration);
+    RUN_TEST(test_ac_block);
     RUN_TEST(test_window_crest);
     RUN_TEST(test_rms_exponential_window_cycle_gold);
     RUN_TEST(test_power_single_and_abc);

@@ -350,6 +350,41 @@ static int check_reversal(void)
 #endif
 
 #if DPC_CFG_MOD_RMS
+static int check_ac_block(void)
+{
+    result_t result = {0};
+    real_t samples[DPC_RMS_MAX_WINDOW];
+    const real_t step = 524288 * EPSILON;
+    uint32_t seed = 17u;
+    for (uint16_t n = 1u; n <= DPC_RMS_MAX_WINDOW; ++n)
+    {
+        for (unsigned k = 0u; k < 1024u; ++k)
+        {
+            const real_t bias = (k % 2u == 0u) ? (real_t)800000 : (real_t)-800000;
+            uint32_t sum = 0u;
+            uint32_t squares = 0u;
+            for (unsigned i = 0u; i < n; ++i)
+            {
+                seed = UINT32_C(1664525) * seed + UINT32_C(1013904223);
+                const uint32_t offset = seed >> ((k % 4u < 2u) ? 31u : 27u);
+                samples[i] = bias + (real_t)offset * step;
+                sum += offset;
+                squares += offset * offset;
+            }
+            /* 以偏移格数计算整数方差分子，消除直流分量和浮点抵消。 */
+            const uint32_t numerator = (uint32_t)n * squares - sum * sum;
+            const real_t expected = (real_t)(sqrt((double)numerator) * (double)step / (double)n);
+            real_t actual = 0;
+            if (API(dpc_rms_ac_block)(samples, n, &actual) != DPC_OK)
+            {
+                return 1;
+            }
+            observe(&result, actual, expected, 4.0 * (double)EPSILON * (double)expected);
+        }
+    }
+    return report("ac_block", &result);
+}
+
 static int check_crest(void)
 {
     result_t result = {0};
@@ -445,6 +480,7 @@ int main(void)
 #if DPC_CFG_MOD_RMS
     failed |= check_rms_recovery();
     failed |= check_crest();
+    failed |= check_ac_block();
 #endif
 #if DPC_CFG_MOD_STAT
     failed |= check_ripple();

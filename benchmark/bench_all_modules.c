@@ -276,6 +276,16 @@ int main(int argc, char **argv)
     });
 #endif
 #if DPC_CFG_MOD_RMS
+    dpc_f32_t samples[64];
+    for (unsigned i = 0u; i < 64u; ++i)
+    {
+        samples[i] = (i % 4u == 0u) ? 800000.0625f : 800000.0f;
+    }
+    RUN_BENCH(results, count, "L2", "AC RMS block 64", "dpc_rms_ac_block_f32", n_med, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_ac_block_f32(samples, 64u, &result);
+        g_sink_f32 = result;
+    });
     dpc_rms_window_f32_t rms;
     if (dpc_rms_window_init_f32(&rms, 64u) != DPC_OK)
     {

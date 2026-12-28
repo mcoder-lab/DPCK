@@ -4,6 +4,9 @@
  *  @brief RMS 滤波器配置与慢速读取。
  */
 #include "L2/pe/measure/dpc_rms_f64.h"
+#include "L0/core/dpc_finite.h"
+#include <float.h>
+#include <math.h>
 #include <stddef.h>
 
 dpc_status_t dpc_rms_init_f64(dpc_rms_f64_t *rms, dpc_f64_t ts, dpc_f64_t tau)
@@ -19,7 +22,71 @@ dpc_f64_t dpc_rms_value_f64(const dpc_rms_f64_t *rms)
 {
     return dpc_port_sqrt_fast_f64(rms->square.out);
 }
-#include "L0/core/dpc_finite.h"
+
+dpc_status_t dpc_rms_ac_block_f64(const dpc_f64_t *samples, uint16_t count, dpc_f64_t *value)
+{
+    if (value == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    *value = 0.0;
+    if (samples == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((count == 0u) || (count > DPC_RMS_MAX_WINDOW))
+    {
+        return DPC_ERR_RANGE;
+    }
+    /* 均值始终用相对首样本的偏移表示，避免加回大直流分量时吞掉小数位。 */
+    const dpc_f64_t origin = samples[0];
+    dpc_f64_t sum = 0.0;
+    dpc_f64_t peak = 0.0;
+    for (unsigned i = 0u; i < count; ++i)
+    {
+        const dpc_f64_t x = samples[i];
+        if ((dpc_isfinite_f64(x) == 0u) || (fabs(x) > 1.0e6))
+        {
+            return DPC_ERR_RANGE;
+        }
+        const dpc_f64_t delta = x - origin;
+        sum += delta;
+        peak = (fabs(delta) > peak) ? fabs(delta) : peak;
+    }
+    if (peak <= 0.0)
+    {
+        return DPC_OK;
+    }
+    /* 极小信号先归一化，限制倒数以免次正规数导致溢出。 */
+    const dpc_f64_t scale = (peak < 1.0e-15) ? ((peak < DBL_MIN) ? DBL_MIN : peak) : 1.0;
+    const dpc_f64_t inv = 1.0 / scale;
+    const dpc_f64_t mean = (sum * inv) / (dpc_f64_t)count;
+    /* 缩短平方和的累加链，减少舍入和串行依赖。 */
+    dpc_f64_t a = 0.0;
+    dpc_f64_t b = 0.0;
+    dpc_f64_t c = 0.0;
+    dpc_f64_t d = 0.0;
+    unsigned i = 0u;
+    for (; i + 3u < count; i += 4u)
+    {
+        const dpc_f64_t x0 = (samples[i] - origin) * inv - mean;
+        const dpc_f64_t x1 = (samples[i + 1u] - origin) * inv - mean;
+        const dpc_f64_t x2 = (samples[i + 2u] - origin) * inv - mean;
+        const dpc_f64_t x3 = (samples[i + 3u] - origin) * inv - mean;
+        a += x0 * x0;
+        b += x1 * x1;
+        c += x2 * x2;
+        d += x3 * x3;
+    }
+    dpc_f64_t squares = (a + b) + (c + d);
+    for (; i < count; ++i)
+    {
+        const dpc_f64_t ac = (samples[i] - origin) * inv - mean;
+        squares += ac * ac;
+    }
+    *value = scale * dpc_port_sqrt_fast_f64(squares / (dpc_f64_t)count);
+    return DPC_OK;
+}
 
 dpc_status_t dpc_rms_window_init_f64(dpc_rms_window_f64_t *rms, uint16_t window)
 {

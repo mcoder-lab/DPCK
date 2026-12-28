@@ -156,6 +156,9 @@
     在完整窗口上调用 `dpc_rms_window_crest_f32` 或 `dpc_rms_window_crest_f64` 可读取含直流分量的峰值因数。
     此慢环操作不修改状态，最多两遍扫描 64 项。窗口未满返回 `DPC_ERR_STATE`，全部平方值为零时返回
     `DPC_ERR_RANGE`。详见[峰值因数示例](../verification/numerics.md#window-crest-factor)。
+    若要测量去掉直流后的纹波，用 `dpc_rms_ac_block_f32` 或 `dpc_rms_ac_block_f64` 处理 1 至 64 个有符号原始样本。
+    该接口在后台两遍扫描样本，输入块在调用期间应保持不变，输出不得与输入重叠。
+    现有 RMS 环只保留平方值，无法恢复原始符号。见[交流 RMS 示例](../verification/numerics.md#ac-rms)。
     `square_sum` 是滚动估计，可能因强脉冲抵消丢失低位，不能代替读取接口。
   - `MOD_ENERGY`：按幅值排序，用 FastTwoSum 分别保存单拍累加与补偿归并的舍入残差。扩展值为 `joule - compensation`，无法消除输入采样或乘法本身的误差。恰好达到 ±10⁹ J 不报警，超过边界即钳位并返回 `DPC_ERR_RANGE`。反向功率可使累计值离开边界，`saturated` 保持置位直到复位。单拍更新无循环、无除法；
     需要保留两个方向的总量时，使用 `dpc_energy_split_f32_t` 或 `dpc_energy_split_f64_t`。

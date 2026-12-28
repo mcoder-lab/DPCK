@@ -46,8 +46,13 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 `cmake --build build/host --config Release --target check_numerics`.
 The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
 for interpolation, moving averages after large pulses, RMS recovery after a pulse, variance on a large DC offset and
-bidirectional energy metering. The full build runs 15,926,804 checks per precision.
+bidirectional energy metering. The full build runs 15,992,340 checks per precision.
 Each precision gets a JSON report with sample counts, maximum absolute error and failures.
+
+**Measure ripple on a DC bias.** With `MOD_RMS`, pass 1–64 signed samples to
+`dpc_rms_ac_block_f32(samples, count, &ac)` and check for `DPC_OK`. It removes the block mean
+without adding state to the sampling loop. Use raw samples, since the RMS window stores squares.
+See the [C example and precision tests](docs/verification/numerics.md#ac-rms).
 
 **Read the crest factor.** With `MOD_RMS`, call `dpc_rms_window_crest_f32(&window, &factor)` on
 a full RMS window to measure peak magnitude divided by RMS, including DC. No extra sampling state is needed.
