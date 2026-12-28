@@ -306,6 +306,54 @@ static void test_statistics_bounds(void)
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_stat_update_f32(&stat, 1.0f));
 }
 
+static void test_compensated_statistics(void)
+{
+    dpc_stat_compensated_f32_t s;
+    dpc_f32_t variance = 0.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_init_f32(NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(NULL, 1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f32(&s));
+    /* 四个样本中仅一个高出 1 ULP，解析方差为 3/4096。 */
+    for (uint32_t i = 0u; i < 4096u; ++i)
+    {
+        const dpc_f32_t x = ((i & 3u) == 0u) ? 800000.0625f : 800000.0f;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, x));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(&s, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(&s, DPC_TEST_INF_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_stat_compensated_update_f32(&s, -1000001.0f));
+    TEST_ASSERT_EQUAL_UINT32(4096u, s.stats.count);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 800000.0f, s.stats.min);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 800000.0625f, s.stats.max);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-7f, 0.015625f, (s.stats.mean - 800000.0f) + s.mean_tail);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f32(&s.stats, &variance));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-9f, 3.0f / 4096.0f, variance);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f32(&s));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, s.mean_tail);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, s.m2_tail);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, -1000000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, 1000000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f32(&s.stats, &variance));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e5f, 1.0e12f, variance);
+}
+
+#if DPC_CFG_ENABLE_F64
+static void test_compensated_statistics_f64(void)
+{
+    dpc_stat_compensated_f64_t s;
+    dpc_f64_t variance = 0.0;
+    const dpc_f64_t step = 1.0 / 8589934592.0;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f64(&s));
+    for (uint32_t i = 0u; i < 4096u; ++i)
+    {
+        const dpc_f64_t x = ((i & 3u) == 0u) ? 800000.0 + step : 800000.0;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f64(&s, x));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f64(&s.stats, &variance));
+    TEST_ASSERT_DOUBLE_WITHIN(1.0e-34, 0.1875 * step * step, variance);
+}
+#endif
+
 static void test_statistics_long_run(void)
 {
     dpc_stat_f32_t stat;
@@ -667,10 +715,12 @@ int main(void)
     RUN_TEST(test_extra_stat_bad_and_reset);
     RUN_TEST(test_b2_remaining_validated_boundaries);
     RUN_TEST(test_statistics_long_run);
+    RUN_TEST(test_compensated_statistics);
 #if DPC_CFG_ENABLE_F64
     RUN_TEST(test_precision_f64);
     RUN_TEST(test_precision_f64_matrix_stat);
     RUN_TEST(test_precision_f64_trig_hypot_and_interp2d);
+    RUN_TEST(test_compensated_statistics_f64);
     RUN_TEST(test_irregular_near_right_knot_f64);
 #endif
     return UNITY_END();
