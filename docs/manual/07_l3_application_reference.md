@@ -93,7 +93,7 @@
 - **控制结构**：输出经 `MOD_RAMP` 限速的 PV 端口电压参考 `v_ref`（直接送给下游 Boost/FSBB 电压环）。支持 P&O 扰动观察、变步长电导增量 INC、局部遮挡周期/触发全局电压扫描（自动跳出局部极值锁定全局峰），以及电网限电时的平滑限功率回退（向开路电压侧减载）。
 
 ### 2. 多段电池充电器 — `APP_CHARGER`（`dpc_charger_f32.h`）
-- **控制结构**：顶层充电管理状态机，输出温度补偿后的电压目标 `v_ref` 与高温降额后的电流上限 `i_ref`。完整支持 `TRICKLE → CC → CV → FLOAT / COMPLETE` 及跌破复充门限自动重充；内置 `MOD_DERATE` 高温线性降额、`MOD_ENERGY` + Kahan 瓦时（Wh）/安时（Ah）累计、高/低温保护与阶段超时保护。
+- **控制结构**：顶层充电管理状态机，输出温度补偿后的电压目标 `v_ref` 与高温降额后的电流上限 `i_ref`。完整支持 `TRICKLE → CC → CV → FLOAT / COMPLETE` 及跌破复充门限自动重充；内置 `MOD_DERATE` 高温线性降额、`MOD_ENERGY` 瓦时（Wh）积分与 Kahan 安时（Ah）累计、高/低温保护与阶段超时保护。
 
 ### 3. 双向充放电同步 Buck/Boost DC-DC — `APP_BIDIR_DCDC`（`dpc_bidir_dcdc_f32.h`）
 - **控制结构**：以单一连续同步半桥上管占空比 `d_high = (v_lv + PI_i(i_cmd - i_l)) / v_hv` 统一实现正电流（HV→LV Buck 充电）与负电流（LV→HV Boost 放电），过零无切模毛刺；支持恒流 / 高压母线稳压 / 低压稳压三模式无扰切换与瞬时功率限幅。

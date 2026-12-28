@@ -31,7 +31,7 @@ config MOD_NTC
 config MOD_ENERGY
     bool "有功电能双向累积（Energy）"
     help
-      Kahan 累积瓦秒，含溢出安全限幅与慢速瓦时读取。
+      补偿累积瓦秒，含溢出安全限幅与慢速瓦时读取。
 
 config MOD_THD
     bool "同步整周期 Goertzel 谐波 THD"

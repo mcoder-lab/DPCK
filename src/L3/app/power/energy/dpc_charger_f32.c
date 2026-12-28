@@ -214,7 +214,7 @@ static void dpc_priv_chg_accumulate(dpc_charger_f32_t *chg, dpc_f32_t v_bat, dpc
     }
 }
 
-/** @brief 多段电池充电器单拍步进（温补 + 热降额 + 阶段迁移 + Kahan Wh/Ah 计量 + 64 位超时）。
+/** @brief 多段电池充电器单拍步进（温补 + 热降额 + 阶段迁移 + Wh/Ah 补偿计量 + 64 位超时）。
  *  @details
  *    阶段 1：安全清零输出、检查输入/互锁/电芯过压过流与高低温保护并锁存故障；
  *    阶段 2：按实测温度计算热降额系数 df 及温补后的 v_cv_t / v_fl_t / v_rechg_t（防高温振荡）；

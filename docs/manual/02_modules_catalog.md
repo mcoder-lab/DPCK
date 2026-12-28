@@ -156,7 +156,7 @@ DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（�
 | `MOD_ADC_CAL` | `dpc_adc_cal_f32.h` | ADC 原始码到物理量的偏置扣除与增益标定 |
 | `MOD_RMS` | `dpc_rms_f32.h` | 均方根有效值估计（快环仅做平方平均，开方延迟到慢环读取） |
 | `MOD_POWER` | `dpc_power_f32.h` | 单相有功功率、视在功率与功率因数（PF）估计 |
-| `MOD_ENERGY` | `dpc_energy_f32.h` | 基于 Kahan 补偿的有功电能双向累积（防长时浮点精度丢失） |
+| `MOD_ENERGY` | `dpc_energy_f32.h` | 按幅值排序的补偿电能积分，支持正反向抵消与限幅锁存 |
 | `MOD_ZCD` | `dpc_zcd_f32.h` | 带滞回窗口的交流过零点检测（ZCD） |
 | `MOD_THD` | `dpc_thd_f32.h` | 同步整周期 Goertzel 总谐波畸变率（THD，最高支持 8 次谐波） |
 | `MOD_NTC` | `dpc_ntc_f32.h` | 单调 5 节点 NTC 分压查表温度换算，内置传感器断路/短路故障检测 |
@@ -229,7 +229,7 @@ DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（�
 | Kconfig 开关 | 头文件 | 拓扑与控制特性 |
 |---|---|---|
 | `APP_MPPT` | `power/energy/dpc_mppt_f32.h` | 光伏 MPPT：P&O / 变步长电导增量（INC）、局部遮挡全局电压扫描与限功率回退模式 |
-| `APP_CHARGER` | `power/energy/dpc_charger_f32.h` | 多段电池充电器：Trickle→CC→CV→Float→Complete 状态机、温补、热降额与 Kahan Wh/Ah 累计 |
+| `APP_CHARGER` | `power/energy/dpc_charger_f32.h` | 多段电池充电器：Trickle→CC→CV→Float→Complete 状态机、温补、热降额与 Wh/Ah 补偿累计 |
 | `APP_BIDIR_DCDC` | `power/energy/dpc_bidir_dcdc_f32.h` | 双向充放电同步 Buck/Boost DC-DC：单连续占空比过零无扰切换、恒流/高压稳压/低压恒压三模式与功率限幅 |
 
 ---
