@@ -168,6 +168,21 @@ static void test_interp2d_plane(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, 2.0f, dpc_interp2d_run_f32(&table, DPC_TEST_NAN_F32, 0.0f));
 }
 
+static void test_interp2d_clamped_edges_preserve_small_values(void)
+{
+    const dpc_f32_t small = 1.0f / 64.0f;
+    const dpc_f32_t values[] = {1.0e6f, small, -1.0e6f, 3.0f * small};
+    dpc_interp2d_f32_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f32(&table, values, 2u, 2u, 0.0f, 1.0f, 0.0f, 1.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, small, dpc_interp2d_run_f32(&table, 1.0f, 0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 2.0f * small, dpc_interp2d_run_f32(&table, 2.0f, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 3.0f * small, dpc_interp2d_run_f32(&table, 1.0f, 1.0f));
+    const dpc_f32_t transposed[] = {1.0e6f, -1.0e6f, small, 3.0f * small};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f32(&table, transposed, 2u, 2u, 0.0f, 1.0f, 0.0f, 1.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, small, dpc_interp2d_run_f32(&table, DPC_TEST_NAN_F32, 2.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 3.0f * small, dpc_interp2d_run_f32(&table, 2.0f, 2.0f));
+}
+
 static void test_interp2d_invalid(void)
 {
     const dpc_f32_t values[4] = {0.0f, 1.0f, 2.0f, 3.0f};
@@ -579,6 +594,11 @@ static void test_precision_f64_trig_hypot_and_interp2d(void)
     TEST_ASSERT_EQUAL_INT(DPC_OK,
                           dpc_interp2d_init_f64(&table, values, 2u, 2u, 0.0, 1.0, 0.0, 1.0));
     TEST_ASSERT_DOUBLE_WITHIN(1.0e-12, 1.5, dpc_interp2d_run_f64(&table, 0.5, 0.5));
+    const dpc_f64_t small = 1.0 / 68719476736.0;
+    const dpc_f64_t edge[] = {1.0e6, small, -1.0e6, 3.0 * small};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f64(&table, edge, 2u, 2u, 0.0, 1.0, 0.0, 1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, small, dpc_interp2d_run_f64(&table, 1.0, 0.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, 2.0 * small, dpc_interp2d_run_f64(&table, 2.0, 0.5));
 }
 
 #endif
@@ -599,6 +619,7 @@ int main(void)
     RUN_TEST(test_interp1d_golden);
     RUN_TEST(test_interp1d_invalid);
     RUN_TEST(test_interp2d_plane);
+    RUN_TEST(test_interp2d_clamped_edges_preserve_small_values);
     RUN_TEST(test_interp2d_invalid);
     RUN_TEST(test_poly_golden);
     RUN_TEST(test_poly_invalid);

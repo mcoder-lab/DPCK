@@ -71,15 +71,15 @@ static uint32_t dpc_interp2d_axis_f32(dpc_f32_t value, dpc_f32_t first,
     }
     if (value >= last)
     {
-        *fraction = 1.0f;
-        return (uint32_t)count - 2u;
+        *fraction = 0.0f;
+        return (uint32_t)count - 1u;
     }
     const dpc_f32_t position = (value - first) * inv;
     const uint32_t index = (uint32_t)position;
     if (index >= (uint32_t)count - 1u)
     {
-        *fraction = 1.0f;
-        return (uint32_t)count - 2u;
+        *fraction = 0.0f;
+        return (uint32_t)count - 1u;
     }
     *fraction = position - (dpc_f32_t)index;
     return index;
@@ -92,10 +92,15 @@ dpc_f32_t dpc_interp2d_run_f32(const dpc_interp2d_f32_t *table, dpc_f32_t x, dpc
     const uint32_t ix = dpc_interp2d_axis_f32(x, table->x0, table->xmax, table->inv_dx, table->nx, &fx);
     const uint32_t iy = dpc_interp2d_axis_f32(y, table->y0, table->ymax, table->inv_dy, table->ny, &fy);
     const uint32_t start = iy * (uint32_t)table->nx + ix;
-    const uint32_t next = start + (uint32_t)table->nx;
+    /* 边界直接读取末行或末列，避免 a + (b - a) 的舍入抵消和越界读取。 */
     const dpc_f32_t a0 = table->values[start];
+    const dpc_f32_t a = (fx > 0.0f) ? a0 + fx * (table->values[start + 1u] - a0) : a0;
+    if (fy <= 0.0f)
+    {
+        return a;
+    }
+    const uint32_t next = start + (uint32_t)table->nx;
     const dpc_f32_t b0 = table->values[next];
-    const dpc_f32_t a = a0 + fx * (table->values[start + 1u] - a0);
-    const dpc_f32_t b = b0 + fx * (table->values[next + 1u] - b0);
+    const dpc_f32_t b = (fx > 0.0f) ? b0 + fx * (table->values[next + 1u] - b0) : b0;
     return a + fy * (b - a);
 }
