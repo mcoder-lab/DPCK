@@ -1,0 +1,47 @@
+name: Integration report / 集成案例
+description: Share how you use DPCK and what should stay compatible / 分享使用场景与兼容性需求
+title: "[Integration] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue and your GitHub username are public. Share only approved information.
+        Omit customer data, proprietary designs and private contact details.
+        Report vulnerabilities privately via [SECURITY.md](https://github.com/mcoder-lab/DPCK/blob/main/SECURITY.md).
+
+        本帖和 GitHub 用户名公开可见。请仅分享获准公开的内容，勿提交客户资料、专有设计或私人联系方式。
+        安全问题请按上述指引私下报告。
+  - type: textarea
+    id: application
+    attributes:
+      label: Application and modules / 应用与模块
+      description: What does DPCK do in your system? / 你使用了哪些模块，解决了什么问题？
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Integration stage / 集成阶段
+      options:
+        - Evaluation or simulation / 评估或仿真
+        - Board testing / 开发板测试
+        - Prototype / 样机
+        - Production / 量产或实际部署
+        - Other or undisclosed / 其他或不便透露
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: DPCK version, target and compiler / 版本、目标平台与编译器
+      placeholder: "e.g. v1.6.0, STM32G4, Arm GCC"
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: What should we keep testing? / 希望持续验证哪些行为？
+      description: Describe a compatibility constraint or a test that matters to you. / 可描述兼容性要求或关键回归用例。
+  - type: input
+    id: reference
+    attributes:
+      label: Optional public reference / 可选的公开资料链接
+      description: A public project, article or demo is welcome. / 可提供公开项目、文章或演示链接。

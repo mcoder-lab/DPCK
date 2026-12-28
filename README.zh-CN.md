@@ -18,6 +18,8 @@
 
 [English](README.md) · **简体中文**
 
+[快速开始](#快速开始) · [维护与应用](#维护与应用) · [版本发布](https://github.com/mcoder-lab/DPCK/releases)
+
 </div>
 
 ---
@@ -37,6 +39,18 @@
 | **可视化配置导出** | Kconfig 单一事实源 + **DPCK Studio** → CCS / Vitis / STM32 / CMake（默认 UTF-8） | 依赖厂商 IDE / SysConfig | 手工挑选源文件 |
 
 ---
+
+## 维护与应用
+
+[@mcoder-lab](https://github.com/mcoder-lab) 负责维护 DPCK、审查变更和发布版本。
+例如，[v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) 增加了 PI 在线无扰调参接口，
+并修复了充电控制器长时间运行时的计时问题。详见[更新日志](CHANGELOG.md)和[该版本的六项 CI 检查](https://github.com/mcoder-lab/DPCK/actions/runs/45532044002)。
+
+[Zynq-7020 实板报告](docs/verification/zynq7020_ps_board.md)记录了 v1.0.0 基线的 168 项软件测试，全部通过。
+测试在真实处理器上运行，ADC 和 PWM 信号由软件模拟，未接入实体电机或功率级。
+
+据维护者反馈，已有多家企业使用 DPCK。欢迎在获得授权后[分享集成经验](https://github.com/mcoder-lab/DPCK/issues/new?template=integration.yml)。
+目标平台、使用的模块和验证阶段能帮助维护者安排回归测试。无需填写企业名称。
 
 ## 四层单向架构
 

@@ -18,6 +18,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Quick start](#quick-start) · [Maintenance and adoption](#maintenance-and-adoption) · [Releases](https://github.com/mcoder-lab/DPCK/releases)
+
 </div>
 
 ---
@@ -37,6 +39,21 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 | **Visual Config & Export** | Kconfig SSOT + **DPCK Studio** → CCS / Vitis / STM32 / CMake (UTF-8) | Vendor IDE / SysConfig only | Manual file selection |
 
 ---
+
+## Maintenance and adoption
+
+[@mcoder-lab](https://github.com/mcoder-lab) maintains DPCK, reviews changes and manages releases.
+For example, [v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) added bumpless PI retuning
+and addressed charger timing drift during long runs. See the [change log](CHANGELOG.md) and
+[six CI jobs for that revision](https://github.com/mcoder-lab/DPCK/actions/runs/45532044002).
+
+The [Zynq-7020 board report](docs/verification/zynq7020_ps_board.md) records 168 passing software tests
+on the v1.0.0 baseline. The processor ran on hardware with simulated ADC and PWM signals.
+The tests did not exercise a physical motor or power stage.
+
+The maintainer reports that multiple companies use DPCK. If your team can share its experience,
+[describe your integration](https://github.com/mcoder-lab/DPCK/issues/new?template=integration.yml).
+The target, modules and validation stage help prioritize regression tests. Company names are optional.
 
 ## Architecture
 
