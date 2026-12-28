@@ -26,6 +26,15 @@ class NumericsReportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate([{**rows[0], field: value}, *rows[1:]], "f32")
 
+    def test_trimmed_build_requires_explicit_omissions(self):
+        for omitted in (["energy_reversal"], ["dc_ripple"], ["dc_ripple", "energy_reversal"]):
+            rows = [row for row in sample_rows("f32") if row["case"] not in omitted]
+            validate(rows, "f32", omitted)
+            with self.assertRaises(ValueError):
+                validate(rows, "f32")
+        with self.assertRaises(ValueError):
+            validate(sample_rows("f32")[1:], "f32", ["irregular_knot"])
+
     @patch("numerics_report.subprocess.run")
     def test_summary_and_failed_rerun(self, run):
         with tempfile.TemporaryDirectory() as directory:

@@ -15,11 +15,16 @@ COUNTS = {
     "midpoint_reversals": 128 * 2 * 16,
     "grid_nodes_and_clamps": sum(n + 1 for n in range(2, 65)) ** 2,
     "moving_average": 64 * 16384,
+    "dc_ripple": 250000,
+    "energy_reversal": 2000000,
 }
 
 
-def validate(rows, precision):
-    if len(rows) != len(COUNTS) or {row["case"] for row in rows} != set(COUNTS):
+def validate(rows, precision, omitted=()):
+    if not set(omitted) <= {"dc_ripple", "energy_reversal"}:
+        raise ValueError("cannot omit required numerical case")
+    expected = set(COUNTS).difference(omitted)
+    if len(rows) != len(expected) or {row["case"] for row in rows} != expected:
         raise ValueError("missing, duplicate or unexpected numerical case")
     for row in rows:
         name = row["case"]
@@ -30,13 +35,13 @@ def validate(rows, precision):
             raise ValueError(f"{name}: invalid numerical results")
 
 
-def run_probe(binary, precision, compiler, output):
+def run_probe(binary, precision, compiler, output, *omitted):
     path = Path(output)
     report = {"compiler": compiler, "precision": precision, "passed": False, "cases": []}
     try:
         proc = subprocess.run([binary], stdout=subprocess.PIPE, text=True, check=False)
         rows = [json.loads(line) for line in proc.stdout.splitlines()]
-        validate(rows, precision)
+        validate(rows, precision, omitted)
         report["cases"] = rows
         report["passed"] = proc.returncode == 0 and not any(row["failures"] for row in rows)
         for row in rows:

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file accuracy.c
- *  @brief 主机数值回归：解析线段、网格边界及混合幅值滑窗。每项输出一行 JSON。
+ *  @brief 主机数值回归：解析线段、网格边界、混合幅值滑窗及长时计量。每项输出一行 JSON。
  */
 #include "dpc_test_fp.h"
 #include "L0/core/dpc_finite.h"
@@ -13,6 +13,12 @@
 #include "L1/dsp/dpc_mavg_f64.h"
 #include "L1/math/dpc_interp1d_f64.h"
 #include "L1/math/dpc_interp2d_f64.h"
+#if DPC_CFG_MOD_STAT
+#include "L1/math/dpc_stat_f64.h"
+#endif
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f64.h"
+#endif
 #define API(name) name##_f64
 #define INSTANCE(name) name##_f64_t
 #define PRECISION "f64"
@@ -23,6 +29,12 @@ typedef dpc_f64_t real_t;
 #include "L1/dsp/dpc_mavg_f32.h"
 #include "L1/math/dpc_interp1d_f32.h"
 #include "L1/math/dpc_interp2d_f32.h"
+#if DPC_CFG_MOD_STAT
+#include "L1/math/dpc_stat_f32.h"
+#endif
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f32.h"
+#endif
 #define API(name) name##_f32
 #define INSTANCE(name) name##_f32_t
 #define PRECISION "f32"
@@ -202,6 +214,68 @@ static int check_window(void)
     return report("moving_average", &result);
 }
 
+#if DPC_CFG_MOD_STAT
+static int check_ripple(void)
+{
+    result_t result = {0};
+    INSTANCE(dpc_stat_compensated) state;
+    if (API(dpc_stat_compensated_init)(&state) != DPC_OK)
+    {
+        return 1;
+    }
+    /* 800000 附近的一个 ULP。每四点一个高值，总体方差为 3/16 × step²。 */
+    const real_t step = 524288 * EPSILON;
+    const real_t expected = 3 * step * step / 16;
+    for (unsigned i = 0u; i < 1000000u; ++i)
+    {
+        const real_t sample = (i % 4u == 0u) ? (800000 + step) : 800000;
+        if (API(dpc_stat_compensated_update)(&state, sample) != DPC_OK)
+        {
+            return 1;
+        }
+        if (i % 4u == 3u)
+        {
+            real_t variance = 0;
+            if (API(dpc_stat_variance)(&state.stats, &variance) != DPC_OK)
+            {
+                return 1;
+            }
+            observe(&result, variance, expected, 4.0 * (double)EPSILON * (double)expected);
+        }
+    }
+    return report("dc_ripple", &result);
+}
+#endif
+
+#if DPC_CFG_MOD_ENERGY
+static int check_reversal(void)
+{
+    result_t result = {0};
+    for (int sign = -1; sign <= 1; sign += 2)
+    {
+        INSTANCE(dpc_energy) meter;
+        const real_t pulse = (real_t)sign * 524288;
+        const real_t residual = (real_t)sign * 65536 * EPSILON;
+        if (API(dpc_energy_init)(&meter, (real_t)1 / 16) != DPC_OK)
+        {
+            return 1;
+        }
+        /* 正负脉冲精确抵消，净能量为可精确表示的二进制分数。 */
+        for (unsigned i = 1u; i <= 1000000u; ++i)
+        {
+            if ((API(dpc_energy_run)(&meter, pulse) != DPC_OK) ||
+                (API(dpc_energy_run)(&meter, residual) != DPC_OK) ||
+                (API(dpc_energy_run)(&meter, -pulse) != DPC_OK) || (meter.saturated != 0u))
+            {
+                return 1;
+            }
+            observe(&result, meter.joule, (real_t)i * residual / 16, 0.0);
+        }
+    }
+    return report("energy_reversal", &result);
+}
+#endif
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -212,5 +286,11 @@ int main(void)
     failed |= check_decimal_intervals();
     failed |= check_grid();
     failed |= check_window();
+#if DPC_CFG_MOD_STAT
+    failed |= check_ripple();
+#endif
+#if DPC_CFG_MOD_ENERGY
+    failed |= check_reversal();
+#endif
     return failed;
 }
