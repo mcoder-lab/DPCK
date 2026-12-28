@@ -143,6 +143,24 @@ static void test_interp1d_golden(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, ys[0], dpc_interp1d_irregular_run_f32(&table, DPC_TEST_NAN_F32));
 }
 
+static void test_irregular_near_right_knot(void)
+{
+    const dpc_f32_t xs[] = {-1.0f, 0.0f, 3.0f};
+    const dpc_f32_t ys[] = {1048576.0f, 0.0f, -3.0f};
+    dpc_f32_t inv[2];
+    dpc_interp1d_irregular_f32_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, ys, inv, 3u));
+    /* 左段解析解为 -2^20 x，右节点附近从左端计算距离会舍入成 1。 */
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.015625f, dpc_interp1d_irregular_run_f32(&table, -FLT_EPSILON / 8.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_interp1d_irregular_run_f32(&table, 0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -1.5f, dpc_interp1d_irregular_run_f32(&table, 1.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_run_f32(&table, DPC_TEST_INF_F32));
+    const dpc_f32_t limits[] = {-0.5f * FLT_MAX, 0.5f * FLT_MAX, 0.0f};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, limits, inv, 3u));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_interp1d_irregular_run_f32(&table, -0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, limits[1], dpc_interp1d_irregular_run_f32(&table, -FLT_EPSILON / 8.0f));
+}
+
 static void test_interp1d_invalid(void)
 {
     const dpc_f32_t xs[3] = {0.0f, 1.0f, 1.0f};
@@ -551,6 +569,17 @@ static void test_precision_f64_matrix_stat(void)
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f64(&stat, &variance));
     TEST_ASSERT_DOUBLE_WITHIN(1.0e-13, 1.0, variance);
 }
+static void test_irregular_near_right_knot_f64(void)
+{
+    const dpc_f64_t xs[] = {-1.0, 0.0, 3.0};
+    const dpc_f64_t ys[] = {-1048576.0, 0.0, 3.0};
+    dpc_f64_t inv[2];
+    dpc_interp1d_irregular_f64_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f64(&table, xs, ys, inv, 3u));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, -131072.0 * DBL_EPSILON,
+                              dpc_interp1d_irregular_run_f64(&table, -DBL_EPSILON / 8.0));
+}
+
 static void test_precision_f64_trig_hypot_and_interp2d(void)
 {
     const size_t sin_count = sizeof(dpc_b2_sin_f64) / sizeof(dpc_b2_sin_f64[0]);
@@ -597,6 +626,7 @@ int main(void)
     RUN_TEST(test_fastmath_golden);
     RUN_TEST(test_fastmath_invalid);
     RUN_TEST(test_interp1d_golden);
+    RUN_TEST(test_irregular_near_right_knot);
     RUN_TEST(test_interp1d_invalid);
     RUN_TEST(test_interp2d_plane);
     RUN_TEST(test_interp2d_invalid);
@@ -620,6 +650,7 @@ int main(void)
     RUN_TEST(test_precision_f64);
     RUN_TEST(test_precision_f64_matrix_stat);
     RUN_TEST(test_precision_f64_trig_hypot_and_interp2d);
+    RUN_TEST(test_irregular_near_right_knot_f64);
 #endif
     return UNITY_END();
 }
