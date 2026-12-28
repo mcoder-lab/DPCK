@@ -7,6 +7,9 @@
 #include "L1/dsp/dpc_biquad_f32.h"
 #include "L1/dsp/dpc_lpf1_f32.h"
 #include "L1/dsp/dpc_transform_f32.h"
+#if DPC_CFG_MOD_INTERP1D
+#include "L1/math/dpc_interp1d_f32.h"
+#endif
 #include "L1/math/dpc_qmath.h"
 #include "L1/math/dpc_trig_f32.h"
 #include "L2/ctrl/controller/dpc_2p2z_f32.h"
@@ -214,6 +217,35 @@ int main(int argc, char **argv)
     const uint32_t n_med  = 2000000u;
     const uint32_t n_l3   = 1000000u;
 
+#if DPC_CFG_MOD_INTERP1D
+    dpc_f32_t xs[257] = {0};
+    dpc_f32_t ys[257] = {0};
+    dpc_f32_t inverse[256];
+    dpc_interp1d_irregular_f32_t lut;
+    for (unsigned j = 1u; j <= 256u; ++j)
+    {
+        xs[j] = xs[j - 1u] + (dpc_f32_t)(1u + (j % 7u));
+        ys[j] = (dpc_f32_t)(j % 13u);
+    }
+    if (dpc_interp1d_irregular_init_f32(&lut, xs, ys, inverse, 257u) != DPC_OK)
+    {
+        return 1;
+    }
+    uint32_t segment = 0u;
+    RUN_BENCH(results, count, "L1", "LUT scan", "irregular_scan", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, (dpc_f32_t)(_i & 65535u) / 64.0f);
+    });
+    RUN_BENCH(results, count, "L1", "LUT scan cached", "irregular_scan_cached", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, (dpc_f32_t)(_i & 65535u) / 64.0f, &segment);
+    });
+    RUN_BENCH(results, count, "L1", "LUT jump", "irregular_jump", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f);
+    });
+    RUN_BENCH(results, count, "L1", "LUT jump cached", "irregular_jump_cached", n_fast, {
+        const dpc_f32_t query = (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f;
+        g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, query, &segment);
+    });
+#endif
     RUN_BENCH(results, count, "L1", "Trig f32", "dpc_trig_sincos_f32", n_fast, {
         dpc_trig_sincos_f32((dpc_f32_t)(_i & 1023u) * 0.003f, &sc);
         g_sink_f32 = sc.sin + sc.cos;

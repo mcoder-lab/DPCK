@@ -147,6 +147,42 @@ static int check_decimal_intervals(void)
     return failed | report("midpoint_reversals", &monotonicity);
 }
 
+/* 每段采样点及参考值均为整数除以 1024，可精确表示。 */
+static int check_segments(void)
+{
+    real_t xs[257] = {-512};
+    real_t ys[257] = {0};
+    real_t inverse[256];
+    INSTANCE(dpc_interp1d_irregular) table;
+    for (unsigned j = 1u; j <= 256u; ++j)
+    {
+        xs[j] = xs[j - 1u] + (real_t)(1u + (j % 7u));
+        ys[j] = (real_t)((int)(j % 13u) - 6);
+    }
+    if (API(dpc_interp1d_irregular_init)(&table, xs, ys, inverse, 257u) != DPC_OK)
+    {
+        return 1;
+    }
+    result_t accuracy = {0};
+    result_t parity = {0};
+    uint32_t segment = UINT32_MAX;
+    for (unsigned k = 0u; k < 256u; ++k)
+    {
+        const unsigned j = (k * 73u) % 256u;
+        for (unsigned i = 0u; i < 1024u; ++i)
+        {
+            const real_t x = xs[j] + (xs[j + 1u] - xs[j]) * (real_t)i / 1024;
+            const real_t expected = (ys[j] * (real_t)(1024u - i) + ys[j + 1u] * (real_t)i) / 1024;
+            const real_t plain = API(dpc_interp1d_irregular_run)(&table, x);
+            const real_t cached = API(dpc_interp1d_irregular_cached)(&table, x, &segment);
+            observe(&accuracy, cached, expected, 8.0 * (double)EPSILON);
+            observe(&parity, cached, plain, 0.0);
+        }
+    }
+    const int failed = report("irregular_segments", &accuracy);
+    return failed | report("cached_parity", &parity);
+}
+
 static int check_grid(void)
 {
     static real_t values[64u * 64u];
@@ -284,6 +320,7 @@ int main(void)
     }
     int failed = check_knot();
     failed |= check_decimal_intervals();
+    failed |= check_segments();
     failed |= check_grid();
     failed |= check_window();
 #if DPC_CFG_MOD_STAT

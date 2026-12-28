@@ -11,6 +11,8 @@ import sys
 
 COUNTS = {
     "irregular_knot": 65536,
+    "irregular_segments": 256 * 1024,
+    "cached_parity": 256 * 1024,
     "decimal_intervals": 128 * 2 * (4096 + 17),
     "midpoint_reversals": 128 * 2 * 16,
     "grid_nodes_and_clamps": sum(n + 1 for n in range(2, 65)) ** 2,

@@ -134,6 +134,16 @@ static void test_interp1d_golden(void)
     dpc_f32_t inverses[3] = {0};
     dpc_interp1d_irregular_f32_t table;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, ys, inverses, 4u));
+    uint32_t segment = UINT32_MAX;
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[2], dpc_interp1d_irregular_cached_f32(&table, xs[2], &segment));
+    TEST_ASSERT_EQUAL_UINT32(2u, segment);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[1], dpc_interp1d_irregular_cached_f32(&table, xs[1], &segment));
+    TEST_ASSERT_EQUAL_UINT32(1u, segment);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, DPC_TEST_NAN_F32, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, DPC_TEST_INF_F32, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[3], dpc_interp1d_irregular_cached_f32(&table, 5.0f, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, -1.0f, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[2], dpc_interp1d_irregular_cached_f32(&table, xs[2], NULL));
     const size_t count = sizeof(dpc_b2_irregular_f32) / sizeof(dpc_b2_irregular_f32[0]);
     for (size_t i = 0u; i < count; ++i)
     {

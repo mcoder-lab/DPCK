@@ -119,17 +119,8 @@ dpc_status_t dpc_interp1d_irregular_init_f32(dpc_interp1d_irregular_f32_t *table
     return DPC_OK;
 }
 
-dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x)
+static inline uint32_t dpc_interp1d_find_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x, uint32_t last)
 {
-    if ((dpc_isfinite_f32(x) == 0u) || (x <= table->x[0]))
-    {
-        return table->values[0];
-    }
-    const uint32_t last = table->count - 1u;
-    if (x >= table->x[last])
-    {
-        return table->values[last];
-    }
     uint32_t low = 0u;
     uint32_t high = last;
     while (high - low > 1u)
@@ -144,6 +135,12 @@ dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *tab
             low = middle;
         }
     }
+    return low;
+}
+
+static inline dpc_f32_t dpc_interp1d_segment_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x, uint32_t low)
+{
+    const uint32_t high = low + 1u;
     const dpc_f32_t inv = table->inv_dx[low];
     const dpc_f32_t fraction = (x - table->x[low]) * inv;
     const dpc_f32_t v0 = table->values[low];
@@ -162,4 +159,48 @@ dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *tab
         return (right < middle) ? middle : right;
     }
     return (right > middle) ? middle : right;
+}
+
+dpc_f32_t dpc_interp1d_irregular_run_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x)
+{
+    if ((dpc_isfinite_f32(x) == 0u) || (x <= table->x[0]))
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    if (x >= table->x[last])
+    {
+        return table->values[last];
+    }
+    return dpc_interp1d_segment_f32(table, x, dpc_interp1d_find_f32(table, x, last));
+}
+
+dpc_f32_t dpc_interp1d_irregular_cached_f32(const dpc_interp1d_irregular_f32_t *table, dpc_f32_t x,
+                                           uint32_t *segment)
+{
+    if (segment == NULL)
+    {
+        return dpc_interp1d_irregular_run_f32(table, x);
+    }
+    if (dpc_isfinite_f32(x) == 0u)
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    uint32_t low = *segment;
+    /* 先验证缓存下标再读取坐标。内部节点归右段，与二分路径一致。 */
+    if ((low >= last) || (x < table->x[low]) || (x >= table->x[low + 1u]))
+    {
+        if (x <= table->x[0])
+        {
+            return table->values[0];
+        }
+        if (x >= table->x[last])
+        {
+            return table->values[last];
+        }
+        low = dpc_interp1d_find_f32(table, x, last);
+        *segment = low;
+    }
+    return dpc_interp1d_segment_f32(table, x, low);
 }
