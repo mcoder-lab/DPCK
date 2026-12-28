@@ -22,7 +22,7 @@ python tools/ci/numerics_report.py --summary build/host
 
 ## 样本与判定
 
-完整配置下每种精度执行 15,664,660 次检查。所有用例均要求有限输出。样本缺失、报告不完整或探针退出异常都会导致验证失败。
+完整配置下每种精度执行 15,926,804 次检查。所有用例均要求有限输出。样本缺失、报告不完整或探针退出异常都会导致验证失败。
 
 | 用例 | 每种精度的样本数 | 独立参考值 | 通过条件 |
 |---|---:|---|---|
@@ -33,6 +33,7 @@ python tools/ci/numerics_report.py --summary build/host
 | `midpoint_reversals` | 4,096 | 对上述每组中点附近的 16 对相邻输出按斜率方向逐一比较 | 允许相等，逆向步长必须为零 |
 | `grid_nodes_and_clamps` | 4,588,164 | 遍历每个轴长 2 至 64 的所有矩形表，在整数格点及上界外一格查询，参考值由钳位后的行列索引直接读取 | 与原始表项相等 |
 | `moving_average` | 1,048,576 | 每个窗长 1 至 64 各运行 16,384 步，每 199 步注入交替正负百万幅值脉冲。独立的 64 位整数缓冲以 Q20 记录各样本并求和 | 绝对误差 ≤ ε × 参考均值的绝对值，参考值为零时须精确为零 |
+| `window_crest` | 262,144 | 每种窗长 1 至 64 检查 4096 个完整窗口。用序号重建整数样本并独立计算绝对峰值和平方和 | 相对误差 ≤ 3 × ε |
 | `rms_recovery` | 131,072 | 窗长 n 取 1 至 64，每轮输入一个正负交替的百万幅值脉冲，再输入 n 个幅值为 1/1024 的交替符号样本，每个窗长连续运行 2048 轮 | 脉冲刚移出时 RMS 的相对误差 ≤ 2 × ε |
 | `dc_ripple` | 250,000 | 每四点依次输入一个 800000 + Δ 和三个 800000，其中 Δ = 524288 × ε。每组结束时累计总体方差为 3Δ²/16 | 相对误差 ≤ 4 × ε |
 | `energy_split` | 6,000,000 | 每轮输入 4096、−4096 和 ±2048 × ε 瓦，周期 1/16 秒，每种余量符号独立运行百万轮 | 每轮末分别对比两侧主值和补偿净电量，均须等于解析值舍入到目标精度的结果 |
@@ -137,6 +138,55 @@ cmake --build build/host --config Release --target dpck_bench_all
 
 连续扫描的中位耗时降低约 43%。跳段差异小于轮间波动，不能据此判断缓存对随机查询有优势。
 这些均值包含查询坐标生成和结果写入，不能用作目标板最坏执行时间。
+
+## Window crest factor
+
+峰值因数为当前窗口的最大绝对样本值除以有效值，包含直流分量。它描述离散样本，
+无法捕获两次采样之间的峰值。下例在四点窗口中输入一个负脉冲，输出应为 2。
+将 `f32` 换成 `f64` 即可在启用双精度的构建中使用对应接口。
+
+```c
+#include "L2/pe/measure/dpc_rms_f32.h"
+#include <stdio.h>
+
+int main(void)
+{
+    dpc_rms_window_f32_t window;
+    dpc_f32_t factor = 0.0f;
+    const dpc_f32_t samples[] = {0.0f, -8.0f, 0.0f, 0.0f};
+    if (dpc_rms_window_init_f32(&window, 4u) != DPC_OK)
+    {
+        return 1;
+    }
+    for (unsigned i = 0u; i < 4u; ++i)
+    {
+        if (dpc_rms_window_push_f32(&window, samples[i]) != DPC_OK)
+        {
+            return 1;
+        }
+    }
+    if (dpc_rms_window_crest_f32(&window, &factor) != DPC_OK)
+    {
+        return 1;
+    }
+    printf("Crest factor %.2f\n", (double)factor);
+    return 0;
+}
+```
+
+读取期间须避免并发写入。非空输出在失败时清零。未填满返回 `DPC_ERR_STATE`。
+若全部平方值为零，峰值因数没有定义，接口返回 `DPC_ERR_RANGE`。过小的输入可能在平方时下溢为零。
+接口复用已经存储的平方值，计算 √(窗长 × 最大平方值 / 平方和)，不增加实例内存，也不改变每拍更新。
+
+验证序列从 i = 0 开始，幅值为 1 + (73i mod 255)，符号逐拍交替。参考值采用整数峰值除以
+双精度均方根，再转换到被测精度。GCC 8.1 和 MSVC 19.29 下，单、双精度最大绝对误差分别为
+1.19 × 10⁻⁷ 和 4.44 × 10⁻¹⁶。
+
+在 Windows x86-64、GCC 8.1 上以 `-O3 -ffp-contract=off -fno-math-errno` 编译
+`benchmark/bench_all_modules.c` 和 `src/L2/pe/measure/dpc_rms_f32.c`，链接主机库。
+查看 `--json` 的 `dpc_rms_window_crest_f32` 项。64 点窗、每轮 500 万次读取，取七轮中位数。
+峰值比较由单路改成四路独立比较后，读取耗时从 52.8 降至 35.6 ns/次。
+该对比来自同一新接口的两种实现，目标芯片最坏耗时仍需实测。
 
 ## 强脉冲后的滑窗 RMS
 

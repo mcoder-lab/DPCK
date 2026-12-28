@@ -62,6 +62,40 @@ static void test_adc_boot_and_legacy_calibration(void)
     TEST_ASSERT_EQUAL_UINT16(0u, boot.count);
 }
 
+static void test_window_crest(void)
+{
+    dpc_rms_window_f32_t m;
+    dpc_f32_t factor = 1.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_crest_f32(NULL, &factor));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, factor);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_init_f32(&m, 4u));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_rms_window_crest_f32(&m, NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_crest_f32(&m, &factor));
+    for (unsigned i = 0u; i < 4u; ++i)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_push_f32(&m, 0.0f));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_window_crest_f32(&m, &factor));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, factor);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_push_f32(&m, -1000000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_crest_f32(&m, &factor));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 2.0f, factor);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_window_push_f32(&m, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_window_push_f32(&m, DPC_TEST_INF_F32));
+    TEST_ASSERT_EQUAL_UINT16(1u, m.index);
+    for (unsigned i = 0u; i < 4u; ++i)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_push_f32(&m, 0.0009765625f));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_crest_f32(&m, &factor));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 1.0f, factor);
+    dpc_rms_window_reset_f32(&m);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_crest_f32(&m, &factor));
+    m.window = DPC_RMS_MAX_WINDOW + 1u;
+    m.count = m.window;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_crest_f32(&m, &factor));
+}
+
 static void test_rms_exponential_window_cycle_gold(void)
 {
     dpc_rms_f32_t exponential;
@@ -792,6 +826,7 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_adc_boot_and_legacy_calibration);
+    RUN_TEST(test_window_crest);
     RUN_TEST(test_rms_exponential_window_cycle_gold);
     RUN_TEST(test_power_single_and_abc);
     RUN_TEST(test_ntc_and_derate_gold);

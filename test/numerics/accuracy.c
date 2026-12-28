@@ -350,6 +350,49 @@ static int check_reversal(void)
 #endif
 
 #if DPC_CFG_MOD_RMS
+static int check_crest(void)
+{
+    result_t result = {0};
+    for (uint16_t n = 1u; n <= DPC_RMS_MAX_WINDOW; ++n)
+    {
+        INSTANCE(dpc_rms_window) meter;
+        if (API(dpc_rms_window_init)(&meter, n) != DPC_OK)
+        {
+            return 1;
+        }
+        for (unsigned i = 0u; i < 4096u + (unsigned)n - 1u; ++i)
+        {
+            const real_t magnitude = (real_t)(1u + ((i * 73u) % 255u));
+            const real_t x = (i % 2u == 0u) ? magnitude : -magnitude;
+            if (API(dpc_rms_window_push)(&meter, x) != DPC_OK)
+            {
+                return 1;
+            }
+            if (i + 1u < n)
+            {
+                continue;
+            }
+            /* 根据样本序号重新构造窗口，不读取被测环。整数平方和小于 2^22。 */
+            unsigned sum = 0u;
+            unsigned peak = 0u;
+            for (unsigned j = 0u; j < n; ++j)
+            {
+                const unsigned v = 1u + (((i - j) * 73u) % 255u);
+                sum += v * v;
+                peak = (v > peak) ? v : peak;
+            }
+            const real_t reference = (real_t)((double)peak / sqrt((double)sum / (double)n));
+            real_t actual = 0;
+            if (API(dpc_rms_window_crest)(&meter, &actual) != DPC_OK)
+            {
+                return 1;
+            }
+            observe(&result, actual, reference, 3.0 * (double)EPSILON * (double)reference);
+        }
+    }
+    return report("window_crest", &result);
+}
+
 static int check_rms_recovery(void)
 {
     result_t result = {0};
@@ -401,6 +444,7 @@ int main(void)
     failed |= check_window();
 #if DPC_CFG_MOD_RMS
     failed |= check_rms_recovery();
+    failed |= check_crest();
 #endif
 #if DPC_CFG_MOD_STAT
     failed |= check_ripple();

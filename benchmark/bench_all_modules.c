@@ -289,6 +289,11 @@ int main(int argc, char **argv)
         (void)dpc_rms_window_read_f32(&rms, &result);
         g_sink_f32 = result;
     });
+    RUN_BENCH(results, count, "L2", "Crest read 64", "dpc_rms_window_crest_f32", n_fast, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_window_crest_f32(&rms, &result);
+        g_sink_f32 = result;
+    });
 #endif
     RUN_BENCH(results, count, "L1", "Trig f32", "dpc_trig_sincos_f32", n_fast, {
         dpc_trig_sincos_f32((dpc_f32_t)(_i & 1023u) * 0.003f, &sc);
