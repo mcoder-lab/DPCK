@@ -46,8 +46,10 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 `cmake --build build/host --config Release --target check_numerics`.
 The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
 for interpolation, moving averages after large pulses, RMS recovery after a pulse, variance on a large DC offset and
-bidirectional energy metering. The full build runs 15,992,340 checks per precision.
+bidirectional energy metering. The full build runs 15,992,343 checks per precision.
 Each precision gets a JSON report with sample counts, maximum absolute error and failures.
+For near-cancelling power flows, the [energy error budget](docs/verification/numerics.md#energy-error-budget)
+separates period quantization, product rounding, accumulation drift and final readout error.
 
 **Measure ripple on a DC bias.** With `MOD_RMS`, pass 1–64 signed samples to
 `dpc_rms_ac_block_f32(samples, count, &ac)` and check for `DPC_OK`. It removes the block mean

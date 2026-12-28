@@ -45,8 +45,9 @@
 **在自己的编译器上验证数值精度。** 按下方快速开始配置主机工程后，运行
 `cmake --build build/host --config Release --target check_numerics`。
 [验证指南](docs/verification/numerics.md)列出了插值、大脉冲滑动平均、滑窗 RMS 恢复、直流偏置下的方差和双向电能计量的参考值与通过条件。
-完整配置下每种精度执行 15,992,340 次检查。
+完整配置下每种精度执行 15,992,343 次检查。
 单精度与双精度分别生成 JSON 报告，记录样本数、最大绝对误差和失败数。
+[电能误差分析](docs/verification/numerics.md#energy-error-budget)分别量化周期、乘法、累加和净值读取的误差。
 
 **直流偏置上的交流有效值。** 启用 `MOD_RMS`，调用 `dpc_rms_ac_block_f32` 计算 1 至 64 个原始有符号样本去均值后的 RMS。
 详见[纹波测量示例](docs/verification/numerics.md#ac-rms)。

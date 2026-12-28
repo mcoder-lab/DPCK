@@ -2,21 +2,50 @@
 """Verify the numerical CI report rejects incomplete runs and failed probes."""
 
 import json
+import math
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from numerics_report import COUNTS, run_probe, summary, validate
+from numerics_report import COUNTS, energy_budget, run_probe, summary, validate
 
 
 def sample_rows(precision):
-    return [{"case": name, "samples": count, "precision": precision, "failures": 0,
-             "max_abs_error": 0.0} for name, count in COUNTS.items()]
+    rows = [{"case": name, "samples": count, "precision": precision, "failures": 0,
+             "max_abs_error": 0.0} for name, count in COUNTS.items() if name != "energy_budget"]
+    budget = {"case": "energy_budget", "precision": precision, "rounds": 1000000,
+              "forward": 1000000, "forward_comp": 0}
+    if precision == "f32":
+        budget.update(ts=0.0010000000474974513, reverse=999000.0625,
+                      reverse_comp=-0.009979248046875, net=999.927490234375)
+    else:
+        budget.update(ts=0.001, reverse=999000, reverse_comp=8.881784197001252e-13,
+                      net=1000.0000000000009)
+    budget.update(energy_budget(budget))
+    return [*rows, budget]
 
 
 class NumericsReportTests(unittest.TestCase):
+    def test_energy_error_sources(self):
+        for precision, total in (("f32", -0.072509765625), ("f64", 2.0 ** -40)):
+            rows = sample_rows(precision)
+            row = rows[-1]
+            parts = row["errors_j"]
+            self.assertEqual(parts["total"], total)
+            self.assertEqual(parts["accumulation"], 0)
+            self.assertEqual(row["failures"], 0)
+            self.assertTrue(math.isclose(sum(parts[k] for k in ("period", "product", "readout")), total))
+            for key in ("net", "reverse_comp", "forward"):
+                self.assertGreater(energy_budget({**row, key: 0})["failures"], 0)
+            for key, bad in (("ts", 0), ("rounds", 1), ("net", float("inf"))):
+                with self.assertRaises(ValueError):
+                    energy_budget({**row, key: bad})
+            parts["total"] = 0.0
+            with self.assertRaisesRegex(ValueError, "inconsistent energy budget"):
+                validate(rows, precision)
+
     def test_reject_invalid_results(self):
         rows = sample_rows("f32")
         for bad in (rows[:-1], rows + rows[:1], sample_rows("f64")):
@@ -27,8 +56,9 @@ class NumericsReportTests(unittest.TestCase):
                 validate([{**rows[0], field: value}, *rows[1:]], "f32")
 
     def test_trimmed_build_requires_explicit_omissions(self):
-        for omitted in (["energy_reversal", "energy_split"], ["dc_ripple"], ["rms_recovery", "window_crest", "ac_block"],
-                        ["dc_ripple", "energy_reversal", "energy_split", "rms_recovery", "window_crest", "ac_block"]):
+        energy = ["energy_reversal", "energy_split", "energy_budget"]
+        rms = ["rms_recovery", "window_crest", "ac_block"]
+        for omitted in (energy, ["dc_ripple"], rms, ["dc_ripple", *energy, *rms]):
             rows = [row for row in sample_rows("f32") if row["case"] not in omitted]
             validate(rows, "f32", omitted)
             with self.assertRaises(ValueError):
@@ -45,6 +75,7 @@ class NumericsReportTests(unittest.TestCase):
                 run.return_value = subprocess.CompletedProcess([], 0, output)
                 self.assertEqual(run_probe("probe", precision, "test", path), 0)
             self.assertEqual(summary(directory).count("moving_average"), 2)
+            self.assertIn("-0.0725097656", summary(directory))
             self.assertEqual(run_probe("probe", "f32", "other", path), 0)
             with self.assertRaisesRegex(ValueError, "different compilers"):
                 summary(directory)
