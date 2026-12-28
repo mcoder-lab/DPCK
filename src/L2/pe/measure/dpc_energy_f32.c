@@ -33,16 +33,8 @@ static dpc_f32_t dpc_energy_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
     return (fabsf(a) >= fabsf(b)) ? ((a - sum) + b) : ((b - sum) + a);
 }
 
-dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
+static inline dpc_status_t dpc_energy_add_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
 {
-    if ((energy == NULL) || (energy->ts <= 0.0f))
-    {
-        return DPC_ERR_STATE;
-    }
-    if ((dpc_isfinite_f32(power) == 0u) || (power < -1.0e6f) || (power > 1.0e6f))
-    {
-        return DPC_ERR_RANGE;
-    }
     const dpc_f32_t increment = power * energy->ts;
     const dpc_f32_t high = energy->joule + increment;
     const dpc_f32_t low = dpc_energy_error_f32(energy->joule, increment, high) - energy->compensation;
@@ -62,6 +54,19 @@ dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
     return DPC_OK;
 }
 
+dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
+{
+    if ((energy == NULL) || (energy->ts <= 0.0f))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f32(power) == 0u) || (power < -1.0e6f) || (power > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    return dpc_energy_add_f32(energy, power);
+}
+
 dpc_f32_t dpc_energy_wh_f32(const dpc_energy_f32_t *energy)
 {
     return energy->joule / 3600.0f;
@@ -72,4 +77,51 @@ void dpc_energy_reset_f32(dpc_energy_f32_t *energy)
     energy->joule = 0.0f;
     energy->compensation = 0.0f;
     energy->saturated = 0u;
+}
+
+dpc_status_t dpc_energy_split_init_f32(dpc_energy_split_f32_t *meter, dpc_f32_t ts)
+{
+    if (meter == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    const dpc_status_t status = dpc_energy_init_f32(&meter->forward, ts);
+    meter->reverse = meter->forward;
+    return status;
+}
+
+dpc_status_t dpc_energy_split_run_f32(dpc_energy_split_f32_t *meter, dpc_f32_t power)
+{
+    if ((meter == NULL) || (meter->forward.ts <= 0.0f) || (meter->reverse.ts <= 0.0f))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f32(power) == 0u) || (fabsf(power) > 1.0e6f))
+    {
+        return DPC_ERR_RANGE;
+    }
+    if (power > 0.0f)
+    {
+        return dpc_energy_add_f32(&meter->forward, power);
+    }
+    if (power < 0.0f)
+    {
+        return dpc_energy_add_f32(&meter->reverse, -power);
+    }
+    return DPC_OK;
+}
+
+dpc_f32_t dpc_energy_split_net_f32(const dpc_energy_split_f32_t *meter)
+{
+    const dpc_f32_t a = meter->forward.joule;
+    const dpc_f32_t b = meter->reverse.joule;
+    const dpc_f32_t diff = a - b;
+    const dpc_f32_t tail = meter->reverse.compensation - meter->forward.compensation;
+    return diff + (dpc_energy_error_f32(a, -b, diff) + tail);
+}
+
+void dpc_energy_split_reset_f32(dpc_energy_split_f32_t *meter)
+{
+    dpc_energy_reset_f32(&meter->forward);
+    dpc_energy_reset_f32(&meter->reverse);
 }

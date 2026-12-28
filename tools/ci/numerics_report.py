@@ -20,11 +20,12 @@ COUNTS = {
     "rms_recovery": 64 * 2048,
     "dc_ripple": 250000,
     "energy_reversal": 2000000,
+    "energy_split": 2 * 1000000 * 3,
 }
 
 
 def validate(rows, precision, omitted=()):
-    if not set(omitted) <= {"dc_ripple", "energy_reversal", "rms_recovery"}:
+    if not set(omitted) <= {"dc_ripple", "energy_reversal", "energy_split", "rms_recovery"}:
         raise ValueError("cannot omit required numerical case")
     expected = set(COUNTS).difference(omitted)
     if len(rows) != len(expected) or {row["case"] for row in rows} != expected:

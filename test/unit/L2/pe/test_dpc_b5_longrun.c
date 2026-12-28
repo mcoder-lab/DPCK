@@ -33,6 +33,29 @@ int main(void)
             }
         }
     }
+    /* 非二进制周期。用双精度对已舍入的单拍增量计算参考值，单独检查累加漂移。 */
+    dpc_energy_split_f32_t split;
+    const dpc_f32_t ts = 0.001f;
+    if (dpc_energy_split_init_f32(&split, ts) != DPC_OK)
+    {
+        return 7;
+    }
+    const double positive = (double)(1024.0f * ts);
+    const double negative = (double)(768.0f * ts);
+    for (uint32_t i = 1u; i <= 1000000u; ++i)
+    {
+        if ((dpc_energy_split_run_f32(&split, 1024.0f) != DPC_OK) ||
+            (dpc_energy_split_run_f32(&split, -768.0f) != DPC_OK))
+        {
+            return 8;
+        }
+        const dpc_f32_t expected = (dpc_f32_t)((double)i * (positive - negative));
+        const dpc_f32_t actual = dpc_energy_split_net_f32(&split);
+        if (!((actual >= expected) && (actual <= expected)))
+        {
+            return 9;
+        }
+    }
     dpc_rms_window_f32_t rms;
     dpc_i2t_f32_t i2t;
     dpc_plausibility_f32_t check;

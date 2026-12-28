@@ -45,8 +45,11 @@
 **在自己的编译器上验证数值精度。** 按下方快速开始配置主机工程后，运行
 `cmake --build build/host --config Release --target check_numerics`。
 [验证指南](docs/verification/numerics.md)列出了插值、大脉冲滑动平均、滑窗 RMS 恢复、直流偏置下的方差和双向电能计量的参考值与通过条件。
-完整配置下每种精度执行 9,664,660 次检查。
+完整配置下每种精度执行 15,664,660 次检查。
 单精度与双精度分别生成 JSON 报告，记录样本数、最大绝对误差和失败数。
+
+**双向电能分计。** 启用 `MOD_ENERGY` 后，使用 `dpc_energy_split_run_f32` 将正、负功率分别计入两个非负计数器。
+单侧超限时另一侧仍可独立累计。详见[可运行示例和性能对比](docs/verification/numerics.md#energy-split)。
 
 [@mcoder-lab](https://github.com/mcoder-lab) 负责维护 DPCK、审查变更和发布版本。
 例如，[v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) 增加了 PI 在线无扰调参接口，

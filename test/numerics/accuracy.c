@@ -290,6 +290,37 @@ static int check_ripple(void)
 #endif
 
 #if DPC_CFG_MOD_ENERGY
+static int check_split(void)
+{
+    result_t result = {0};
+    for (int sign = -1; sign <= 1; sign += 2)
+    {
+        INSTANCE(dpc_energy_split) meter;
+        if (API(dpc_energy_split_init)(&meter, (real_t)1 / 16) != DPC_OK)
+        {
+            return 1;
+        }
+        const real_t residual = (real_t)sign * 2048 * EPSILON;
+        for (unsigned i = 1u; i <= 1000000u; ++i)
+        {
+            if ((API(dpc_energy_split_run)(&meter, 4096) != DPC_OK) ||
+                (API(dpc_energy_split_run)(&meter, -4096) != DPC_OK) ||
+                (API(dpc_energy_split_run)(&meter, residual) != DPC_OK) ||
+                (meter.forward.saturated != 0u) || (meter.reverse.saturated != 0u))
+            {
+                return 1;
+            }
+            /* 每侧整拍电能为 256 J，微量累积用整数轮数乘二的幂独立计算。 */
+            const real_t base = (real_t)i * 256;
+            const real_t net = (real_t)i * residual / 16;
+            observe(&result, meter.forward.joule, (sign > 0) ? base + net : base, 0.0);
+            observe(&result, meter.reverse.joule, (sign < 0) ? base - net : base, 0.0);
+            observe(&result, API(dpc_energy_split_net)(&meter), net, 0.0);
+        }
+    }
+    return report("energy_split", &result);
+}
+
 static int check_reversal(void)
 {
     result_t result = {0};
@@ -376,6 +407,7 @@ int main(void)
 #endif
 #if DPC_CFG_MOD_ENERGY
     failed |= check_reversal();
+    failed |= check_split();
 #endif
     return failed;
 }

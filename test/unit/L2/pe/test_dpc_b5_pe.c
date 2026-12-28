@@ -167,6 +167,46 @@ static void test_ntc_and_derate_gold(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, temperature);
 }
 
+static void test_energy_split(void)
+{
+    dpc_energy_split_f32_t m;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_energy_split_init_f32(NULL, 0.01f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_energy_split_init_f32(&m, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_init_f32(&m, 0.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_energy_split_run_f32(NULL, 1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_energy_split_run_f32(&m, -1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_init_f32(&m, 0.0625f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, 57600.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, -14400.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f32(&m, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f32(&m, DPC_TEST_INF_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f32(&m, -1000001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f32(&m, 1000001.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 1.0f, dpc_energy_wh_f32(&m.forward));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.25f, dpc_energy_wh_f32(&m.reverse));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 2700.0f, dpc_energy_split_net_f32(&m));
+    dpc_energy_split_reset_f32(&m);
+    /* 16000 × 62500 J 恰好到上限，再加 1 J 才触发正向锁存。 */
+    for (unsigned i = 0u; i < 16000u; ++i)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, 1000000.0f));
+    }
+    TEST_ASSERT_EQUAL_UINT16(0u, m.forward.saturated);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f32(&m, 16.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, -16.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, -0.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, 0.0f));
+    TEST_ASSERT_EQUAL_UINT16(1u, m.forward.saturated);
+    TEST_ASSERT_EQUAL_UINT16(0u, m.reverse.saturated);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 1.0e9f, m.forward.joule);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 1.0f, m.reverse.joule);
+    dpc_energy_split_reset_f32(&m);
+    TEST_ASSERT_EQUAL_UINT16(0u, m.forward.saturated);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_energy_split_net_f32(&m));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f32(&m, -16.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -1.0f, dpc_energy_split_net_f32(&m));
+}
+
 static void test_energy_reversal_and_sub_ulp_limit(void)
 {
     dpc_energy_f32_t energy;
@@ -628,6 +668,21 @@ static void test_b5_abc_zero_and_sensor_recovery_paths(void)
     TEST_ASSERT_EQUAL_UINT16(0u, dpc_plausibility_run_f32(&redundant, 0.0f, 0.0f));
 }
 #if DPC_CFG_ENABLE_F64
+static void test_energy_split_f64(void)
+{
+    dpc_energy_split_f64_t m;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_init_f64(&m, 0.0625));
+    m.reverse.joule = 1.0e9;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f64(&m, -1.0e-9));
+    TEST_ASSERT_EQUAL_UINT16(1u, m.reverse.saturated);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_run_f64(&m, 16.0));
+    TEST_ASSERT_EQUAL_UINT16(0u, m.forward.saturated);
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, -999999999.0, dpc_energy_split_net_f64(&m));
+    dpc_energy_split_reset_f64(&m);
+    TEST_ASSERT_EQUAL_UINT16(0u, m.reverse.saturated);
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, 0.0, dpc_energy_split_net_f64(&m));
+}
+
 static void test_energy_reversal_f64(void)
 {
     dpc_energy_f64_t energy;
@@ -741,6 +796,7 @@ int main(void)
     RUN_TEST(test_power_single_and_abc);
     RUN_TEST(test_ntc_and_derate_gold);
     RUN_TEST(test_energy_and_i2t_gold);
+    RUN_TEST(test_energy_split);
     RUN_TEST(test_energy_reversal_and_sub_ulp_limit);
     RUN_TEST(test_thd_synchronous_dft);
     RUN_TEST(test_threshold_and_plausibility_fault);
@@ -751,6 +807,7 @@ int main(void)
     RUN_TEST(test_b5_abc_zero_and_sensor_recovery_paths);
 #if DPC_CFG_ENABLE_F64
     RUN_TEST(test_b5_double_precision_gold);
+    RUN_TEST(test_energy_split_f64);
     RUN_TEST(test_energy_reversal_f64);
 #endif
     return UNITY_END();
