@@ -158,6 +158,9 @@ jobs:
           python tools/ci/check_b7_matrix.py --generator 'Visual Studio 17 2022'
           python tools/ci/check_b8_release.py --target msvc --msvc-generator 'Visual Studio 17 2022'
 
+      - name: Summarize numerical regression results
+        run: python tools/ci/numerics_report.py --summary build/host-all
+
   zynq7000:
     name: Cross-Compile Zynq-7000 (Cortex-A9 & QEMU)
     timeout-minutes: 30

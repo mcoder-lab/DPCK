@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/** @file accuracy.c
+ *  @brief 主机数值回归：解析线段、网格边界及混合幅值滑窗。每项输出一行 JSON。
+ */
+#include "dpc_test_fp.h"
+#include "L0/core/dpc_finite.h"
+#include <float.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#if defined(DPC_PROBE_f64)
+#include "L1/dsp/dpc_mavg_f64.h"
+#include "L1/math/dpc_interp1d_f64.h"
+#include "L1/math/dpc_interp2d_f64.h"
+#define API(name) name##_f64
+#define INSTANCE(name) name##_f64_t
+#define PRECISION "f64"
+#define EPSILON DBL_EPSILON
+typedef dpc_f64_t real_t;
+#else
+#include "L1/dsp/dpc_mavg_f32.h"
+#include "L1/math/dpc_interp1d_f32.h"
+#include "L1/math/dpc_interp2d_f32.h"
+#define API(name) name##_f32
+#define INSTANCE(name) name##_f32_t
+#define PRECISION "f32"
+#define EPSILON FLT_EPSILON
+typedef dpc_f32_t real_t;
+#endif
+
+typedef struct
+{
+    unsigned count;
+    unsigned failures;
+    double peak;
+} result_t;
+
+static void observe(result_t *result, real_t actual, real_t expected, double tolerance)
+{
+    ++result->count;
+    if (API(dpc_isfinite)(actual) == 0u)
+    {
+        ++result->failures;
+        return;
+    }
+    const double error = fabs((double)actual - (double)expected);
+    if (error > result->peak)
+    {
+        result->peak = error;
+    }
+    if (error > tolerance)
+    {
+        ++result->failures;
+    }
+}
+
+static int report(const char *name, const result_t *result)
+{
+    printf("{\"precision\":\"%s\",\"case\":\"%s\",\"samples\":%u,\"failures\":%u,\"max_abs_error\":%.17g}\n",
+           PRECISION, name, result->count, result->failures, result->peak);
+    return (result->count == 0u) || (result->failures != 0u);
+}
+
+static int check_knot(void)
+{
+    const real_t xs[] = {-1, 0, 3};
+    const real_t ys[] = {1048576, 0, -3};
+    real_t inverse[2];
+    INSTANCE(dpc_interp1d_irregular) table;
+    if (API(dpc_interp1d_irregular_init)(&table, xs, ys, inverse, 3u) != DPC_OK)
+    {
+        return 1;
+    }
+    result_t result = {0};
+    /* 二进制可精确表示的查询点，左段解析值为 -2^20 x。 */
+    for (unsigned i = 1u; i <= 65536u; ++i)
+    {
+        const real_t x = -(real_t)i * EPSILON / 65536;
+        observe(&result, API(dpc_interp1d_irregular_run)(&table, x), -1048576 * x, 0.0);
+    }
+    return report("irregular_knot", &result);
+}
+
+static int check_grid(void)
+{
+    static real_t values[64u * 64u];
+    result_t result = {0};
+    for (uint16_t ny = 2u; ny <= 64u; ++ny)
+    {
+        for (uint16_t nx = 2u; nx <= 64u; ++nx)
+        {
+            for (unsigned i = 0u; i < (unsigned)nx * ny; ++i)
+            {
+                values[i] = ((i & 1u) != 0u) ? (real_t)(i + 1u) * EPSILON : (real_t)1000000;
+            }
+            INSTANCE(dpc_interp2d) table;
+            if (API(dpc_interp2d_init)(&table, values, nx, ny, 0, 1, 0, 1) != DPC_OK)
+            {
+                return 1;
+            }
+            for (unsigned y = 0u; y <= ny; ++y)
+            {
+                for (unsigned x = 0u; x <= nx; ++x)
+                {
+                    const unsigned row = (y < ny) ? y : (unsigned)ny - 1u;
+                    const unsigned col = (x < nx) ? x : (unsigned)nx - 1u;
+                    const real_t actual = API(dpc_interp2d_run)(&table, (real_t)x, (real_t)y);
+                    observe(&result, actual, values[row * nx + col], 0.0);
+                }
+            }
+        }
+    }
+    return report("grid_nodes_and_clamps", &result);
+}
+
+static int check_window(void)
+{
+    result_t result = {0};
+    for (uint16_t n = 1u; n <= DPC_MAVG_MAX_TAPS; ++n)
+    {
+        INSTANCE(dpc_mavg) filter;
+        if (API(dpc_mavg_init)(&filter, n) != DPC_OK)
+        {
+            return 1;
+        }
+        /* Q20 整数窗口和可由 binary64 精确表示，覆盖正负脉冲移出和启动阶段。 */
+        int64_t history[DPC_MAVG_MAX_TAPS] = {0};
+        int64_t sum = 0;
+        for (unsigned i = 0u; i < 16384u; ++i)
+        {
+            int64_t sample = (int64_t)((i * 7919u) % 1048576u) - 524288;
+            if (i % 199u == 0u)
+            {
+                sample = ((i & 1u) != 0u) ? INT64_C(1048576000000) : -INT64_C(1048576000000);
+            }
+            sum += sample - history[i % n];
+            history[i % n] = sample;
+            const unsigned filled = (i < n) ? i + 1u : n;
+            const real_t expected = (real_t)((double)sum / (1048576.0 * (double)filled));
+            real_t actual = 0;
+            if (API(dpc_mavg_run)(&filter, (real_t)sample / 1048576, &actual) != DPC_OK)
+            {
+                return 1;
+            }
+            observe(&result, actual, expected, (double)EPSILON * fabs((double)expected));
+        }
+    }
+    return report("moving_average", &result);
+}
+
+int main(void)
+{
+    if (dpc_test_enable_fp_traps() != 0)
+    {
+        return 1;
+    }
+    int failed = check_knot();
+    failed |= check_grid();
+    failed |= check_window();
+    return failed;
+}

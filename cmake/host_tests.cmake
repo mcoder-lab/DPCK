@@ -14,6 +14,33 @@ dpc_quality(dpck_l0_tests)
 dpc_instrument(dpck_l0_tests)
 dpc_test_fp_traps(dpck_l0_tests)
 add_test(NAME l0_core COMMAND dpck_l0_tests)
+
+# 同一组输入在主机上分别调用实际的 f32 / f64 接口。
+if(DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_INTERP2D AND DPC_CFG_MOD_MAVG)
+    set(numerics_targets)
+    foreach(precision IN ITEMS f32 f64)
+        if(precision STREQUAL "f64" AND NOT DPC_CFG_ENABLE_F64)
+            continue()
+        endif()
+        set(probe dpck_numerics_${precision})
+        add_executable(${probe} test/numerics/accuracy.c)
+        target_include_directories(${probe} PRIVATE test/support)
+        target_link_libraries(${probe} PRIVATE dpck::dpck)
+        target_compile_definitions(${probe} PRIVATE DPC_PROBE_${precision})
+        dpc_quality(${probe})
+        dpc_instrument(${probe})
+        dpc_test_assert(${probe})
+        dpc_test_fp_traps(${probe})
+        set(report_command "${Python3_EXECUTABLE}" "${DPC_ROOT}/tools/ci/numerics_report.py"
+            "$<TARGET_FILE:${probe}>" "${precision}" "${CMAKE_C_COMPILER_ID}-${CMAKE_C_COMPILER_VERSION}"
+            "${DPC_BUILD}/numerics-${precision}.json")
+        add_test(NAME numerics_${precision} COMMAND ${report_command})
+        set_tests_properties(numerics_${precision} PROPERTIES LABELS numerics)
+        add_custom_target(report_${precision} COMMAND ${report_command} DEPENDS ${probe} VERBATIM)
+        list(APPEND numerics_targets report_${precision})
+    endforeach()
+    add_custom_target(check_numerics DEPENDS ${numerics_targets})
+endif()
 # B2 数学套件：整组模块独立选择后执行黄金向量与边界测试。
 if(DPC_CFG_MOD_CONST AND DPC_CFG_MOD_BASIC AND DPC_CFG_MOD_ANGLE AND DPC_CFG_MOD_TRIG AND
    DPC_CFG_MOD_FASTMATH AND DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_POLY AND
