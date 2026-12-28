@@ -16,6 +16,7 @@
 #define API(name) name##_f64
 #define INSTANCE(name) name##_f64_t
 #define PRECISION "f64"
+#define NEXT_REAL nextafter
 #define EPSILON DBL_EPSILON
 typedef dpc_f64_t real_t;
 #else
@@ -25,6 +26,7 @@ typedef dpc_f64_t real_t;
 #define API(name) name##_f32
 #define INSTANCE(name) name##_f32_t
 #define PRECISION "f32"
+#define NEXT_REAL nextafterf
 #define EPSILON FLT_EPSILON
 typedef dpc_f32_t real_t;
 #endif
@@ -80,6 +82,57 @@ static int check_knot(void)
         observe(&result, API(dpc_interp1d_irregular_run)(&table, x), -1048576 * x, 0.0);
     }
     return report("irregular_knot", &result);
+}
+
+/* 用实际存储的间距构造解析直线，避免把十进制输入量化误差计入插值误差。 */
+static int check_decimal_intervals(void)
+{
+    result_t accuracy = {0};
+    result_t monotonicity = {0};
+    uint32_t seed = 123u;
+    for (unsigned i = 0u; i < 128u; ++i)
+    {
+        const real_t width = (real_t)(5u * i + 1u) / 100;
+        const real_t xs[] = {0, width, 3 * width};
+        const double tolerance = 2.0 * (double)EPSILON * (double)width;
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            const real_t direction = (real_t)sign;
+            const real_t ys[] = {-direction * width, direction * width, 0};
+            real_t inverse[2];
+            INSTANCE(dpc_interp1d_irregular) table;
+            if (API(dpc_interp1d_irregular_init)(&table, xs, ys, inverse, 3u) != DPC_OK)
+            {
+                return 1;
+            }
+            for (unsigned j = 0u; j < 4096u; ++j)
+            {
+                seed = UINT32_C(1664525) * seed + UINT32_C(1013904223);
+                const real_t x = width * ((real_t)(seed >> 8u) / 16777216);
+                const real_t actual = API(dpc_interp1d_irregular_run)(&table, x);
+                observe(&accuracy, actual, direction * (2 * x - width), tolerance);
+            }
+            /* 在切换点左右各扫描八个相邻浮点数，记录逆向步长及违反次数。 */
+            real_t x = width / 2;
+            for (unsigned j = 0u; j < 8u; ++j)
+            {
+                x = NEXT_REAL(x, 0);
+            }
+            real_t previous = API(dpc_interp1d_irregular_run)(&table, x);
+            observe(&accuracy, previous, direction * (2 * x - width), tolerance);
+            for (unsigned j = 0u; j < 16u; ++j)
+            {
+                x = NEXT_REAL(x, width);
+                const real_t actual = API(dpc_interp1d_irregular_run)(&table, x);
+                observe(&accuracy, actual, direction * (2 * x - width), tolerance);
+                const real_t reversal = direction * (previous - actual);
+                observe(&monotonicity, (reversal > 0) ? reversal : 0, 0, 0.0);
+                previous = actual;
+            }
+        }
+    }
+    const int failed = report("decimal_intervals", &accuracy);
+    return failed | report("midpoint_reversals", &monotonicity);
 }
 
 static int check_grid(void)
@@ -156,6 +209,7 @@ int main(void)
         return 1;
     }
     int failed = check_knot();
+    failed |= check_decimal_intervals();
     failed |= check_grid();
     failed |= check_window();
     return failed;
