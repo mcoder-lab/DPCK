@@ -23,12 +23,26 @@ dpc_status_t dpc_mavg_init_f32(dpc_mavg_f32_t *filter, uint16_t window)
     return DPC_OK;
 }
 
+/* TwoSum 分离加法舍入残差，不要求两项按绝对值排序。 */
+static dpc_f32_t dpc_mavg_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
+{
+    const dpc_f32_t part = sum - a;
+    return (a - (sum - part)) + (b - part);
+}
+
 static void dpc_mavg_add_f32(dpc_mavg_f32_t *filter, dpc_f32_t delta)
 {
-    const dpc_f32_t corrected = delta - filter->compensation;
-    const dpc_f32_t updated = filter->sum + corrected;
-    filter->compensation = (updated - filter->sum) - corrected;
-    filter->sum = dpc_flush_tiny_f32(updated);
+    const dpc_f32_t updated = filter->sum + delta;
+    filter->compensation -= dpc_mavg_error_f32(filter->sum, delta, updated);
+    filter->sum = updated;
+}
+
+static void dpc_mavg_normalize_f32(dpc_mavg_f32_t *filter)
+{
+    const dpc_f32_t corrected = filter->sum - filter->compensation;
+    const dpc_f32_t error = dpc_mavg_error_f32(filter->sum, -filter->compensation, corrected);
+    filter->sum = dpc_flush_tiny_f32(corrected);
+    filter->compensation = dpc_flush_tiny_f32(-error);
 }
 
 dpc_status_t dpc_mavg_run_f32(dpc_mavg_f32_t *filter, dpc_f32_t input, dpc_f32_t *value)
@@ -48,7 +62,12 @@ dpc_status_t dpc_mavg_run_f32(dpc_mavg_f32_t *filter, dpc_f32_t input, dpc_f32_t
     }
     const dpc_f32_t old = filter->ring[filter->index];
     filter->ring[filter->index] = input;
-    dpc_mavg_add_f32(filter, input - old);
+    /* 分别保留样本差和滑动求和的舍入残差，避免大信号移出时丢失小信号。 */
+    const dpc_f32_t delta = input - old;
+    const dpc_f32_t error = dpc_mavg_error_f32(input, -old, delta);
+    dpc_mavg_add_f32(filter, delta);
+    filter->compensation -= error;
+    dpc_mavg_normalize_f32(filter);
     ++filter->index;
     if (filter->index >= filter->window)
     {
@@ -74,5 +93,6 @@ dpc_status_t dpc_mavg_rebase_f32(dpc_mavg_f32_t *filter)
     {
         dpc_mavg_add_f32(filter, filter->ring[i]);
     }
+    dpc_mavg_normalize_f32(filter);
     return DPC_OK;
 }

@@ -39,7 +39,13 @@
 
 - **`MOD_LPF1`**：支持后向欧拉（`α = Ts / (τ + Ts)`，支持 CLA）与双线性 Tustin（`dpc_lpf1_tustin_*`，高频衰减更陡）。时间常数 `τ = 1 / (2π·fc)`。
 - **`MOD_BIQUAD`**：Direct Form II Transposed（DF2T）结构，内部执行次正规数冲零与 Jury 稳定性校验，极点全部严格位于单位圆内；是 `MOD_PR` 与 `MOD_NOTCH` 的底层内核。
-- **`MOD_MEDIAN` 与 `MOD_MAVG`**：3/5 点中值滤波用于剔除 ADC 开关毛刺而不拖慢阶跃边沿；滑动平均器采用增量和加周期重校准策略，避免长跑浮点漂移。
+- **`MOD_MEDIAN`** 使用 3/5 点中值滤波剔除 ADC 开关毛刺。
+- **`MOD_MAVG`** 支持 1 至 64 点窗口。窗口未满时，分母为实际采样数。每次更新用 TwoSum
+  分别保留新旧样本之差和窗口求和的舍入残差，再将补偿并回总和。这样可以在大脉冲移出后恢复小信号。
+  例如，单点窗口依次输入 `1000000` 和 `0.015625`，第二次输出应为 `0.015625`。
+  更新保持 O(1)，补偿会增加浮点运算量。请保留严格浮点运算顺序，并在目标平台复测快环耗时。
+  如需定期重算窗口和，可在慢速维护路径调用 `dpc_mavg_rebase_f32` 或 `dpc_mavg_rebase_f64`。
+  运行 `python tools/ci/check_b3_longrun.py --generator Ninja` 可复测混合幅值输入和一亿步长程漂移。
 
 ### 微分、积分与频域分析（`MOD_DIFF` / `MOD_INTEGRATOR` / `MOD_KALMAN1` / `MOD_GOERTZEL` / `MOD_SDFT` / `MOD_SYMCOMP`）
 
