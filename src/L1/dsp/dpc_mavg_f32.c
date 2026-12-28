@@ -5,6 +5,7 @@
 #include "L1/dsp/dpc_mavg_f32.h"
 #include "L0/core/dpc_finite.h"
 #include "L0/core/dpc_numeric.h"
+#include <math.h>
 #include <stddef.h>
 
 dpc_status_t dpc_mavg_init_f32(dpc_mavg_f32_t *filter, uint16_t window)
@@ -24,10 +25,16 @@ dpc_status_t dpc_mavg_init_f32(dpc_mavg_f32_t *filter, uint16_t window)
 }
 
 /* TwoSum 分离加法舍入残差，不要求两项按绝对值排序。 */
-static dpc_f32_t dpc_mavg_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
+static dpc_f32_t dpc_mavg_delta_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
 {
     const dpc_f32_t part = sum - a;
     return (a - (sum - part)) + (b - part);
+}
+
+/* FastTwoSum 用于累加与归一化。抵消后补偿量可能更大，必须按幅值选择顺序。 */
+static dpc_f32_t dpc_mavg_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
+{
+    return (fabsf(a) >= fabsf(b)) ? ((a - sum) + b) : ((b - sum) + a);
 }
 
 static void dpc_mavg_add_f32(dpc_mavg_f32_t *filter, dpc_f32_t delta)
@@ -64,7 +71,7 @@ dpc_status_t dpc_mavg_run_f32(dpc_mavg_f32_t *filter, dpc_f32_t input, dpc_f32_t
     filter->ring[filter->index] = input;
     /* 分别保留样本差和滑动求和的舍入残差，避免大信号移出时丢失小信号。 */
     const dpc_f32_t delta = input - old;
-    const dpc_f32_t error = dpc_mavg_error_f32(input, -old, delta);
+    const dpc_f32_t error = dpc_mavg_delta_error_f32(input, -old, delta);
     dpc_mavg_add_f32(filter, delta);
     filter->compensation -= error;
     dpc_mavg_normalize_f32(filter);

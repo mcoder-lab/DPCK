@@ -27,6 +27,7 @@ def translate(source):
     if re.search(r"DPC_GEN_F32_ONLY_(BEGIN|END)", content):
         raise ValueError(f"unterminated f32-only block: {source}")
     content = FLOAT_LITERAL.sub(r"\1", content)
+    content = re.sub(r"\bfabsf(?=\s*\()", "fabs", content)
     content = content.replace("_f32", "_f64").replace("_F32", "_F64")
     content = content.replace('"L0/core/dpc_math_backend.h"', '"L0/core/dpc_math_backend_f64.h"')
     content = re.sub(r"\bFLT_MAX\b", "DBL_MAX", content)
