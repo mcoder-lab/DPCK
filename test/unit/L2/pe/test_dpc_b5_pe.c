@@ -95,6 +95,19 @@ static void test_rms_exponential_window_cycle_gold(void)
     }
     dpc_rms_window_reset_f32(&window);
     TEST_ASSERT_EQUAL_UINT16(0u, window.count);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_push_f32(&window, 1000000.0f));
+    for (unsigned j = 0u; j < 4u; ++j)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_push_f32(&window, (dpc_f32_t)(j + 1u)));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_read_f32(&window, &value));
+    TEST_ASSERT_FLOAT_WITHIN(0.000001f, 2.7386128f, value);
+    window.index = window.window;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_push_f32(&window, 0.0f));
+    window.window = DPC_RMS_MAX_WINDOW + 1u;
+    window.count = window.window;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_read_f32(&window, &value));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_rms_window_init_f32(&window, 4u));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_rms_window_read_f32(&window, &value));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_rms_cycle_push_f32(&cycle, 1.0f, 1u));
 }

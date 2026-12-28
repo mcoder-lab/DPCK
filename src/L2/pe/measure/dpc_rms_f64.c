@@ -48,6 +48,10 @@ dpc_status_t dpc_rms_window_push_f64(dpc_rms_window_f64_t *rms, dpc_f64_t sample
     {
         return DPC_ERR_RANGE;
     }
+    if (rms->index >= rms->window)
+    {
+        return DPC_ERR_STATE;
+    }
     const dpc_f64_t square = sample * sample;
     rms->square_sum = rms->square_sum - rms->ring[rms->index] + square;
     rms->ring[rms->index] = square;
@@ -70,11 +74,31 @@ dpc_status_t dpc_rms_window_read_f64(const dpc_rms_window_f64_t *rms, dpc_f64_t 
         return DPC_ERR_PARAM;
     }
     *value = 0.0;
-    if ((rms == NULL) || (rms->window == 0u) || (rms->count != rms->window))
+    if ((rms == NULL) || (rms->window == 0u) || (rms->window > DPC_RMS_MAX_WINDOW) ||
+        (rms->count != rms->window))
     {
         return DPC_ERR_STATE;
     }
-    const dpc_f64_t mean = rms->square_sum * rms->inv_window;
+    /* 强脉冲移出时滚动和可能已丢失全部弱信号。慢环只对当前窗口的非负平方值求和。 */
+    dpc_f64_t a = 0.0;
+    dpc_f64_t b = 0.0;
+    dpc_f64_t c = 0.0;
+    dpc_f64_t d = 0.0;
+    unsigned i = 0u;
+    for (; i + 3u < rms->window; i += 4u)
+    {
+        a += rms->ring[i];
+        b += rms->ring[i + 1u];
+        c += rms->ring[i + 2u];
+        d += rms->ring[i + 3u];
+    }
+    dpc_f64_t sum = (a + b) + (c + d);
+    for (; i < rms->window; ++i)
+    {
+        sum += rms->ring[i];
+    }
+    /* 直接除以窗长，避免预先舍入倒数导致等幅输入的均值偏移。 */
+    const dpc_f64_t mean = sum / (dpc_f64_t)rms->window;
     *value = dpc_port_sqrt_fast_f64((mean > 0.0) ? mean : 0.0);
     return DPC_OK;
 }

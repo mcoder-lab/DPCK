@@ -150,7 +150,10 @@
 
 - **测量分析（7 个）**：
   - `MOD_ADC_CAL`：`phys = gain · (raw - offset)`，支持运行中零点校准；
-  - `MOD_RMS` / `MOD_POWER`：快环仅做乘累加，开方延迟到慢环读取，保证快环确定性；
+  - `MOD_RMS` / `MOD_POWER` 的快环更新不执行开方。固定滑窗 RMS 每次更新为常数时间。
+    慢环调用 `dpc_rms_window_read_f32` 或 `dpc_rms_window_read_f64` 时重新汇总当前窗口的平方值，
+    再除以窗长并开方。读取耗时随窗长变化，最多读取 64 项。调用方须保证读取期间没有并发更新。
+    `square_sum` 是滚动估计，可能因强脉冲抵消丢失低位，不能代替读取接口。
   - `MOD_ENERGY`：按幅值排序，用 FastTwoSum 分别保存单拍累加与补偿归并的舍入残差。扩展值为 `joule - compensation`，无法消除输入采样或乘法本身的误差。恰好达到 ±10⁹ J 不报警，超过边界即钳位并返回 `DPC_ERR_RANGE`。反向功率可使累计值离开边界，`saturated` 保持置位直到复位。单拍更新无循环、无除法；
   - `MOD_THD`：整周期 Goertzel 计算基波与 2–8 次谐波总畸变率；
   - `MOD_NTC`：5 点单调分段线性查表并内置开路/短路异常判定；

@@ -10,6 +10,9 @@
 #include <stdio.h>
 
 #if defined(DPC_PROBE_f64)
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f64.h"
+#endif
 #include "L1/dsp/dpc_mavg_f64.h"
 #include "L1/math/dpc_interp1d_f64.h"
 #include "L1/math/dpc_interp2d_f64.h"
@@ -26,6 +29,9 @@
 #define EPSILON DBL_EPSILON
 typedef dpc_f64_t real_t;
 #else
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f32.h"
+#endif
 #include "L1/dsp/dpc_mavg_f32.h"
 #include "L1/math/dpc_interp1d_f32.h"
 #include "L1/math/dpc_interp2d_f32.h"
@@ -312,6 +318,45 @@ static int check_reversal(void)
 }
 #endif
 
+#if DPC_CFG_MOD_RMS
+static int check_rms_recovery(void)
+{
+    result_t result = {0};
+    const real_t small = (real_t)1 / 1024;
+    for (uint16_t n = 1u; n <= DPC_RMS_MAX_WINDOW; ++n)
+    {
+        INSTANCE(dpc_rms_window) meter;
+        if (API(dpc_rms_window_init)(&meter, n) != DPC_OK)
+        {
+            return 1;
+        }
+        /* 不重置环。脉冲移出后，窗口内仅余等幅小信号，解析 RMS 为其幅值。 */
+        for (unsigned i = 0u; i < 2048u; ++i)
+        {
+            const real_t pulse = (i % 2u == 0u) ? (real_t)1000000 : (real_t)-1000000;
+            if (API(dpc_rms_window_push)(&meter, pulse) != DPC_OK)
+            {
+                return 1;
+            }
+            for (uint16_t j = 0u; j < n; ++j)
+            {
+                if (API(dpc_rms_window_push)(&meter, (j % 2u == 0u) ? small : -small) != DPC_OK)
+                {
+                    return 1;
+                }
+            }
+            real_t actual = 0;
+            if (API(dpc_rms_window_read)(&meter, &actual) != DPC_OK)
+            {
+                return 1;
+            }
+            observe(&result, actual, small, 2.0 * (double)EPSILON * (double)small);
+        }
+    }
+    return report("rms_recovery", &result);
+}
+#endif
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -323,6 +368,9 @@ int main(void)
     failed |= check_segments();
     failed |= check_grid();
     failed |= check_window();
+#if DPC_CFG_MOD_RMS
+    failed |= check_rms_recovery();
+#endif
 #if DPC_CFG_MOD_STAT
     failed |= check_ripple();
 #endif

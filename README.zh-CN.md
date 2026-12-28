@@ -44,8 +44,8 @@
 
 **在自己的编译器上验证数值精度。** 按下方快速开始配置主机工程后，运行
 `cmake --build build/host --config Release --target check_numerics`。
-[验证指南](docs/verification/numerics.md)列出了插值、大脉冲滑动平均、直流偏置下的方差和双向电能计量的参考值与通过条件。
-完整配置下每种精度执行 9,533,588 次检查。
+[验证指南](docs/verification/numerics.md)列出了插值、大脉冲滑动平均、滑窗 RMS 恢复、直流偏置下的方差和双向电能计量的参考值与通过条件。
+完整配置下每种精度执行 9,664,660 次检查。
 单精度与双精度分别生成 JSON 报告，记录样本数、最大绝对误差和失败数。
 
 [@mcoder-lab](https://github.com/mcoder-lab) 负责维护 DPCK、审查变更和发布版本。

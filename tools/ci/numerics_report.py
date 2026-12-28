@@ -17,13 +17,14 @@ COUNTS = {
     "midpoint_reversals": 128 * 2 * 16,
     "grid_nodes_and_clamps": sum(n + 1 for n in range(2, 65)) ** 2,
     "moving_average": 64 * 16384,
+    "rms_recovery": 64 * 2048,
     "dc_ripple": 250000,
     "energy_reversal": 2000000,
 }
 
 
 def validate(rows, precision, omitted=()):
-    if not set(omitted) <= {"dc_ripple", "energy_reversal"}:
+    if not set(omitted) <= {"dc_ripple", "energy_reversal", "rms_recovery"}:
         raise ValueError("cannot omit required numerical case")
     expected = set(COUNTS).difference(omitted)
     if len(rows) != len(expected) or {row["case"] for row in rows} != expected:

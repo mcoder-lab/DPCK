@@ -27,7 +27,8 @@ class NumericsReportTests(unittest.TestCase):
                 validate([{**rows[0], field: value}, *rows[1:]], "f32")
 
     def test_trimmed_build_requires_explicit_omissions(self):
-        for omitted in (["energy_reversal"], ["dc_ripple"], ["dc_ripple", "energy_reversal"]):
+        for omitted in (["energy_reversal"], ["dc_ripple"], ["rms_recovery"],
+                        ["dc_ripple", "energy_reversal", "rms_recovery"]):
             rows = [row for row in sample_rows("f32") if row["case"] not in omitted]
             validate(rows, "f32", omitted)
             with self.assertRaises(ValueError):

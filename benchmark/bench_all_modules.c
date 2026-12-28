@@ -22,6 +22,9 @@
 #include "L2/ctrl/observer/dpc_smo_f32.h"
 #include "L2/ctrl/observer/dpc_sogi_pll_f32.h"
 #include "L2/ctrl/observer/dpc_srf_pll_f32.h"
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f32.h"
+#endif
 #include "L2/pe/modulation/dpc_svpwm_f32.h"
 #include "L2/pe/modulation/dpc_svpwm_q15.h"
 #include "L3/app/motor/bldc/dpc_mc_bldc_f32.h"
@@ -244,6 +247,21 @@ int main(int argc, char **argv)
     RUN_BENCH(results, count, "L1", "LUT jump cached", "irregular_jump_cached", n_fast, {
         const dpc_f32_t query = (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f;
         g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, query, &segment);
+    });
+#endif
+#if DPC_CFG_MOD_RMS
+    dpc_rms_window_f32_t rms;
+    if (dpc_rms_window_init_f32(&rms, 64u) != DPC_OK)
+    {
+        return 1;
+    }
+    RUN_BENCH(results, count, "L2", "RMS push 64", "dpc_rms_window_push_f32", n_fast, {
+        (void)dpc_rms_window_push_f32(&rms, (dpc_f32_t)(_i & 255u));
+    });
+    RUN_BENCH(results, count, "L2", "RMS read 64", "dpc_rms_window_read_f32", n_fast, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_window_read_f32(&rms, &result);
+        g_sink_f32 = result;
     });
 #endif
     RUN_BENCH(results, count, "L1", "Trig f32", "dpc_trig_sincos_f32", n_fast, {

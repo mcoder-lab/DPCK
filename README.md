@@ -45,8 +45,8 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 **Check numerical accuracy on your compiler.** After configuring the host build below, run
 `cmake --build build/host --config Release --target check_numerics`.
 The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
-for interpolation, moving averages after large pulses, variance on a large DC offset and
-bidirectional energy metering. The full build runs 9,533,588 checks per precision.
+for interpolation, moving averages after large pulses, RMS recovery after a pulse, variance on a large DC offset and
+bidirectional energy metering. The full build runs 9,664,660 checks per precision.
 Each precision gets a JSON report with sample counts, maximum absolute error and failures.
 
 [@mcoder-lab](https://github.com/mcoder-lab) maintains DPCK, reviews changes and manages releases.

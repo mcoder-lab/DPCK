@@ -54,7 +54,7 @@ DPC_FORCE_INLINE void dpc_rms_update_f32(dpc_rms_f32_t *rms, dpc_f32_t input)
 typedef struct
 {
     dpc_f32_t ring[DPC_RMS_MAX_WINDOW]; /**< 每拍的样本平方。 */
-    dpc_f32_t square_sum;               /**< 当前环总平方值。 */
+    dpc_f32_t square_sum;               /**< 滚动平方和估计，可能有抵消误差。请用读取接口取得 RMS。 */
     dpc_f32_t inv_window;               /**< 窗口长度倒数。 */
     uint16_t  window;                   /**< 窗口 [1,64]。 */
     uint16_t  count;                    /**< 已填样本数。 */
@@ -88,6 +88,7 @@ dpc_status_t dpc_rms_window_push_f32(dpc_rms_window_f32_t *rms, dpc_f32_t sample
 /** @brief 取填充完整的滑窗 RMS。
  *  @param[in] rms 有效实例。
  *  @param[out] value 实际 RMS，未填满返回零。
+ *  @note 慢环读取，重新汇总最多 64 个平方值，读取期间不得并发更新。
  *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
  */
 dpc_status_t dpc_rms_window_read_f32(const dpc_rms_window_f32_t *rms, dpc_f32_t *value);
