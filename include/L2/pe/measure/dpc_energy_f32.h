@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_energy_f32.h
- *  @brief 有功功率按拍累积有符号电能，Kahan 补偿。
+ *  @brief 有功功率按拍累积有符号电能，按幅值排序补偿舍入误差。
  */
 #ifndef DPC_ENERGY_F32_H
 #define DPC_ENERGY_F32_H
@@ -12,7 +12,7 @@ typedef struct
 {
     dpc_f32_t ts;           /**< 采样周期 [s]。 */
     dpc_f32_t joule;        /**< 累计电能 [J]，正/负功率可相互抵消。 */
-    dpc_f32_t compensation; /**< Kahan 数值补偿 [J]。 */
+    dpc_f32_t compensation; /**< 舍入补偿 [J]，扩展值为 joule - compensation。 */
     uint16_t  saturated;    /**< 计量限幅事件锁存。 */
 } dpc_energy_f32_t;
 
@@ -27,7 +27,7 @@ dpc_status_t dpc_energy_init_f32(dpc_energy_f32_t *energy, dpc_f32_t ts);
  *  @param[in,out] energy 运行状态。
  *  @param[in] power 有限有功功率 [W]。
  *  @return DPC_OK / DPC_ERR_RANGE / DPC_ERR_STATE；限幅后置 saturated。
- *  @note 无循环、无除法，CPU 快路径；达到计量上限不绕回。
+ *  @note 无循环、无除法。恰好达到边界不置位，越界后允许反向积分，锁存由 reset 清除。
  */
 dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power);
 

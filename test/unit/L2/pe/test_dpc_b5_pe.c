@@ -154,6 +154,38 @@ static void test_ntc_and_derate_gold(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, temperature);
 }
 
+static void test_energy_reversal_and_sub_ulp_limit(void)
+{
+    dpc_energy_f32_t energy;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_init_f32(&energy, 0.0625f));
+    for (int sign = -1; sign <= 1; sign += 2)
+    {
+        const dpc_f32_t direction = (dpc_f32_t)sign;
+        dpc_energy_reset_f32(&energy);
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, direction * 524288.0f));
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, direction * 0.0078125f));
+        TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_run_f32(&energy, DPC_TEST_INF_F32));
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, -direction * 524288.0f));
+        TEST_ASSERT_FLOAT_WITHIN(0.0f, direction / 2048.0f, energy.joule);
+
+        /* 1e9 J 处单精度间隔为 64 J。先回退 1 J，再回到边界，最后越界 1 J。 */
+        dpc_energy_reset_f32(&energy);
+        energy.joule = direction * 1.0e9f;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, -direction * 16.0f));
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, direction * 16.0f));
+        TEST_ASSERT_EQUAL_UINT16(0u, energy.saturated);
+        TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_run_f32(&energy, direction * 16.0f));
+        TEST_ASSERT_EQUAL_UINT16(1u, energy.saturated);
+        TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, energy.compensation);
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f32(&energy, -direction * 1024.0f));
+        TEST_ASSERT_FLOAT_WITHIN(0.0f, direction * (1.0e9f - 64.0f), energy.joule);
+        TEST_ASSERT_EQUAL_UINT16(1u, energy.saturated);
+    }
+    dpc_energy_reset_f32(&energy);
+    TEST_ASSERT_EQUAL_UINT16(0u, energy.saturated);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0625f, energy.ts);
+}
+
 static void test_energy_and_i2t_gold(void)
 {
     dpc_energy_f32_t energy;
@@ -583,6 +615,20 @@ static void test_b5_abc_zero_and_sensor_recovery_paths(void)
     TEST_ASSERT_EQUAL_UINT16(0u, dpc_plausibility_run_f32(&redundant, 0.0f, 0.0f));
 }
 #if DPC_CFG_ENABLE_F64
+static void test_energy_reversal_f64(void)
+{
+    dpc_energy_f64_t energy;
+    const dpc_f64_t small = 1.0 / 68719476736.0;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_init_f64(&energy, 0.0625));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f64(&energy, 524288.0));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f64(&energy, small));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_run_f64(&energy, -524288.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, small / 16.0, energy.joule);
+    energy.joule = 1.0e9;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_run_f64(&energy, small));
+    TEST_ASSERT_EQUAL_UINT16(1u, energy.saturated);
+}
+
 static void test_b5_double_precision_gold(void)
 {
     const dpc_ntc_cfg_f64_t ntc_cfg = {{0.1, 0.3, 0.5, 0.7, 0.9},
@@ -682,6 +728,7 @@ int main(void)
     RUN_TEST(test_power_single_and_abc);
     RUN_TEST(test_ntc_and_derate_gold);
     RUN_TEST(test_energy_and_i2t_gold);
+    RUN_TEST(test_energy_reversal_and_sub_ulp_limit);
     RUN_TEST(test_thd_synchronous_dft);
     RUN_TEST(test_threshold_and_plausibility_fault);
     RUN_TEST(test_fault_policy_and_zcd);
@@ -691,6 +738,7 @@ int main(void)
     RUN_TEST(test_b5_abc_zero_and_sensor_recovery_paths);
 #if DPC_CFG_ENABLE_F64
     RUN_TEST(test_b5_double_precision_gold);
+    RUN_TEST(test_energy_reversal_f64);
 #endif
     return UNITY_END();
 }

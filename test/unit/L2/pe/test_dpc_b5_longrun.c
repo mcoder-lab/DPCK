@@ -13,6 +13,26 @@
 int main(void)
 {
     dpc_energy_f32_t energy;
+    /* 每轮大脉冲相消后净增量为 ±1/2048 J，全部中间参考值可精确表示。 */
+    for (int sign = -1; sign <= 1; sign += 2)
+    {
+        const dpc_f32_t direction = (dpc_f32_t)sign;
+        if (dpc_energy_init_f32(&energy, 0.0625f) != DPC_OK)
+        {
+            return 5;
+        }
+        for (uint32_t i = 1u; i <= 1000000u; ++i)
+        {
+            const dpc_f32_t expected = direction * (dpc_f32_t)i / 2048.0f;
+            if ((dpc_energy_run_f32(&energy, direction * 524288.0f) != DPC_OK) ||
+                (dpc_energy_run_f32(&energy, direction * 0.0078125f) != DPC_OK) ||
+                (dpc_energy_run_f32(&energy, -direction * 524288.0f) != DPC_OK) ||
+                !((energy.joule >= expected) && (energy.joule <= expected)))
+            {
+                return 6;
+            }
+        }
+    }
     dpc_rms_window_f32_t rms;
     dpc_i2t_f32_t i2t;
     dpc_plausibility_f32_t check;

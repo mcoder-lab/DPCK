@@ -887,7 +887,7 @@
       "source_f64": "src/L2/pe/measure/dpc_energy_f64.c",
       "header_only": false,
       "kconfig_file": "src/L2/pe/measure/Kconfig",
-      "brief": "有功功率按拍累积有符号电能，Kahan 补偿。",
+      "brief": "有功功率按拍累积有符号电能，按幅值排序补偿舍入误差。",
       "selects": []
     },
     {

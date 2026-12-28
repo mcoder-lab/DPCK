@@ -4,6 +4,7 @@
  */
 #include "L2/pe/measure/dpc_energy_f32.h"
 #include "L0/core/dpc_finite.h"
+#include <math.h>
 #include <stddef.h>
 
 dpc_status_t dpc_energy_init_f32(dpc_energy_f32_t *energy, dpc_f32_t ts)
@@ -26,6 +27,12 @@ dpc_status_t dpc_energy_init_f32(dpc_energy_f32_t *energy, dpc_f32_t ts)
     return DPC_OK;
 }
 
+/* FastTwoSum 按绝对值选择顺序，反向功率抵消后低位也可能大于主值。 */
+static dpc_f32_t dpc_energy_error_f32(dpc_f32_t a, dpc_f32_t b, dpc_f32_t sum)
+{
+    return (fabsf(a) >= fabsf(b)) ? ((a - sum) + b) : ((b - sum) + a);
+}
+
 dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
 {
     if ((energy == NULL) || (energy->ts <= 0.0f))
@@ -36,16 +43,21 @@ dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power)
     {
         return DPC_ERR_RANGE;
     }
-    const dpc_f32_t corrected = power * energy->ts - energy->compensation;
-    const dpc_f32_t sum = energy->joule + corrected;
-    if ((sum > 1.0e9f) || (sum < -1.0e9f))
+    const dpc_f32_t increment = power * energy->ts;
+    const dpc_f32_t high = energy->joule + increment;
+    const dpc_f32_t low = dpc_energy_error_f32(energy->joule, increment, high) - energy->compensation;
+    const dpc_f32_t sum = high + low;
+    const dpc_f32_t tail = dpc_energy_error_f32(high, low, sum);
+    /* 主值舍入至边界时，残差的符号决定是否已经越界。 */
+    if ((sum > 1.0e9f) || (sum < -1.0e9f) ||
+        ((sum >= 1.0e9f) && (tail > 0.0f)) || ((sum <= -1.0e9f) && (tail < 0.0f)))
     {
         energy->joule = (sum > 0.0f) ? 1.0e9f : -1.0e9f;
         energy->compensation = 0.0f;
         energy->saturated = 1u;
         return DPC_ERR_RANGE;
     }
-    energy->compensation = (sum - energy->joule) - corrected;
+    energy->compensation = -tail;
     energy->joule = sum;
     return DPC_OK;
 }
