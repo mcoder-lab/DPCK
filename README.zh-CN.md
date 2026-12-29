@@ -69,6 +69,13 @@ cmake --build build/try-buck
 [离线设计复核](docs/verification/design_and_bindings.md#buck-fra)展示了一个容易漏掉的问题。即使在 2 kHz 达到了 55° 的设计目标，
 同一环路在约 2.43 kHz 仍有另一次下降穿越，相位裕度仅约 11°。
 
+### Buck 虚拟数字电源实验室
+
+运行 `python -m pip install -r tools/requirements-lab.txt`，打开 DPCK Studio 的 **Buck 实验室**。
+也可设置 `PYTHONPATH=tools` 后运行 `python -m dpck_tools.lab --out build/buck-tuned`。
+每个通过极点检查的方案接受 324 组 C 阶跃测试，可对比标称与最大超调波形。
+参阅[操作指南与验收条件](docs/verification/design_and_bindings.md#buck-lab)和[实际界面](docs/assets/studio-buck-lab.png)。
+
 **从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
 请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。
 

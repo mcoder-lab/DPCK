@@ -69,6 +69,14 @@ The [example](examples/host_buck_sim/) shows how to plot `buck_scope.dpck` and `
 from `build/try-buck`. The 32-point plant sweep spans 200–6250 Hz. The [offline design check](docs/verification/design_and_bindings.md#buck-fra)
 shows why a 55° target at 2 kHz can coexist with a second falling crossing near 2.43 kHz with only 11° of phase reserve.
 
+### Buck virtual lab
+
+Install the optional lab dependencies with `python -m pip install -r tools/requirements-lab.txt`.
+Open **Buck 实验室** in DPCK Studio or set `PYTHONPATH=tools` and run
+`python -m dpck_tools.lab --out build/buck-tuned`. Compare a nominal step with the largest overshoot
+across 324 scenarios per finalist. The [lab guide](docs/verification/design_and_bindings.md#buck-lab)
+covers the models, constraints, C coefficients and [Studio view](docs/assets/studio-buck-lab.png).
+
 **Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
 selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.
 
