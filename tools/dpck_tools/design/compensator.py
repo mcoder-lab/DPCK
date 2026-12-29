@@ -172,7 +172,8 @@ def design_notch(f0_hz, bw_hz, fs):
 
 
 def _fmt_f32(val):
-    return f"{val:.7e}f"
+    # Nine significant decimal digits round-trip every finite binary32 value.
+    return f"{val:.8e}f"
 
 
 def format_c_struct(var_name, cfg):

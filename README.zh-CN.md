@@ -64,8 +64,10 @@ cmake --build build/try-buck
 ```
 
 预期输出包含 `final Vout = 12.0000 V` 和 `PASS: dpck_host_buck_sim completed.`。
-仿真还会在 200 至 6250 Hz 之间完成 8 点扫频。按[示例说明](examples/host_buck_sim/)绘制
+仿真还会在 200 至 6250 Hz 之间完成 32 点扫频。按[示例说明](examples/host_buck_sim/)绘制
 `build/try-buck` 中的 `buck_scope.dpck` 和 `buck_fra.dpck`，即可查看波形和频率响应。
+[离线设计复核](docs/verification/design_and_bindings.md#buck-fra)展示了一个容易漏掉的问题。即使在 2 kHz 达到了 55° 的设计目标，
+同一环路在约 2.43 kHz 仍有另一次下降穿越，相位裕度仅约 11°。
 
 **从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
 请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。

@@ -139,13 +139,18 @@ static int run_buck_closed_loop(const char *out_dir)
 
 static int run_buck_plant_fra(const char *out_dir)
 {
-    /* 对 Buck 功率级 Gvd(s) 在稳态工作点 (D0 = 0.26) 进行 8 频点同步 FRA 扫频。 */
+    /* 功率级从 12 V / 6 A 平衡点开始，在 LC 谐振区加密采样。 */
     const dpc_f32_t fs_hz = 100000.0f;
     const dpc_f32_t ts    = 1.0f / fs_hz;
-    const uint32_t  spc_list[8] = {500u, 250u, 125u, 80u, 50u, 32u, 25u, 16u};
-    dpc_dbg_fra_point_t points[8];
+    const dpc_f32_t duty_dc = (12.0f + 0.15f * 6.0f) / 48.0f;
+    static const uint32_t spc_list[] = {
+        500u, 400u, 320u, 250u, 200u, 160u, 125u, 110u, 100u, 90u, 80u, 72u, 65u, 60u, 56u, 53u,
+        50u,  48u,  46u,  44u,  43u,  42u,  41u,  40u,  38u,  36u, 34u, 32u, 28u, 25u, 20u, 16u,
+    };
+    enum { point_count = sizeof(spc_list) / sizeof(spc_list[0]) };
+    dpc_dbg_fra_point_t points[point_count];
 
-    for (uint32_t i = 0u; i < 8u; ++i)
+    for (uint32_t i = 0u; i < point_count; ++i)
     {
         const uint32_t spc = spc_list[i];
         dpc_fra_cfg_f32_t fcfg = {
@@ -160,16 +165,17 @@ static int run_buck_plant_fra(const char *out_dir)
         }
         dpc_f32_t il   = 6.0f;
         dpc_f32_t vout = 12.0f;
-        /* 先预热 4 个周期使交流响应进入稳态 */
-        for (uint32_t warm = 0u; warm < 4u * spc; ++warm)
+        /* 每个频点至少预热 512 拍，按整周期结束，保持测量起始相位一致。 */
+        const uint32_t warm_steps = ((512u + spc - 1u) / spc) * spc;
+        for (uint32_t warm = 0u; warm < warm_steps; ++warm)
         {
-            const dpc_f32_t inj = fcfg.amplitude * sinf(6.283185307f * (dpc_f32_t)warm / (dpc_f32_t)spc);
-            step_buck_plant(0.26f + inj, 48.0f, ts, &il, &vout);
+            const dpc_f32_t inj = fcfg.amplitude * sinf(6.283185307f * (dpc_f32_t)(warm % spc) / (dpc_f32_t)spc);
+            step_buck_plant(duty_dc + inj, 48.0f, ts, &il, &vout);
         }
         for (;;)
         {
             const dpc_f32_t inj = dpc_fra_injection_f32(&fra);
-            step_buck_plant(0.26f + inj, 48.0f, ts, &il, &vout);
+            step_buck_plant(duty_dc + inj, 48.0f, ts, &il, &vout);
             if (dpc_fra_sample_f32(&fra, vout - 12.0f) != 0u)
             {
                 break;
@@ -191,16 +197,17 @@ static int run_buck_plant_fra(const char *out_dir)
         points[i].phase_deg = ph_deg;
     }
 
-    static uint32_t fra_buf[128];
-    const uint32_t words = dpc_dbg_pack_fra(fra_buf, 128u, 2u, points, 8u);
+    enum { frame_words = DPC_DBG_HDR_WORDS + 1u + 3u * point_count };
+    static uint32_t fra_buf[frame_words];
+    const uint32_t words = dpc_dbg_pack_fra(fra_buf, frame_words, 2u, points, point_count);
     char path[512];
     (void)snprintf(path, sizeof(path), "%s/buck_fra.dpck", out_dir);
     if ((words == 0u) || (write_u32_file(path, fra_buf, words) != 0))
     {
         return -1;
     }
-    printf("[Buck Plant FRA] swept 8 frequencies (%.0f .. %.0f Hz) -> %s\n",
-           (double)points[0].freq_hz, (double)points[7].freq_hz, path);
+    printf("[Buck Plant FRA] swept %u frequencies (%.0f .. %.0f Hz) -> %s\n",
+           (unsigned)point_count, (double)points[0].freq_hz, (double)points[point_count - 1u].freq_hz, path);
     return 0;
 }
 

@@ -17,7 +17,7 @@ from .protocol import (
     encode_param_frame,
     encode_scope_frame,
 )
-from .plotter import analyze_bode, analyze_scope, render_bode_html, render_scope_html
+from .plotter import analyze_bode, analyze_scope, bode_report, gain_crossings, render_bode_html, render_scope_html
 
 __all__ = [
     "DPC_DBG_MAGIC",
@@ -31,6 +31,8 @@ __all__ = [
     "ScopeFrame",
     "analyze_bode",
     "analyze_scope",
+    "bode_report",
+    "gain_crossings",
     "crc16_ccitt",
     "decode_frames",
     "encode_fra_frame",

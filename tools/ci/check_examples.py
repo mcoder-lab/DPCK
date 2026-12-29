@@ -2,6 +2,7 @@
 """Verify end-to-end examples: Host Buck + FOC via find_package, debug tools, CCS F28377S, optional Vitis."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -90,9 +91,16 @@ def main():
         ], env=env_py)
         out_f1 = run([
             sys.executable, "-B", "-m", "dpck_tools.debug", "fra", buck_dir / "buck_fra.dpck",
-            "--out-html", buck_dir / "bode.html", "--design-type", "type2",
+            "--out-html", buck_dir / "bode.html", "--out-json", buck_dir / "loop.json", "--design-type", "type2",
             "--fs", "100000", "--fc", "2000", "--pm", "55",
         ], env=env_py)
+        report = json.loads((buck_dir / "loop.json").read_text(encoding="utf-8"))
+        if (len(report["crossings"]) != 3 or not report["warnings"]
+                or abs(report["target"]["loop_db"]) > 0.01
+                or abs(report["target"]["phase_reserve_deg"] - 55) > 0.1):
+            raise AssertionError("Buck Type II design must hit its local target and flag all three crossings")
+        print(run([sys.executable, "-B", ROOT / "tools/ci/check_buck_fra.py",
+                   buck_dir / "buck_fra.dpck", buck_dir / "loop.json"]).strip(), flush=True)
         out_s2 = run([
             sys.executable, "-B", "-m", "dpck_tools.debug", "scope", foc_dir / "foc_scope.dpck",
             "--ch-names", "Speed,Iq,Id", "--out-html", foc_dir / "foc.html",

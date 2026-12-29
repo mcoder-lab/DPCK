@@ -66,7 +66,8 @@ cmake --build build/try-buck
 
 Look for `final Vout = 12.0000 V` and `PASS: dpck_host_buck_sim completed.` in the output.
 The [example](examples/host_buck_sim/) shows how to plot `buck_scope.dpck` and `buck_fra.dpck`
-from `build/try-buck`. The frequency sweep covers eight points from 200 to 6250 Hz.
+from `build/try-buck`. The 32-point plant sweep spans 200–6250 Hz. The [offline design check](docs/verification/design_and_bindings.md#buck-fra)
+shows why a 55° target at 2 kHz can coexist with a second falling crossing near 2.43 kHz with only 11° of phase reserve.
 
 **Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
 selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.

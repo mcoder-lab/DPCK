@@ -10,7 +10,7 @@
 |---|---|---|
 | `examples/vitis_zynq7020/` | **Xilinx Vitis**（Zynq-7000，配合您的 `.xsa`） | 一键生成原生 Vitis 平台与 UTF-8 工作空间；20 kHz `XScuTimer` 中断 + Buck 闭环 + FSM/RateDiv/ParamShadow/Scope + XSCT 录波导出 |
 | `examples/ccs_f28377s/` | **TI CCS 12.8.0**（`TMS320F28377S` C28x + CLA1） | 零外部 SDK 依赖的官方 `.projectspec` 工程；C28x Buck + L3 框架 + `Cla1Task1`（CLA PI & FOC 电流环）+ Memory Browser 录波导出 |
-| `examples/host_buck_sim/` | **Host CMake**（`find_package(dpck)`） | 48V→12V 同步 Buck 闭环、3 通道触发录波、8 频点同步 FRA 开环扫频与 Type II 自动综合闭环 |
+| `examples/host_buck_sim/` | **Host CMake**（`find_package(dpck)`） | 48V→12V 同步 Buck 闭环、3 通道触发录波、32 频点功率级扫频与 Type II 补偿环路预测 |
 | `examples/host_foc_dual_loop/` | **Host CMake**（`find_package(dpck)`） | 编码器 PMSM FOC 20 kHz / 2 kHz 双环 + FSM 状态机 + `dpc_param_shadow` 在线无锁提速 + 录波导出 |
 | `examples/host_common_framework/` | **Host CMake**（`find_package(dpck)`） | **全部 6 个 L3 公共运行框架串联示范**：`dpc_ratediv` 错峰分频 + `dpc_seq` 启停与故障自动恢复 + `dpc_app_common` 预充禁发波门控 + `dpc_fsm` 表驱动模式切换 + `dpc_param_shadow` 热改电压参考 + `dpc_scope_f32` 触发录波与强制触发/中止 |
 | `examples/host_dcdc_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 7 个 L3 DC-DC 拓扑闭环套件**：`APP_BUCK`（含预偏置软启）、`APP_BUCK_IL`（多相均流与动态切相）、`APP_FSBB`（三区平滑过渡）、`APP_PSFB`（移相全桥+轻载 Burst）、`APP_DAB_SPS`、`APP_DAB_EPS`、`APP_LLC`（PFM+Burst） |
@@ -82,10 +82,13 @@ PYTHONPATH=tools python -m dpck_tools.debug scope buck_scope.dpck \
 ### 2. FRA 扫频 Bode 分析 + 一键补偿器综合（对接 `dpc_fra_f32` + `dpck_tools.design`）
 
 ```sh
-# 解析 FRA 扫频帧（或 CSV），自动插值穿越频率/相位裕度/增益裕度，绘 Bode 图并给出 Type II C99 结构体代码
+# 由功率级扫频预测补偿后的环路，列出所有可见的 0 dB 穿越点
 PYTHONPATH=tools python -m dpck_tools.debug fra buck_fra.dpck \
-  --out-html buck_bode.html --design-type type2 --fs 100000 --fc 2000 --pm 55
+  --out-html buck_bode.html --out-json loop.json --design-type type2 --fs 100000 --fc 2000 --pm 55
 ```
+
+只画功率级请用 `--response plant`。对已经包含控制器的环路增益用 `--response loop`。
+[查看多穿越示例、延迟估计与独立校验](../verification/design_and_bindings.md#buck-fra)。
 
 ### 3. 无锁参数影子帧编码与串口下发（对接 `dpc_param_shadow`）
 
