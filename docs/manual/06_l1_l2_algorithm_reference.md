@@ -112,6 +112,8 @@
 
 ---
 
+<a id="l2-observer-tuning"></a>
+
 ## 6.4 L2 电网同步、状态观测与系统辨识（15 个模块，`include/L2/ctrl/observer/`）
 
 ### 电网锁相与测频（7 个：`MOD_SRF_PLL` / `MOD_SOGI` / `MOD_SOGI_PLL` / `MOD_SOGI_FLL` / `MOD_DSOGI_PLL` / `MOD_DDSRF_PLL` / `MOD_FREQMEAS`）

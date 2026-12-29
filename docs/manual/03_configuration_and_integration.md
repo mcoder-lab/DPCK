@@ -1,18 +1,27 @@
 # 3. 配置裁剪与工程集成
 
-DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 **DPCK Studio 桌面工具**、TI CCS、Xilinx Vitis、STM32CubeIDE / Keil / IAR 还是 CMake，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
-
-> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`）。工作台默认以**干净 0 模块基线**起步（支持「🧹 清空配置」、导入 `.config` 或打开 `guiconfig` 自由增删模块）；右侧整合 `examples/catalog.json` 中全部 **42 套纯 C99 示例**（含 **8 套 TI F28377S & Xilinx Zynq-7000 准上板电源实战工程** + 30 套全平台单拓扑应用 + 4 套 Host 仿真套件），选中任意示例自动展开 **L3 → L2 → L1 全层递归依赖树**并支持「仅按此示例纯净配置」或「保留已选补齐缺失依赖」。后续增删 Kconfig 模块时，切换至顶部 **「🔄 无损更新已有工程」** 模式（或执行 CLI `python -m dpck_tools.studio --update <工程目录>`），只刷新 `dpck/` 与构建清单，**100% 保留您已修改的 `src/` 业务代码**。
+从 DPCK Studio 导出工程，或直接使用 Kconfig 和命令行工具，都从同一份配置生成头文件与源码清单。配置和导出需要 **Python 3.10+**。如果使用 CMake 构建，还需要 **CMake 3.20+** 和目标平台的编译器。
 
 ---
 
 ## 3.1 安装工具依赖（首次使用）
 
+在仓库根目录运行以下命令，安装 Kconfig 解析库和当前平台所需的终端依赖。
+
 ```sh
 python -m pip install -r tools/requirements.txt
 ```
 
-依赖仅包含 `kconfiglib`（配置解析与菜单界面），不强依赖任何第三方重型框架。
+### 用 DPCK Studio 配置 F28377S 全桥 LLC
+
+图形界面需要可用的 Tk 环境。Windows 用户双击仓库根目录的 `DPCK_Studio.bat`。使用 Bash 时，运行 `PYTHONPATH=tools python -m dpck_tools.studio`。
+
+1. 在「新建工程」中选择 **TI F28377S (CCS)**。示例目录共 42 项，工作台按平台筛选。该平台在未设置搜索或分类条件时显示 34 项。
+2. 在「工程示例」中搜索 `board_f28377s_llc_fb` 并选择全桥 LLC 示例。右侧依赖树按层级列出模块、启用状态和依赖来源。窗口较窄时，可用列表底部的滚动条查看完整说明。
+3. 从空白配置开始时，点击「仅按此示例配置」。这会清除示例之外的模块。若要保留当前选择，请改用「补齐缺失依赖」。
+4. 确认示例所需的 **14 个模块** 全部启用（L3 6 个、L2 7 个、L1 1 个）。在左侧检查导出格式、工程名称和保存位置，再点击「一键导出工程」。
+
+已有工程需要变更模块时，切换到「无损更新已有工程」，选择先前导出的工程目录。该模式更新 DPCK 库与构建清单，保留 `src/` 中的用户源码。使用 Bash 时也可以运行 `PYTHONPATH=tools python -m dpck_tools.studio --update <工程目录>`。
 
 ---
 
