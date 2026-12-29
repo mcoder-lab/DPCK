@@ -151,20 +151,13 @@ DPCK Studio 可以从空白配置、已有 `.config` 或示例开始。选择应
   </picture>
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center" width="52%">
-      <img src="docs/assets/studio-main.png" alt="DPCK Studio 主界面" width="100%"/>
-      <br/>
-      <sub><b>DPCK Studio 主界面</b> — 三步选芯片、实时模块统计与一键导出工程</sub>
-    </td>
-    <td align="center" width="48%">
-      <img src="docs/assets/studio-guiconfig.png" alt="Kconfig guiconfig 可视化配置窗口" width="100%"/>
-      <br/>
-      <sub><b>Kconfig <code>guiconfig</code> 窗口</b> — 树形勾选模块，自动处理依赖与校验</sub>
-    </td>
-  </tr>
-</table>
+**DPCK Studio 2.0 · F28377S 全桥 LLC 工程**
+
+选择示例后，点击「仅按此示例配置」即可启用全部 14 个依赖模块。若需保留已选模块，请用「补齐缺失依赖」。
+
+[![DPCK Studio 2.0 · F28377S 全桥 LLC 工程](docs/assets/studio-main.png)](docs/assets/studio-main.png)
+
+[查看 Kconfig 模块配置界面](docs/assets/studio-guiconfig.png)
 
 ---
 

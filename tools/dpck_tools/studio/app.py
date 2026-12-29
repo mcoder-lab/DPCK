@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
@@ -186,8 +187,9 @@ class DPCKStudioApp:
         self.root.minsize(1000, 650)
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        win_w = min(1240, max(1060, int(screen_w * 0.78)))
-        win_h = min(790, max(680, int(screen_h * 0.80)))
+        scale = max(1.0, self.root.winfo_fpixels("1i") / 96)
+        win_w = int(1420 * scale)
+        win_h = int(870 * scale)
         win_w = min(win_w, max(980, screen_w - 40))
         win_h = min(win_h, max(640, screen_h - 60))
         pos_x = max(16, (screen_w - win_w) // 2)
@@ -209,8 +211,48 @@ class DPCKStudioApp:
         style.configure("TRadiobutton", background=self.BG_CARD, font=(self.font_family, 9))
         style.configure("TNotebook", background=self.BG_MAIN, borderwidth=0)
         style.configure("TNotebook.Tab", padding=(14, 7), font=(self.font_family, 9, "bold"))
-        style.configure("Treeview", font=(self.font_family, 9), rowheight=25, fieldbackground="#FFFFFF")
-        style.configure("Treeview.Heading", font=(self.font_family, 9, "bold"))
+        self.table_font = tkfont.Font(self.root, family=self.font_family, size=9)
+        self.heading_font = tkfont.Font(self.root, family=self.font_family, size=9, weight="bold")
+        line = max(f.metrics("linespace") for f in (self.table_font, self.heading_font))
+        self.cell_gap = max(12, line)
+        style.configure("Treeview", font=self.table_font, rowheight=max(25, line + line // 2),
+                        fieldbackground="#FFFFFF")
+        style.configure("Treeview.Heading", font=self.heading_font)
+
+    def _mount_table(self, tree: ttk.Treeview) -> None:
+        frame = tree.master
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        vertical = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+        horizontal = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview)
+        tree.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+        tree.grid(row=0, column=0, sticky="nsew")
+        vertical.grid(row=0, column=1, sticky="ns")
+        horizontal.grid(row=1, column=0, sticky="ew")
+        self._fit_table(tree)
+
+    def _fit_table(self, tree: ttk.Treeview) -> None:
+        """Keep every cell readable, including the disclosure icon and child indent."""
+        columns = list(tree["columns"])
+        nested = tree is getattr(self, "dep_tree", None)
+        if nested:
+            columns.insert(0, "#0")
+        widths = [self.heading_font.measure(tree.heading(c, "text")) for c in columns]
+        indent = max(24, self.cell_gap)
+        for parent in tree.get_children():
+            children = tree.get_children(parent) if nested else ()
+            for item in (parent, *children):
+                values = list(tree.item(item, "values"))
+                if nested:
+                    values.insert(0, tree.item(item, "text"))
+                font = self.heading_font if children and item == parent else self.table_font
+                for i, value in enumerate(values):
+                    extra = indent * (1 if item == parent else 2) if nested and i == 0 else 0
+                    widths[i] = max(widths[i], font.measure(str(value)) + extra)
+        for c, width in zip(columns, widths):
+            size = width + self.cell_gap
+            tree.column(c, minwidth=size, width=size, stretch=c == columns[-1])
+        tree.xview_moveto(0)
 
     def _init_vars(self) -> None:
         default_out = self.prefs.get("export_parent_dir") or str(ROOT / "build" / "studio_exports")
@@ -475,8 +517,18 @@ class DPCKStudioApp:
         self.btn_primary_action.pack(side="right", padx=(14, 0))
 
         # 3. Main Two-Column Workbench Body
-        workspace = tk.Frame(self.root, bg=self.BG_MAIN, padx=12, pady=10)
-        workspace.pack(fill="both", expand=True)
+        viewport = tk.Frame(self.root, bg=self.BG_MAIN)
+        viewport.pack(fill="both", expand=True)
+        viewport.grid_propagate(False)
+        viewport.columnconfigure(0, weight=1)
+        viewport.rowconfigure(0, weight=1)
+        canvas = tk.Canvas(viewport, highlightthickness=0, bg=self.BG_MAIN)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        xbar = ttk.Scrollbar(viewport, orient="horizontal", command=canvas.xview)
+        ybar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
+        canvas.configure(xscrollcommand=xbar.set, yscrollcommand=ybar.set)
+        workspace = tk.Frame(canvas, bg=self.BG_MAIN, padx=12, pady=10)
+        window = canvas.create_window(0, 0, anchor="nw", window=workspace)
         workspace.columnconfigure(0, weight=0, minsize=455)
         workspace.columnconfigure(1, weight=1)
         workspace.rowconfigure(0, weight=1)
@@ -512,8 +564,35 @@ class DPCKStudioApp:
         self._build_autoconf_tab(self.tab_autoconf)
         self._build_log_tab(self.tab_log)
 
+        def resize_workspace(event: tk.Event) -> None:
+            # A small display must still expose both sets of scrollbars and actions.
+            min_w = max(455, left_pane.winfo_reqwidth() + 10) + 80 + self.table_font.measure("模" * 59)
+            min_h = max(left_pane.winfo_reqheight() + 20, 300 + 17 * self.cell_gap)
+            w, h = event.width, event.height
+            # Either scrollbar can reduce the other axis enough to require both.
+            need_y = h < min_h or (w < min_w and h - xbar.winfo_reqheight() < min_h)
+            if need_y:
+                w -= ybar.winfo_reqwidth()
+                ybar.grid(row=0, column=1, sticky="ns")
+            else:
+                ybar.grid_remove()
+            if w < min_w:
+                h -= xbar.winfo_reqheight()
+                xbar.grid(row=1, column=0, sticky="ew")
+            else:
+                xbar.grid_remove()
+            width, height = max(w, min_w), max(h, min_h)
+            canvas.itemconfigure(window, width=width, height=height)
+            canvas.configure(scrollregion=(0, 0, width, height))
+
         self._style_mode_buttons()
         self._update_final_path_preview()
+        viewport.bind("<Configure>", resize_workspace)
+        self.ex_tree.bind("<Map>", self._reveal_example)
+
+    def _reveal_example(self, _event=None) -> None:
+        if self.ex_tree.exists(self.selected_example_id):
+            self.ex_tree.see(self.selected_example_id)
 
     # ---------------- Left Column Cards ----------------
 
@@ -747,8 +826,9 @@ class DPCKStudioApp:
         # Split pane: Left Example Tree + Right Full-Layer Dependency Detail Card
         split = tk.Frame(wrap, bg=self.BG_CARD)
         split.pack(fill="both", expand=True)
-        split.columnconfigure(0, weight=5, uniform="ex")
-        split.columnconfigure(1, weight=5, uniform="ex")
+        split.grid_propagate(False)
+        split.columnconfigure(0, weight=43, uniform="ex")
+        split.columnconfigure(1, weight=57, uniform="ex")
         split.rowconfigure(0, weight=1)
 
         list_wrap = tk.Frame(split, bg=self.BORDER, padx=1, pady=1)
@@ -759,15 +839,13 @@ class DPCKStudioApp:
         self.ex_tree = ttk.Treeview(list_inner, columns=("cat", "name"), show="headings", selectmode="browse")
         self.ex_tree.heading("cat", text="分类", anchor="w")
         self.ex_tree.heading("name", text="可选框架示例（点击查看全层依赖）", anchor="w")
-        self.ex_tree.column("cat", width=102, minwidth=88, anchor="w", stretch=False)
-        self.ex_tree.column("name", width=260, anchor="w", stretch=True)
+        self.ex_tree.column("cat", anchor="w")
+        self.ex_tree.column("name", anchor="w")
         self.ex_tree.tag_configure("odd", background="#F8FAFD")
         self.ex_tree.tag_configure("even", background="#FFFFFF")
         self.ex_tree.tag_configure("board", background="#EFF6FF", foreground="#1E3A8A")
-        ex_sb = ttk.Scrollbar(list_inner, orient="vertical", command=self.ex_tree.yview)
-        self.ex_tree.configure(yscrollcommand=ex_sb.set)
-        self.ex_tree.pack(side="left", fill="both", expand=True)
-        ex_sb.pack(side="right", fill="y")
+        self._mount_table(self.ex_tree)
+
         self.ex_tree.bind("<<TreeviewSelect>>", self._on_example_tree_select)
 
         # Right Detail Card with Full-Layer Dependency Tree
@@ -823,7 +901,6 @@ class DPCKStudioApp:
         ).pack(side="left")
 
         dep_wrap = tk.Frame(detail, bg=self.BORDER, padx=1, pady=1)
-        dep_wrap.pack(fill="both", expand=True, pady=(4, 8))
         dep_inner = tk.Frame(dep_wrap, bg="#FFFFFF")
         dep_inner.pack(fill="both", expand=True)
 
@@ -831,16 +908,12 @@ class DPCKStudioApp:
         self.dep_tree.heading("#0", text="层级 / 模块符号", anchor="w")
         self.dep_tree.heading("status", text="状态", anchor="w")
         self.dep_tree.heading("note", text="来源与说明", anchor="w")
-        self.dep_tree.column("#0", width=155, minwidth=130, anchor="w", stretch=False)
-        self.dep_tree.column("status", width=66, minwidth=58, anchor="w", stretch=False)
-        self.dep_tree.column("note", width=140, anchor="w", stretch=True)
+        self.dep_tree.column("status", anchor="w")
+        self.dep_tree.column("note", anchor="w")
         self.dep_tree.tag_configure("group", background="#F1F5F9", foreground=self.TEXT_PRIMARY, font=(self.font_family, 8, "bold"))
         self.dep_tree.tag_configure("ok", background="#FFFFFF", foreground=self.SUCCESS)
         self.dep_tree.tag_configure("miss", background="#FFFBEB", foreground=self.WARN)
-        dep_sb = ttk.Scrollbar(dep_inner, orient="vertical", command=self.dep_tree.yview)
-        self.dep_tree.configure(yscrollcommand=dep_sb.set)
-        self.dep_tree.pack(side="left", fill="both", expand=True)
-        dep_sb.pack(side="right", fill="y")
+        self._mount_table(self.dep_tree)
 
         self.lbl_ex_dep_summary = tk.Label(
             detail,
@@ -852,7 +925,6 @@ class DPCKStudioApp:
             wraplength=330,
             justify="left",
         )
-        self.lbl_ex_dep_summary.pack(fill="x", pady=(0, 6))
 
         self.btn_clean_apply_deps = self._make_primary_button(
             detail,
@@ -861,7 +933,6 @@ class DPCKStudioApp:
             font_size=9,
             pady=6,
         )
-        self.btn_clean_apply_deps.pack(fill="x", pady=(0, 5))
 
         self.btn_autofill_deps = self._make_secondary_button(
             detail,
@@ -869,9 +940,18 @@ class DPCKStudioApp:
             self._on_autofill_example_deps,
             pady=5,
         )
-        self.btn_autofill_deps.pack(fill="x")
-
+        self.btn_autofill_deps.pack(side="bottom", fill="x")
+        self.btn_clean_apply_deps.pack(side="bottom", fill="x", pady=(0, 5))
+        self.lbl_ex_dep_summary.pack(side="bottom", fill="x", pady=(0, 6))
+        dep_wrap.pack(fill="both", expand=True, pady=(4, 8))
+        detail.bind("<Configure>", self._wrap_detail)
         self._style_category_buttons()
+
+    def _wrap_detail(self, event: tk.Event) -> None:
+        width = max(100, event.width - 32)
+        for label in (self.lbl_ex_title, self.lbl_ex_meta, self.lbl_ex_desc, self.lbl_ex_dep_summary):
+            if label.winfo_pixels(label.cget("wraplength")) != width:
+                label.configure(wraplength=width, justify="left")
 
     def _build_modules_tab(self, parent: tk.Widget) -> None:
         # Properly apply padding via .pack() (NEVER tuple pady on tk.Frame constructor!)
@@ -898,18 +978,15 @@ class DPCKStudioApp:
         self.mod_tree.heading("dtype", text="精度")
         self.mod_tree.heading("header", text="头文件")
         self.mod_tree.heading("brief", text="功能说明")
-        self.mod_tree.column("layer", width=48, anchor="center", stretch=False)
-        self.mod_tree.column("symbol", width=150, stretch=False)
-        self.mod_tree.column("dtype", width=62, anchor="center", stretch=False)
-        self.mod_tree.column("header", width=200)
-        self.mod_tree.column("brief", width=220)
+        self.mod_tree.column("layer", anchor="center")
+        self.mod_tree.column("symbol", anchor="w")
+        self.mod_tree.column("dtype", anchor="center")
+        self.mod_tree.column("header", anchor="w")
+        self.mod_tree.column("brief", anchor="w")
         self.mod_tree.tag_configure("odd", background="#F8FAFD")
         self.mod_tree.tag_configure("even", background="#FFFFFF")
 
-        ysb = ttk.Scrollbar(tree_inner, orient="vertical", command=self.mod_tree.yview)
-        self.mod_tree.configure(yscrollcommand=ysb.set)
-        self.mod_tree.pack(side="left", fill="both", expand=True)
-        ysb.pack(side="right", fill="y")
+        self._mount_table(self.mod_tree)
 
     def _build_autoconf_tab(self, parent: tk.Widget) -> None:
         wrap = tk.Frame(parent, bg=self.BG_CARD)
@@ -1256,6 +1333,7 @@ class DPCKStudioApp:
                     tag = "odd" if len(self.filtered_examples) % 2 else "even"
                 self.ex_tree.insert("", "end", iid=entry.id, values=(entry.category, entry.name), tags=(tag,))
 
+            self._fit_table(self.ex_tree)
             if self.selected_example_id in {e.id for e in self.filtered_examples}:
                 self.ex_tree.selection_set(self.selected_example_id)
                 self.ex_tree.see(self.selected_example_id)
@@ -1288,6 +1366,7 @@ class DPCKStudioApp:
             self.lbl_ex_dep_summary.configure(text="✓ 已就绪（自由通过 guiconfig 勾选所需模块）", fg=self.SUCCESS)
             self.btn_clean_apply_deps.configure(state="disabled")
             self.btn_autofill_deps.configure(state="disabled")
+            self._fit_table(self.dep_tree)
             self._update_bottom_preview()
             return
 
@@ -1299,6 +1378,7 @@ class DPCKStudioApp:
             self.lbl_ex_dep_summary.configure(text="")
             self.btn_clean_apply_deps.configure(state="disabled")
             self.btn_autofill_deps.configure(state="disabled")
+            self._fit_table(self.dep_tree)
             self._update_bottom_preview()
             return
 
@@ -1319,6 +1399,7 @@ class DPCKStudioApp:
             self.lbl_ex_dep_summary.configure(text="✓ 零强制依赖，可直接导出或在 guiconfig 中按需添加模块", fg=self.SUCCESS)
             self.btn_clean_apply_deps.configure(state="normal")
             self.btn_autofill_deps.configure(state="disabled")
+            self._fit_table(self.dep_tree)
             self._update_bottom_preview()
             return
 
@@ -1347,8 +1428,7 @@ class DPCKStudioApp:
                     src_note = "直接需求"
                 else:
                     src_note = "由 " + ",".join(node.required_by[:2]) + " 依赖"
-                brief_short = (node.brief[:26] + "…") if len(node.brief) > 27 else node.brief
-                note_txt = f"{src_note} · {brief_short}" if brief_short else src_note
+                note_txt = f"{src_note} · {node.brief}" if node.brief else src_note
                 self.dep_tree.insert(
                     grp_id,
                     "end",
@@ -1357,6 +1437,7 @@ class DPCKStudioApp:
                     tags=("ok" if node.enabled else "miss",),
                 )
 
+        self._fit_table(self.dep_tree)
         # Count extra user modules beyond this example's closure
         req_set = {n.symbol for n in all_nodes}
         extra_cnt = (
@@ -1400,6 +1481,8 @@ class DPCKStudioApp:
             row_idx += 1
             tag = "odd" if row_idx % 2 else "even"
             self.mod_tree.insert("", "end", values=(mod.layer, mod.symbol, mod.dtype, mod.header, mod.brief), tags=(tag,))
+
+        self._fit_table(self.mod_tree)
 
     def _refresh_autoconf_tab(self, summary: ConfigSummary) -> None:
         self.lbl_autoconf_meta.configure(
