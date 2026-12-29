@@ -167,20 +167,13 @@ application code in `src/`.
   </picture>
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center" width="52%">
-      <img src="docs/assets/studio-main.png" alt="DPCK Studio Main Window" width="100%"/>
-      <br/>
-      <sub><b>DPCK Studio</b> — 3-step target selection, live module summary &amp; turnkey export</sub>
-    </td>
-    <td align="center" width="48%">
-      <img src="docs/assets/studio-guiconfig.png" alt="Kconfig guiconfig Visual Configurator" width="100%"/>
-      <br/>
-      <sub><b>Kconfig <code>guiconfig</code></b> — Visual module tree with automatic dependency resolution</sub>
-    </td>
-  </tr>
-</table>
+**DPCK Studio 2.0 · F28377S full-bridge LLC**
+
+Select the example and use the first button below the dependency tree to configure all 14 required modules. Use the second button to keep your current selections and add only missing dependencies.
+
+[![DPCK Studio 2.0 · F28377S full-bridge LLC](docs/assets/studio-main.png)](docs/assets/studio-main.png)
+
+[View the Kconfig module selector](docs/assets/studio-guiconfig.png)
 
 ---
 

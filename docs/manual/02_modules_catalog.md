@@ -93,7 +93,7 @@ DPCK 采用模块化按需裁剪设计，当前 `v2.0.0` 版本完整包含（�
 
 ## 2.5 L2 电网同步、观测器与系统辨识（15 个模块，均支持 f32 / f64）
 
-> 详细原理与整定公式见 [6. L1 / L2 核心算法原理与工程整定详解](06_l1_l2_algorithm_reference.md#64-l2-电网同步状态观测与系统辨识15-个模块includel2ctrlobserver)。
+> 详细原理与整定公式见 [6. L1 / L2 核心算法原理与工程整定详解](06_l1_l2_algorithm_reference.md#l2-observer-tuning)。
 
 ### 电网锁相与测频（7 个）
 

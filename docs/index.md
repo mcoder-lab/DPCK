@@ -6,8 +6,15 @@
 
 欢迎查阅 **DPCK（Digital Power Conversion Kit）** 官方技术文档。DPCK 是一套面向数字电源（DC-DC / PFC / 逆变 / 储能 PCS）与电机伺服（PMSM FOC / 工业三环伺服 / BLDC）的**跨平台、零动态内存分配、纯 C99 硬实时控制算法库**，原生支持 **TI TMS320F28377S (C28x + CLA1)**、**Xilinx Zynq-7000 (Cortex-A9)**、**ARM Cortex-M (STM32G4 / F4 / H7)** 与 **PC 主机仿真**。
 
-!!! tip "零命令行快速上手"
-    Windows 用户直接双击仓库根目录 **`DPCK_Studio.bat`**（Bash 用户可运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步完成芯片选择、Kconfig 可视化裁剪、**自由挑选框架示例（含一键补齐依赖）**与一键导出 **TI CCS / Xilinx Vitis / STM32 CubeIDE·CMake·Keil / Host CMake** 自包含工程（默认 UTF-8 编码）。
+## 用 DPCK Studio 导出第一个工程
+
+首次使用请先[安装工具依赖](manual/03_configuration_and_integration.md)。Windows 用户可双击仓库根目录的 `DPCK_Studio.bat` 启动工作台。使用 Bash 时，在仓库根目录运行 `PYTHONPATH=tools python -m dpck_tools.studio`。
+
+下图展示了 **F28377S 全桥 LLC** 示例配置完成后的工作台。左侧选择平台和导出格式，中间选择示例，右侧检查依赖。点击截图可查看原图。
+
+[![DPCK Studio 2.0 工作台，F28377S 全桥 LLC 示例的 14 个依赖模块均已启用](assets/studio-main.png)](assets/studio-main.png)
+
+[查看配置步骤、依赖选项与工程更新方法](manual/03_configuration_and_integration.md)
 
 ---
 
