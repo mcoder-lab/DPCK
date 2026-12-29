@@ -45,6 +45,16 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_catalog_line(line: str) -> None:
+    """Keep redirected output readable on Windows code pages such as GBK."""
+    try:
+        print(line)
+    except UnicodeEncodeError as exc:
+        # GBK supports the Chinese titles but not the bidirectional arrow.
+        fallback = line.replace("↔", "<->")
+        print(fallback.encode(exc.encoding, "backslashreplace").decode(exc.encoding))
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_args = sys.argv[1:] if argv is None else argv
     parser = _build_parser()
@@ -54,12 +64,12 @@ def main(argv: list[str] | None = None) -> int:
         from dpck_tools.studio.catalog import list_examples_for_platform
 
         entries = list_examples_for_platform(args.platform)
-        print(f"DPCK 框架可选示例（共 {len(entries)} 项）：")
+        _print_catalog_line(f"DPCK 框架可选示例（共 {len(entries)} 项）：")
         for entry in entries:
             deps = ", ".join(entry.required_symbols) if entry.required_symbols else "无额外依赖"
             plats = "/".join(entry.platforms)
-            print(f"  - {entry.id:18s} [{entry.category}] {entry.name}")
-            print(f"      平台: {plats} | 依赖: {deps}")
+            _print_catalog_line(f"  - {entry.id:18s} [{entry.category}] {entry.name}")
+            _print_catalog_line(f"      平台: {plats} | 依赖: {deps}")
         return 0
 
     try:
