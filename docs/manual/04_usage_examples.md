@@ -268,11 +268,10 @@ void app_fast_debug_hook(float vout, float il)
 
 ```sh
 # 第 1 步：用纯 Python K-factor 综合工具计算 2P2Z (Type II) 离散系数并直接输出 C 结构体
-PYTHONPATH=tools python -m dpck_tools.design type2 \
-  --fs 100000 --fc 2000 --pm 55 --gain-db -20 --phase-deg -140 --emit-c
+PYTHONPATH=tools python -m dpck_tools.design --kind 2p2z --name buck_vloop --fs 100000 --fc 400 --boost 60 --gain-db -33.6
 
 # 第 2 步：运行内置的 Python ctypes 联合仿真测试（直接加载真实 C 源码编译的动态库运行 Buck 闭环与录波）
 python -B -m unittest tools/ci/test_design_and_bindings.py -v
 ```
 
-完整的命令行参数（支持 `pi`、`type2`、`type3`、`pr`、`notch`）及 Python `DpckLibrary` 绑定 API 说明，见下一章「**5. 离线补偿器设计与 Python 仿真**」。
+命令行支持 `--kind pi`、`--kind 2p2z` 和 `--kind 3p3z`。详见[离线补偿器设计与 Python 仿真](../verification/design_and_bindings.md)。

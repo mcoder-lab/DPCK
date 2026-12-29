@@ -6,12 +6,12 @@
 
 ```sh
 # 1. 先安装 DPCK 到本地前缀（例如在仓库根目录执行）
-cmake -S . -B build/host-install -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
+cmake -S . -B build/host-install -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host-install -j 4
-cmake --install build/host-install --prefix build/install_dpck
+cmake --install build/host-install --prefix build/dpck-install
 
 # 2. 独立构建并运行本示例
-cmake -S examples/host_buck_sim -B build/ex_buck -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH=build/install_dpck
+cmake -S examples/host_buck_sim -B build/ex_buck -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
 cmake --build build/ex_buck
 ./build/ex_buck/dpck_host_buck_sim build/ex_buck
 

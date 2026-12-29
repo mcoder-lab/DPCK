@@ -18,38 +18,77 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Quick start](#quick-start) · [Maintenance and adoption](#maintenance-and-adoption) · [Releases](https://github.com/mcoder-lab/DPCK/releases)
+[Quick start](#quick-start) · [Examples](examples/) · [Numerical results](#numerical-results) · [Porting](#configuration-and-porting) · [Maintenance](#maintenance-and-adoption) · [Releases](https://github.com/mcoder-lab/DPCK/releases)
 
 </div>
 
----
+# DPCK · Digital Power Conversion Kit
 
-## Why DPCK?
+Build a power converter or motor controller in **C99**, test it on a PC, then take the same control code to
+**TI C2000, STM32 Cortex-M or Zynq-7000**. Your firmware supplies the samples, timing and peripheral drivers.
+DPCK keeps state in caller-owned structures and requires no heap allocation in the control loop.
 
-Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor drives (PMSM FOC, industrial servo, BLDC) share the same core control mathematics — discrete compensators, grid PLLs, sliding-mode/flux observers, space-vector modulators, and fault latches — yet firmware teams repeatedly rewrite them when moving across MCUs, DSPs, and SoCs.
+Choose from [121 configurable modules](docs/manual/02_modules_catalog.md) and [42 Studio examples](examples/catalog.json).
+Start with a single PI controller or follow a complete control loop.
 
-**DPCK** packages verified power-conversion and motor-control algorithms into **hardware-independent, zero-allocation C99 source code** that builds identically across **PC simulation**, **TI TMS320F2837x (C28x + TMU0 + CLA1)**, **Xilinx Zynq-7000 (ARM Cortex-A9)**, and **ARM Cortex-M (STM32G4 / F4 / H7)** — trimmed to the exact modules your firmware needs from a single Kconfig source of truth.
+| What you want to build | Start here | What you can inspect |
+|---|---|---|
+| 48 V to 12 V Buck converter | [Closed-loop simulation](examples/host_buck_sim/) | Output voltage, inductor current and frequency response |
+| PMSM drive | [Dual-loop FOC](examples/host_foc_dual_loop/) | Current and speed loops, rate division and parameter updates |
+| Battery or PV system | [Energy examples](examples/host_energy_suite/) | MPPT, charge sequencing and bidirectional current reversal |
+| Grid converter | [PFC and inverter examples](examples/host_pfc_dcac_suite/) | Rectification, grid synchronization and grid-forming control |
 
-| Capability | DPCK | Vendor SDKs *(TI / ST / NXP)* | Generic DSP Libs *(CMSIS-DSP)* |
-|---|---|---|---|
-| **Silicon Portability** | Pure C99, zero peripheral register coupling | Tightly tied to one silicon family | ARM Cortex-M/A focused |
-| **Domain Coverage** | **20 power/energy + 8 motor/servo apps + 82 L1/L2 blocks** | Split across separate SDKs per domain | Math/DSP primitives only |
-| **Real-Time Contract** | Zero `malloc`, fixed-size reentrant structs, init/ISR split | Varies across reference demos | Low-level operators |
-| **Precision & Math** | `f32` primary, 78 mirrored `f64`, Q15/Q31 cores, inline `POLY` / `TMU0` | Target-specific IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
-| **Visual Config & Export** | Kconfig SSOT + **DPCK Studio** → CCS / Vitis / STM32 / CMake (UTF-8) | Vendor IDE / SysConfig only | Manual file selection |
+## Quick Start
 
----
+Use Python 3.10+, CMake 3.20+, Ninja and C/C++ compilers with C99 and C++11 support.
+Run these commands in Bash or PowerShell. On Windows with MSVC, use Developer PowerShell.
+If you already have a checkout, start at the repository root and skip the first two lines.
 
-## Maintenance and adoption
+```sh
+git clone https://github.com/mcoder-lab/DPCK.git
+cd DPCK
+python -m pip install -r tools/requirements.txt
+cmake -S . -B build/try-dpck -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
+cmake --build build/try-dpck --parallel 4
+ctest --test-dir build/try-dpck --output-on-failure --no-tests=error
+python tools/ci/numerics_report.py --summary build/try-dpck
+```
 
-**Check numerical accuracy on your compiler.** After configuring the host build below, run
-`cmake --build build/host --config Release --target check_numerics`.
-The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
-for interpolation, moving averages after large pulses, RMS recovery after a pulse, variance on a large DC offset and
-bidirectional energy metering. The full build runs 15,992,346 checks per precision.
-Each precision gets a JSON report with sample counts, maximum absolute error and failures.
-For near-cancelling power flows, the [energy error budget](docs/verification/numerics.md#energy-error-budget)
-separates period quantization, product rounding, accumulation drift and final readout error.
+The last command prints per-precision errors and an energy error budget. To run a converter simulation
+without a board, install the library locally and build the Buck example as a separate CMake project.
+
+```sh
+cmake --install build/try-dpck --prefix build/dpck-install
+cmake -S examples/host_buck_sim -B build/try-buck -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
+cmake --build build/try-buck
+./build/try-buck/dpck_host_buck_sim build/try-buck
+```
+
+Look for `final Vout = 12.0000 V` and `PASS: dpck_host_buck_sim completed.` in the output.
+The [example](examples/host_buck_sim/) shows how to plot `buck_scope.dpck` and `buck_fra.dpck`
+from `build/try-buck`. The frequency sweep covers eight points from 200 to 6250 Hz.
+
+**Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
+selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.
+
+## Numerical results
+
+The full host profile runs **15,992,346 checks per precision**. Repeat them after changing a compiler or algorithm
+with `cmake --build build/try-dpck --target check_numerics`. Results are saved to `numerics-f32.json` and
+`numerics-f64.json` in the build directory.
+
+| Workload | Measured result | Trade-off |
+|---|---|---|
+| [Bidirectional metering](docs/verification/numerics.md#energy-error-budget), 1 million pairs of +1000 W and −999 W at 1 ms | Absolute net error fell from 0.07251 to 0.000366 J | Product compensation uses more arithmetic and the same state |
+| [Nonuniform interpolation](docs/verification/numerics.md#连续查表的误差与性能), sequential scan of 257 nodes | Median query time fell from 25.6 to 14.6 ns | One cached index per stream. Little benefit for large jumps |
+| [RMS after a pulse](docs/verification/numerics.md#强脉冲后的滑窗-rms), window sizes 1–64 | Out-of-tolerance readings fell from 129,024 to 0 out of 131,072 | Constant-time updates, up to 64 squares summed per read |
+
+These single-precision results use specific inputs on a Windows host with GCC 8.1.
+See the [test definitions and tolerances](docs/verification/numerics.md) before comparing platforms.
+Measure worst-case execution time on the target.
+
+<details>
+<summary>Measurement APIs and examples</summary>
 
 **Measure ripple on a DC bias.** With `MOD_RMS`, pass 1–64 signed samples to
 `dpc_rms_ac_block_f32(samples, count, &ac)` and check for `DPC_OK`. It removes the block mean
@@ -70,6 +109,10 @@ for each sample and check its status. Positive power increments `meter.forward`,
 For near-cancelling flows, use `dpc_energy_split_precise_f32` in place of the regular update to
 compensate product rounding. It uses the same state and takes more arithmetic. Disable fast math and
 floating-point contraction. See the [C example and measurements](docs/verification/numerics.md#energy-split).
+
+</details>
+
+## Maintenance and adoption
 
 [@mcoder-lab](https://github.com/mcoder-lab) maintains DPCK, reviews changes and manages releases.
 For example, [v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) added bumpless PI retuning
@@ -112,7 +155,10 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-No long CMake flags or manual source-file wrangling required. **DPCK Studio** offers a clean dual-pane Workbench starting from a **zero-module clean platform baseline** (with one-click **Clear Config**, `.config` import, and Kconfig `guiconfig` customization), **42 real C99 framework examples** in `examples/` (including **8 board-ready power projects for TI F28377S and Xilinx Zynq-7000** + 30 unified cross-platform topology apps + 4 host simulation suites), a **recursive full-layer L3 → L2 → L1 dependency tree** with one-click clean apply or missing-dep fill, **path-traversal-hardened lossless in-place project updates** (refreshes `dpck/` & build manifests while preserving all user `src/` code), and UTF-8 IDE exporters for TI CCS, Xilinx Vitis, and STM32CubeIDE.
+Start from an empty configuration, an existing `.config` or an example. Inspect the dependency tree from
+L3 to L1, then replace the selection or add just the missing modules. Export to TI CCS, Xilinx Vitis,
+STM32 or host CMake. When updating a project, Studio refreshes `dpck/` and build manifests and keeps
+application code in `src/`.
 
 <p align="center">
   <picture>
@@ -149,12 +195,12 @@ No long CMake flags or manual source-file wrangling required. **DPCK Studio** of
 
 | Target Platform | Toolchain / Environment | Status | Verified Evidence |
 |---|---|---|---|
-| **Xilinx Zynq-7020 Board (PS-only)** | Vitis 2021.1 ARM GCC 10.2 (Cortex-A9 VFPv3, 666.7 MHz) | **168/168 PASS** | PI `39.09 ns`, FOC `540.71 ns`, 20 kHz 1M-ISR soak with 0 overruns, dual-core DDR contention PASS ([report](docs/verification/zynq7020_ps_board.md)) |
-| **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | **CI PASS** | Full 121-module matrix, non-ideal SIL, `f64` mirror & random Kconfig fuzzing |
-| **Windows Host (GCC & MSVC 2022)** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | Zero-warning strict C99/C11 build + full host CTest |
-| **Zynq-7000 Bare-Metal (QEMU)** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 static archives (`data=0, bss=0`) + QEMU PIL suites |
-| **ARM Cortex-M (STM32G4/F4/H7)** | `arm-none-eabi-gcc` (M4F FPv4-SP & M7F FPv5-D16) | **CI PASS** | Full 121-module M4F (`f32`) & M7F (`f32+f64`) archives + Studio STM32 export verify |
-| **TI TMS320F28377S (C28x + CLA1)** | TI C2000 CGT `25.11.1.LTS` (`--emit_warnings_as_errors`) | **CI PASS** | CPU + CLA1 archives, RAM PIL & self-contained CCS 12.8.0 `.projectspec` |
+| **Xilinx Zynq-7020 Board (v1.0.0, PS-only)** | Vitis 2021.1 ARM GCC 10.2 (Cortex-A9 VFPv3, 666.7 MHz) | **168/168 PASS** | PI `39.09 ns`, FOC `540.71 ns`, 20 kHz timer test with 0 overruns in 1M interrupts, dual-core DDR contention PASS ([report](docs/verification/zynq7020_ps_board.md)) |
+| **Linux Host (GCC 13 / Clang 18)** | `-Werror`, `cppcheck`, `gcov` coverage, ASan/UBSan, FP traps | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | Host configuration matrix, non-ideal SIL, `f64` mirror & random Kconfig fuzzing |
+| **Windows Host (MSVC 2022)** | MSVC `/std:c11 /W4 /WX /fp:strict` | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | Zero-warning strict C99/C11 build + full host CTest |
+| **Zynq-7000 Bare-Metal (QEMU)** | `arm-none-eabi-gcc` + `qemu-system-arm` | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | CPU0/CPU1 static archives (`data=0, bss=0`) + QEMU PIL suites |
+| **ARM Cortex-M (STM32G4/F4/H7)** | `arm-none-eabi-gcc` (M4F FPv4-SP & M7F FPv5-D16) | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | M4F (`f32`) & M7F (`f32+f64`) archives + Studio STM32 export verify |
+| **TI TMS320F28377S (C28x + CLA1)** | TI C2000 CGT `25.11.1.LTS` (`--emit_warnings_as_errors`) | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | CPU + CLA1 archives, RAM PIL & self-contained CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]
 > **Engineering Safety Notice**
@@ -162,85 +208,62 @@ No long CMake flags or manual source-file wrangling required. **DPCK Studio** of
 
 ---
 
-## Quick Start
+## Configuration and porting
 
-### 1. Launch DPCK Studio (Zero CLI — Recommended)
+After installing the Python requirements above, Windows users can launch `DPCK_Studio.bat`.
+Alternatively, start Studio from the repository root. Keep the same shell for the offline design example.
 
-Requires **Python 3.10+**:
+**PowerShell**
 
-```sh
-python -m pip install -r tools/requirements.txt
+```powershell
+$env:PYTHONPATH = "tools"
+python -m dpck_tools.studio
 ```
 
-- **Windows**: Double-click **`DPCK_Studio.bat`** in the repository root.
-- **Linux / macOS / PowerShell**:
-  ```sh
-  PYTHONPATH=tools python -m dpck_tools.studio
-  ```
-
-Export directly to a self-contained **TI CCS 12.x `.projectspec`**, a ready-to-open **Xilinx Vitis Workspace** (with `open_in_vitis.bat`), an **ARM Cortex-M / STM32 package** (CubeIDE / CMake / Keil / IAR), a **standalone Host CMake project**, or a cropped generic library bundle.
-
-### 2. Build & Test via CMake
-
-Requires **CMake 3.20+** and a C99 compiler:
+**Bash**
 
 ```sh
-# Host build & CTest suite
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
-cmake --build build/host --config Release
-ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
-
-# Cross-compile for ARM Cortex-M4F (STM32G4 / F4) or Cortex-M7F (STM32H7)
-cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m4f_all_defconfig \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
-cmake --build build/stm32g4
-
-# Cross-compile for Xilinx Zynq-7000 (Cortex-A9 + QEMU PIL)
-cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=zynq7000_cpu0_all_defconfig \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
-cmake --build build/zynq-cpu0
-ctest --test-dir build/zynq-cpu0 -V --no-tests=error
-
-# Cross-compile for TI TMS320F28377S (C28x + TMU0 + CLA1)
-cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_all_defconfig
-cmake --build build/f2837xs
+export PYTHONPATH=tools
+python -m dpck_tools.studio
 ```
 
-### 3. Minimal C99 Example & Offline Design
+### Cross-compilation
+
+Choose a target for toolchain setup, SDK paths and build commands.
+
+- [STM32G4 / F4 / H7](docs/porting/cortex_m.md) · Cortex-M4F and M7F profiles
+- [Zynq-7000](docs/porting/zynq7000.md) · Cortex-A9 dual-core builds and QEMU tests
+- [TI F28377S](docs/porting/f2837xs.md) · C2000 CGT, C2000Ware and CLA1
+
+### Run a PI controller
 
 ```c
 #include "dpck.h"
+#include <stdio.h>
 
-static dpc_pi_f32_t s_current_pi;
-
-void control_init(void)
+int main(void)
 {
     const dpc_pi_cfg_f32_t cfg = {
-        .kp      = 0.5f,
-        .ki      = 200.0f,
-        .ts      = 1.0e-4f, /* 10 kHz fast loop */
-        .out_min = -1.0f,
-        .out_max =  1.0f,
+        .kp = 0.5f, .ki = 200.0f, .ts = 0.0001f,
+        .out_min = -1.0f, .out_max = 1.0f
     };
-    if (dpc_pi_init_f32(&s_current_pi, &cfg) != DPC_OK) {
-        /* Handle invalid configuration */
+    dpc_pi_f32_t pi;
+    if (dpc_pi_init_f32(&pi, &cfg) != DPC_OK)
+    {
+        return 1;
     }
-}
-
-/* Deterministic ISR fast path: zero malloc, zero division, conditional anti-windup */
-dpc_f32_t control_isr_step(dpc_f32_t i_ref, dpc_f32_t i_meas)
-{
-    return dpc_pi_run_f32(&s_current_pi, i_ref - i_meas);
+    const dpc_f32_t error = 1.0f - 0.5f;
+    printf("%.3f\n", (double)dpc_pi_run_f32(&pi, error));
+    return 0;
 }
 ```
 
-Synthesize a Type II (`2P2Z`) compensator in pure Python and emit C99 config structs:
+Link with `dpck::dpck` in a build with `MOD_PI` enabled. The first step prints `0.260`.
+In firmware, initialize once, update the error every 100 µs and keep printing outside the interrupt.
+To generate a 2P2Z configuration, run this in the shell where you set `PYTHONPATH`.
 
 ```sh
-PYTHONPATH=tools python -m dpck_tools.design type2 \
-  --fs 100000 --fc 2000 --pm 55 --gain-db -20 --phase-deg -140 --emit-c
+python -m dpck_tools.design --kind 2p2z --name buck_vloop --fs 100000 --fc 400 --boost 60 --gain-db -33.6
 ```
 
 ---

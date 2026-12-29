@@ -7,7 +7,7 @@
 欢迎查阅 **DPCK（Digital Power Conversion Kit）** 官方技术文档。DPCK 是一套面向数字电源（DC-DC / PFC / 逆变 / 储能 PCS）与电机伺服（PMSM FOC / 工业三环伺服 / BLDC）的**跨平台、零动态内存分配、纯 C99 硬实时控制算法库**，原生支持 **TI TMS320F28377S (C28x + CLA1)**、**Xilinx Zynq-7000 (Cortex-A9)**、**ARM Cortex-M (STM32G4 / F4 / H7)** 与 **PC 主机仿真**。
 
 !!! tip "零命令行快速上手"
-    Windows 用户直接双击仓库根目录 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步完成芯片选择、Kconfig 可视化裁剪、**自由挑选框架示例（含一键补齐依赖）**与一键导出 **TI CCS / Xilinx Vitis / STM32 CubeIDE·CMake·Keil / Host CMake** 自包含工程（默认 UTF-8 编码）。
+    Windows 用户直接双击仓库根目录 **`DPCK_Studio.bat`**（Bash 用户可运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步完成芯片选择、Kconfig 可视化裁剪、**自由挑选框架示例（含一键补齐依赖）**与一键导出 **TI CCS / Xilinx Vitis / STM32 CubeIDE·CMake·Keil / Host CMake** 自包含工程（默认 UTF-8 编码）。
 
 ---
 
@@ -56,7 +56,7 @@
 | **TI F28377S 移植** | [f2837xs.md](porting/f2837xs.md) | C28x EABI + FPU32 + TMU0 + CLA1、`.TI.ramfunc` 与 CCS 12.x 集成 |
 | **Zynq-7020 实板报告** | [zynq7020_ps_board.md](verification/zynq7020_ps_board.md) | `XC7Z020` 实板 168/168 用例、20 kHz 100 万中断长跑、双核竞争与安全边界 |
 | **MISRA 偏离声明** | [misra_deviations.md](verification/misra_deviations.md) | MISRA C:2012 偏离项台账（DEV-01..DEV-05）与缓解措施 |
-| **数值精度回归** | [numerics.md](verification/numerics.md) | 复现插值和滑动平均边界用例，比较单、双精度结果与后续验证计划 |
+| **数值精度回归** | [numerics.md](verification/numerics.md) | 复现插值、滑动平均、交流 RMS 和双向电能分计测试，查看单、双精度误差与性能开销 |
 
 ---
 

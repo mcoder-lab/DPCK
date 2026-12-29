@@ -22,12 +22,12 @@
 
 ```bash
 # 1. 构建并安装 DPCK（需开启 L3 common 与 APP_BUCK，host_all_defconfig 已全部开启）
-cmake -S . -B build/host-all -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
+cmake -S . -B build/host-all -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host-all --target dpck --parallel 4
-cmake --install build/host-all --prefix build/install
+cmake --install build/host-all --prefix build/dpck-install
 
 # 2. 独立构建并运行本示例
-cmake -S examples/host_common_framework -B build/ex_common -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH=build/install
+cmake -S examples/host_common_framework -B build/ex_common -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
 cmake --build build/ex_common --parallel 4
 ./build/ex_common/dpck_host_common_framework build/ex_common
 

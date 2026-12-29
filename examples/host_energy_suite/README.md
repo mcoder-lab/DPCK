@@ -10,8 +10,10 @@
 
 ## 编译与运行
 
+先按[快速开始](../../README.zh-CN.md#快速开始)完成主机库构建和安装，再从仓库根目录执行以下命令。
+
 ```bash
-cmake -S examples/host_energy_suite -B build/ex_energy -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH=build/install
+cmake -S examples/host_energy_suite -B build/ex_energy -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
 cmake --build build/ex_energy --parallel 4
 ./build/ex_energy/dpck_host_energy_suite
 ```
