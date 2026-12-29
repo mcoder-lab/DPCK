@@ -69,7 +69,7 @@ The [example](examples/host_buck_sim/) shows how to plot `buck_scope.dpck` and `
 from `build/try-buck`. The 32-point plant sweep spans 200–6250 Hz. The [offline design check](docs/verification/design_and_bindings.md#buck-fra)
 shows why a 55° target at 2 kHz can coexist with a second falling crossing near 2.43 kHz with only 11° of phase reserve.
 
-### Buck virtual lab
+### Virtual power lab
 
 Install the optional lab dependencies with `python -m pip install -r tools/requirements-lab.txt`.
 Open **Buck 实验室** in DPCK Studio or set `PYTHONPATH=tools` and run
@@ -80,6 +80,12 @@ covers the models, constraints, C coefficients and [Studio view](docs/assets/stu
 Add `--stress` to [test transients](docs/verification/design_and_bindings.md#buck-transients)
 before exporting coefficients. Compare load steps, input sags, ADC noise and fractional PWM delay
 across component tolerances in [Studio](docs/assets/studio-buck-stress.png).
+
+Use [multi-objective tuning](docs/verification/power_lab.md) with `--robust` to compare
+[Bode plots](docs/assets/studio-bode.png), gain and delay margins, peak sensitivity and
+transient errors with capacitor ESR, dead time, PWM quantization and sampling jitter.
+The **多拓扑实验室** tab also runs the C controllers for [Boost, bidirectional Buck/Boost and half-bridge LLC](docs/assets/studio-llc.png).
+Each default PI search evaluates 81 combinations and exports the selected loop configuration.
 
 **Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
 selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.

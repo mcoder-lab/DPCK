@@ -55,6 +55,7 @@ nav:
       - 6. L1/L2 算法详解: manual/06_l1_l2_algorithm_reference.md
       - 7. L3 框架与应用详解: manual/07_l3_application_reference.md
       - 8. 离线设计与仿真: verification/design_and_bindings.md
+      - 虚拟电源实验室与自动整定: verification/power_lab.md
       - 9. 性能基准: manual/08_performance_benchmarks.md
   - L3 专题设计:
       - L3 公共运行框架: algorithms/L3/app/common.md

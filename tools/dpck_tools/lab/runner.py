@@ -21,7 +21,7 @@ def _run(cmd, data=None):
     return proc.stdout
 
 
-def build_probe(work, generator=None):
+def build_probe(work, generator=None, *, power=False):
     """Use a fresh host-only configuration. Never read or change the Studio project."""
     work = Path(work).resolve()
     _run([sys.executable, "-B", ROOT / "tools/kconfig/dpc_kconfig.py", "defconfig",
@@ -30,9 +30,11 @@ def build_probe(work, generator=None):
         if os.name != "nt" or shutil.which("gcc") or shutil.which("cl"):
             generator = "Ninja"
     flags = ["-G", generator] if generator else []
-    _run(["cmake", "-S", HERE / "native", "-B", work, *flags, "-DCMAKE_BUILD_TYPE=Release"])
+    _run(["cmake", "-S", HERE / "native", "-B", work, *flags, "-DCMAKE_BUILD_TYPE=Release",
+          f"-DDPCK_LAB_POWER={'ON' if power else 'OFF'}"])
     _run(["cmake", "--build", work, "--config", "Release"])
-    return work / ("buck_step.exe" if os.name == "nt" else "buck_step")
+    name = "power_step" if power else "buck_step"
+    return work / (name + (".exe" if os.name == "nt" else ""))
 
 
 def steps(exe, p, cfg, cases, trace=None):

@@ -17,6 +17,7 @@ from typing import Any
 
 from dpck_tools.studio import STUDIO_VERSION
 from dpck_tools.studio.buck_panel import BuckPanel
+from dpck_tools.studio.power_panel import PowerPanel
 from dpck_tools.studio.catalog import (
     ExampleEntry,
     NO_STARTER_ID,
@@ -559,6 +560,8 @@ class DPCKStudioApp:
 
         self.notebook.add(self.tab_examples, text="📦 工程示例")
         self.notebook.add(self.tab_lab, text="Buck 实验室")
+        self.tab_power = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.notebook.add(self.tab_power, text="多拓扑实验室")
         self.notebook.add(self.tab_modules, text="📋 已选模块")
         self.notebook.add(self.tab_autoconf, text="📄 autoconf.h")
         self.notebook.add(self.tab_log, text="🖥 构建日志")
@@ -568,12 +571,16 @@ class DPCKStudioApp:
         self._build_autoconf_tab(self.tab_autoconf)
         self._build_log_tab(self.tab_log)
         self.lab = BuckPanel(self, self.tab_lab)
+        self.power = PowerPanel(self, self.tab_power)
 
         def resize_workspace(_event=None) -> None:
             # A small display must still expose both sets of scrollbars and actions.
             if self.notebook.select() == str(self.tab_lab):
                 min_w = max(self.lab.inputs.winfo_reqwidth(), self.lab.actions.winfo_reqwidth()) + 64
                 min_h = 150 + 23 * self.cell_gap
+            elif self.notebook.select() == str(self.tab_power):
+                min_w = max(self.power.form.winfo_reqwidth()+64, self.table_font.measure('模'*48))
+                min_h = 180 + 23 * self.cell_gap
             else:
                 min_w = max(455, left_pane.winfo_reqwidth() + 10) + 80 + self.table_font.measure("模" * 59)
                 min_h = max(left_pane.winfo_reqheight() + 20, 300 + 17 * self.cell_gap)
@@ -599,7 +606,7 @@ class DPCKStudioApp:
 
         def switch_workspace(_event) -> None:
             # The lab is independent of the export target and needs the full width for traces.
-            if self.notebook.select() == str(self.tab_lab):
+            if self.notebook.select() in (str(self.tab_lab), str(self.tab_power)):
                 left_pane.grid_remove()
                 workspace.columnconfigure(0, minsize=0)
                 bottom_outer.pack_forget()

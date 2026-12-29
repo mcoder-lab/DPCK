@@ -72,6 +72,8 @@ CI 的 `check_buck_fra.py` 按这个离散方程逐点检查幅相，再用多�
 
 ## Buck Lab
 
+For nonideal Buck tuning, Bode plots and additional converter topologies, see the [virtual power lab](power_lab.md).
+
 ### Run on a PC
 
 Use a source checkout, Python 3.10+, CMake 3.20+ and a native C compiler. Install the optional

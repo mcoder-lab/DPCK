@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import stress_view
+from . import stress_view, robust_view
 
 FIELDS = (
     ("vin", "输入 V", 48), ("vout", "输出 V", 12), ("load", "负载 Ω", 2), ("step", "阶跃 V", .1),
@@ -22,6 +22,8 @@ def reason(item):
     text = item.get("reason", "")
     if not text:
         return "通过"
+    if text == "Loop margins":
+        return "裕度不足 · " + ", ".join(item["margin_failures"])
     if text == "Transient limits":
         return f"扰动 · {item['stress_failed']} 项超限"
     if text == "Reference only":
@@ -37,7 +39,7 @@ def reason(item):
 class BuckPanel:
     def __init__(self, app, parent):
         self.app = app
-        self.settings = None
+        self.settings = self.robust_settings = None
         self.result = None
         self.running = False
         self.cancel = threading.Event()
@@ -49,8 +51,16 @@ class BuckPanel:
         self.panel.columnconfigure(0, weight=1)
         self.panel.rowconfigure(5, weight=1, minsize=7 * app.cell_gap)
         self.panel.rowconfigure(6, weight=2)
-        tk.Label(self.panel, text="Buck   /   虚拟数字电源实验室", font=(app.font_family, 12, "bold"),
-                 bg=app.BG_CARD, fg=app.BG_NAVY).grid(row=0, column=0, sticky="w")
+        title = tk.Frame(self.panel, bg=app.BG_CARD)
+        title.grid(row=0, column=0, sticky="ew")
+        tk.Label(title, text="Buck   /   虚拟数字电源实验室", font=(app.font_family, 12, "bold"),
+                 bg=app.BG_CARD, fg=app.BG_NAVY).pack(side="left")
+        self.advanced = app._make_primary_button(title, "多目标整定…", lambda: stress_view.configure(self, True),
+                                                 font_size=9, pady=5)
+        self.advanced.pack(side="right")
+        self.bode = app._make_secondary_button(title, "波特图与裕度", lambda: robust_view.show(self))
+        self.bode.pack(side="right", padx=8)
+        self.bode.configure(state="disabled")
         self.help = tk.Label(self.panel, bg=app.BG_CARD, fg=app.TEXT_PRIMARY, justify="left", anchor="w",
                              font=(app.font_family, 8),
                              text="自动整定以交越频率为上限、标称相位裕度为目标下限。复核使用指定值。\n"
@@ -119,13 +129,14 @@ class BuckPanel:
         self.export.configure(state="disabled")
         self.view.pack_forget()
         self.details.pack_forget()
+        self.bode.configure(state="disabled")
         self.tree.configure(displaycolumns=self.standard)
         self.tree.delete(*self.tree.get_children())
         self.status.set("参数已更改，请重新计算。")
         self.banner.configure(fg=self.app.ACCENT, bg=self.app.ACCENT_SOFT)
         self._draw()
 
-    def start(self, mode, stress=None):
+    def start(self, mode, stress=None, robust=None):
         if self.running or self.app.busy:
             return
         self.invalidate()
@@ -133,18 +144,18 @@ class BuckPanel:
         self.running = True
         self.cancel.clear()
         self.stop.configure(state="normal")
-        for widget in [self.run, self.stress, self.check, self.replay, *self.entries]:
+        for widget in [self.run, self.stress, self.advanced, self.check, self.replay, *self.entries]:
             widget.configure(state="disabled")
         self.status.set("正在编译主机 C 补偿器…")
         self.app._set_busy(True, "Buck 实验室正在计算，可取消。")
-        threading.Thread(target=self._worker, args=(values, mode, stress), daemon=True).start()
+        threading.Thread(target=self._worker, args=(values, mode, stress, robust), daemon=True).start()
         self.panel.after(60, self._poll)
 
-    def _worker(self, values, mode, stress):
+    def _worker(self, values, mode, stress, robust):
         try:
             from ..lab.study import Buck, analyze
             params = Buck() if mode == "reference" else Buck(**{k: float(v) for k, v in values.items()})
-            result = analyze(params, mode, stress=stress, cancel=self.cancel.is_set,
+            result = analyze(params, mode, stress=stress, robust=robust, cancel=self.cancel.is_set,
                              progress=lambda n, kind, fc: self.events.put(("progress", f"{n} · {NAMES[kind]} · {fc:g} Hz")))
             self.events.put(("done", result))
         except InterruptedError:
@@ -166,7 +177,7 @@ class BuckPanel:
                 continue
             self.running = False
             self.stop.configure(state="disabled")
-            for widget in [self.run, self.stress, self.check, self.replay, *self.entries]:
+            for widget in [self.run, self.stress, self.advanced, self.check, self.replay, *self.entries]:
                 widget.configure(state="normal")
             self.app._set_busy(False, "Buck 实验室计算结束。")
             if self.cancel.is_set() or kind == "error":
@@ -187,6 +198,8 @@ class BuckPanel:
         summary = result[0]
         best = summary["winner"]
         data = summary.get("stress")
+        if summary.get("robust", {}).get("bode"):
+            self.bode.configure(state="normal")
         if data:
             self.tree.configure(displaycolumns="#all")
             if data["traces"]:
@@ -214,6 +227,10 @@ class BuckPanel:
                 self.status.set(f"推荐 {NAMES[item['kind']]}   ·   {item['actual_fc']:.1f} Hz   ·   {item['actual_pm']:.1f}°"
                                 f"   |   最大偏差 {item['peak_pct']:.2f}%   ·   最慢恢复 {item['recovery_ms']:.3f} ms"
                                 f"   |   {summary['accepted']} / {len(summary['designs'])} 组通过")
+            if summary.get("robust"):
+                self.status.set(f"多目标推荐 {item['actual_fc']:.0f} Hz   |   偏差 {item['peak_pct']:.2f}%   ·   "
+                                f"恢复 {item['recovery_ms']:.3f} ms   |   最小相位裕度 {item['pm_deg']:.1f}°   ·   "
+                                f"Ms {item['ms']:.3f}   |   {summary['accepted']} 组通过")
             self.banner.configure(bg=self.app.SUCCESS_SOFT, fg=self.app.SUCCESS)
         elif summary["mode"] == "reference":
             self._warn(f"固定基准 48 V → 12 V · 100 kHz，忽略输入框。{summary['pole_cases']} 组极点，"

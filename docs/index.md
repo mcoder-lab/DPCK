@@ -18,6 +18,10 @@
 
 ---
 
+## 在电脑上运行电源闭环实验
+
+打开[虚拟电源实验室](verification/power_lab.md)比较 Buck 时域和频域指标，或给 Boost、双向 Buck/Boost、半桥 LLC 整定 PI。[查看多工况波特图](assets/studio-bode.png)和[半桥 LLC 实验界面](assets/studio-llc.png)。
+
 ## 四层单向架构一览
 
 <p align="center">

@@ -17,7 +17,7 @@ FAIL = {"poles": "极点", "adc": "ADC 满量程", "duty": "占空比限幅", "p
         "initial": "初始未稳", "recovery": "恢复", "cutoff": "提前停止"}
 
 
-def configure(panel):
+def configure(panel, advanced=False):
     if panel.running or panel.app.busy:
         return
     try:
@@ -27,25 +27,34 @@ def configure(panel):
         return
     app = panel.app
     win = tk.Toplevel(panel.panel, bg=app.BG_CARD, padx=14, pady=12)
-    win.title("Buck · 扰动整定")
+    win.title("Buck · 多目标整定" if advanced else "Buck · 扰动整定")
     win.transient(app.root)
     win.grab_set()
     settings = panel.settings or Stress()
-    tk.Label(win, text="负载、输入、测量与执行时序", font=(app.font_family, 11, "bold"),
+    form = win
+    if advanced:
+        from ..lab.robust import Robust
+        from .robust_view import add_options
+        tabs = ttk.Notebook(win)
+        tabs.grid(row=0, columnspan=4, sticky="ew")
+        opts = add_options(tabs, app, panel.robust_settings or Robust())
+        form = tk.Frame(tabs, bg=app.BG_CARD)
+        tabs.add(form, text="负载与扰动")
+    tk.Label(form, text="负载、输入、测量与执行时序", font=(app.font_family, 11, "bold"),
              fg=app.BG_NAVY, bg=app.BG_CARD).grid(row=0, columnspan=4, sticky="w", pady=(0, 7))
     inputs = {}
     for i, (name, title) in enumerate(LABELS.items()):
         row, side = 1 + i // 2, i % 2
-        tk.Label(win, text=title, bg=app.BG_CARD, fg=app.TEXT_PRIMARY,
+        tk.Label(form, text=title, bg=app.BG_CARD, fg=app.TEXT_PRIMARY,
                  font=(app.font_family, 9)).grid(row=row, column=2*side, padx=(6, 8), sticky="w")
-        entry = ttk.Entry(win, width=10)
+        entry = ttk.Entry(form, width=10)
         entry.insert(0, str(getattr(settings, name)))
         entry.grid(row=row, column=2*side+1, padx=(0, 8), pady=3, sticky="ew")
         inputs[name] = entry
     info = ("三段等长，依次为预热、施加扰动、恢复。PWM 可设 0–4 拍，支持小数。\n"
             "ADC 满量程填 0 时取输出的 1.5 倍。位数与噪声同时填 0 可用理想采样。\n"
             "同时扫描 L、C、DCR 标称值和上下限。电压偏差和恢复带均相对目标输出。")
-    tk.Label(win, text=info, justify="left", font=(app.font_family, 8),
+    tk.Label(form, text=info, justify="left", font=(app.font_family, 8),
              fg=app.TEXT_PRIMARY, bg=app.BG_SUBTLE, padx=8, pady=6).grid(row=8, columnspan=4, sticky="ew", pady=(7, 0))
     alert = tk.Label(win, fg=app.DANGER, bg=app.BG_CARD, font=(app.font_family, 8), wraplength=500)
     alert.grid(row=9, columnspan=4, sticky="w")
@@ -59,17 +68,24 @@ def configure(panel):
                     values[name] = cast(entry.get())
                 except ValueError:
                     raise ValueError(f"请检查 {LABELS[name]}") from None
-            panel.settings = Stress(**values)
+            settings = Stress(**values)
+            if advanced:
+                panel.robust_settings = Robust(**{key: (int if key == "pwm_bits" else float)(ent.get())
+                                                  for key, ent in opts.items()})
+            panel.settings = settings
         except ValueError as exc:
             alert.configure(text=str(exc))
             return
         win.destroy()
-        panel.start(mode, stress=panel.settings)
+        if advanced:
+            panel.start(mode, stress=panel.settings, robust=panel.robust_settings)
+        else:
+            panel.start(mode, stress=panel.settings)
 
     bar = tk.Frame(win, bg=app.BG_CARD)
     bar.grid(row=10, columnspan=4, sticky="ew")
     app._make_secondary_button(bar, "取消", win.destroy).pack(side="left")
-    app._make_primary_button(bar, "扰动整定", lambda: launch("tune"), font_size=9, pady=5).pack(side="right")
+    app._make_primary_button(bar, "多目标整定" if advanced else "扰动整定", lambda: launch("tune"), font_size=9, pady=5).pack(side="right")
     app._make_secondary_button(bar, "仅复核指定点", lambda: launch("check")).pack(side="right", padx=8)
     inputs["load_pct"].focus_set()
 
@@ -162,7 +178,8 @@ def draw(panel, name):
         for start in range(0, len(samples), stride):
             indices = range(start, min(start+stride, len(samples)))
             for n in sorted({min(indices, key=samples.__getitem__), max(indices, key=samples.__getitem__)}):
-                pts.append((x(1000*(n+offset)/p["fs"]), y(samples[n])))
+                t = trace[n]["time_ms"] if offset else trace[n].get("sample_ms", 1000*n/p["fs"])
+                pts.append((x(t), y(samples[n])))
         if len(pts) >= 2:
             cv.create_line(*pts, width=1.5, fill=color)
     if adc:

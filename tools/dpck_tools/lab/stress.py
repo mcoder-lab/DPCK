@@ -78,14 +78,21 @@ def cases(p, s):
         yield Case("combined", l, c, r, d, s.adc_bits, sag, load)
 
 
-def matrices(p, case, active):
+def sensor(p, case, active, esr):
+    r = case.load_ohm if active else p.load
+    return np.array([esr, 1.]) * (r / (r + esr))
+
+
+def matrices(p, case, active, esr=0., period=1.):
     """x[k+1] = F x[k] + Gold u[k-m-1] + Gnew u[k-m], delay m+fraction."""
     di = 1e6 / (p.fs * case.l_uh)
     dv = 1e6 / (p.fs * case.c_uf)
     r = case.load_ohm if active else p.load
     vin = case.sag_v if active else p.vin
-    a = np.array([[-case.dcr * di, -di], [dv, -dv / r]])
-    b = np.array([vin * di, 0.])
+    # State voltage is the ideal capacitor voltage. The output also sees ESR.
+    ci, cv = sensor(p, case, active, esr)
+    a = np.array([[-(case.dcr + ci)*di, -cv*di], [cv*dv, -cv*dv/r]]) * period
+    b = np.array([vin * di * period, 0.])
     frac = case.delay % 1
     if not frac:
         f, g = zoh(a, b)
@@ -95,7 +102,7 @@ def matrices(p, case, active):
     return f1 @ f0, f1 @ g0, g1
 
 
-def _radius(phase, lag, cfg):
+def _radius(phase, lag, cfg, sense=(0., 1.)):
     """Include the duty FIFO in the linearization, before saturation or rounding."""
     f, old, new = phase
     n = len(cfg["a"])
@@ -103,7 +110,7 @@ def _radius(phase, lag, cfg):
     m = np.zeros((size, size))
     m[:2, :2] = f
     state = np.eye(size)
-    error = -state[1]
+    error = -sense[0]*state[0] - sense[1]*state[1]
     command = state[2] + cfg["b"][0] * error
     for j in range(n):
         m[2+j] = cfg["b"][1+j] * error - cfg["a"][j] * command
@@ -119,16 +126,27 @@ def _radius(phase, lag, cfg):
 
 
 class Experiment:
-    def __init__(self, p, settings):
+    def __init__(self, p, settings, robust=None):
         self.p, self.s = p, settings
         self.ticks = round(p.fs * settings.event_ms / 1000)
         self.full = settings.adc_range or p.vout * 1.5
+        self.robust = robust
+        self.esr = robust.esr_mohm * .001 if robust else 0.
+        self.jitter = robust.jitter_pct * .01 if robust else 0.
+        self.dead = robust.dead_ns * 1e-9 * p.fs if robust else 0.
+        if self.dead > .1:
+            raise ValueError("Dead time must not exceed 10% of a period")
         self.plan = []
         for case in cases(p, settings):
-            phases = [matrices(p, case, active) for active in (False, True)]
+            phases = []
             values = [int(case.delay), case.delay % 1, case.bits]
-            for f, old, new in phases:
-                values.extend((*f.flat, *old, *new))
+            for active in (False, True):
+                values.extend(sensor(p, case, active, self.esr))
+                for shift in ((0, -1, 1) if self.jitter else (0,)):
+                    f, old, new = matrices(p, case, active, self.esr, 1 + self.jitter*shift)
+                    if not shift:
+                        phases.append((f, old, new))
+                    values.extend((*f.flat, *old, *new))
             if not np.all(np.isfinite(values)):
                 raise ValueError("Invalid transient matrices")
             self.plan.append((case, phases, " ".join(map(str, values))))
@@ -137,7 +155,8 @@ class Experiment:
         p, s = self.p, self.s
         setup = [len(cfg["a"]), self.ticks, len(plan), int(capture), s.seed, 1000/p.fs, p.vout,
                  p.vout / p.load, p.vout * (1 + p.dcr / p.load) / p.vin,
-                 self.full, s.noise_lsb, p.vout * s.band_pct / 100]
+                 self.full, s.noise_lsb, p.vout * s.band_pct / 100,
+                 self.robust.pwm_bits if self.robust else 0, self.dead, self.jitter]
         lines = [" ".join(map(str, setup)), " ".join(map(str, [*cfg["b"], *cfg["a"]]))]
         lines.extend(row[2] for row in plan)
         return _run([exe, "--stress"], "\n".join(lines) + "\n").splitlines()
@@ -147,7 +166,8 @@ class Experiment:
         lines = self._invoke(exe, cfg, self.plan, False)
         rows = []
         for k, ((case, phases, _), line) in enumerate(zip(self.plan, lines, strict=True)):
-            rho = max(_radius(m, int(case.delay), cfg) for m in phases)
+            rho = max(_radius(m, int(case.delay), cfg, sensor(self.p, case, j, self.esr))
+                      for j, m in enumerate(phases))
             row = self._metrics(k, line, rho)
             rows.append(dict(design=item["id"], case=k, **asdict(case), **row))
         return rows
@@ -193,13 +213,16 @@ class Experiment:
             raise ValueError("Incomplete stress trace")
         trace = []
         for n, line in enumerate(output[:-1]):
-            idx, phase, before, adc, v, i, command, applied = line.split(",")
-            values = list(map(float, (before, adc, v, i, command, applied)))
+            idx, phase, before, adc, v, i, command, applied, offset, duty, cap = line.split(",")
+            values = list(map(float, (before, adc, v, i, command, applied, offset, duty, cap)))
             if idx != f"@{n}" or int(phase) != n // self.ticks or not all(map(math.isfinite, values)):
                 raise ValueError("Invalid stress trace")
-            trace.append(dict(time_ms=1000*(n+1)/self.p.fs, phase=int(phase), sample_v=values[0],
+            trace.append(dict(time_ms=1000*(n+1+values[6])/self.p.fs, phase=int(phase), sample_v=values[0],
                               adc_v=values[1], vout_v=values[2], il_a=values[3], command=values[4],
                               mean_duty=values[5]))
+            if self.robust:
+                trace[-1].update(offset_ticks=values[6], pwm_duty=values[7], capacitor_v=values[8],
+                                 sample_ms=trace[-2]["time_ms"] if n else 0.)
         return trace
 
 

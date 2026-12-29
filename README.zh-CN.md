@@ -69,7 +69,7 @@ cmake --build build/try-buck
 [离线设计复核](docs/verification/design_and_bindings.md#buck-fra)展示了一个容易漏掉的问题。即使在 2 kHz 达到了 55° 的设计目标，
 同一环路在约 2.43 kHz 仍有另一次下降穿越，相位裕度仅约 11°。
 
-### Buck 虚拟数字电源实验室
+### 虚拟数字电源实验室
 
 运行 `python -m pip install -r tools/requirements-lab.txt`，打开 DPCK Studio 的 **Buck 实验室**。
 也可设置 `PYTHONPATH=tools` 后运行 `python -m dpck_tools.lab --out build/buck-tuned`。
@@ -79,6 +79,11 @@ cmake --build build/try-buck
 选择[扰动整定](docs/verification/design_and_bindings.md#buck-transients)或在命令中加 `--stress`，
 可在导出系数前检查负载突变、输入跌落、ADC 量化噪声和小数拍 PWM 延迟，
 并在 [Studio](docs/assets/studio-buck-stress.png) 查看不同器件容差下的最坏偏差与恢复时间。
+
+使用[多目标整定](docs/verification/power_lab.md)或 `--robust`，可加入电容 ESR、死区、PWM 量化和采样抖动，
+对比[多工况波特图](docs/assets/studio-bode.png)、增益与延迟裕度、灵敏度峰值和时域性能。
+[多拓扑实验室](docs/assets/studio-llc.png)还支持同步 Boost、双向 Buck/Boost 和半桥 LLC。
+每种拓扑默认用库中的 C 快环验证 81 个组合，通过后可导出 PI 配置。
 
 **从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
 请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。

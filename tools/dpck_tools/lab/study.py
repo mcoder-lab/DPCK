@@ -12,7 +12,8 @@ import numpy as np
 
 from .buck import Buck, plants, radii, synthesize
 from .runner import build_probe, steps
-from .stress import Experiment, assess, review
+from .stress import Experiment, Stress, assess, review
+from .robust import Spectrum, rank
 from ..debug.protocol import FraPoint
 from ..debug.synthesis import design_from_plant
 from ..design import format_c_struct
@@ -84,7 +85,9 @@ def _measure(exe, p, grid, item, reference):
     return rows
 
 
-def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stress=None):
+def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stress=None, robust=None):
+    if robust and stress is None:
+        stress = Stress()
     if mode not in ("tune", "check", "reference"):
         raise ValueError("Unknown Buck mode")
     if mode == "reference" and (p != Buck() or stress is not None):
@@ -93,7 +96,10 @@ def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stres
     nominal = next(q for q in grid if q.method == "ZOH" and q.vin == p.vin
                    and q.load == p.load and q.l_factor == q.c_factor == 1)
     designs, rows, trace = [], [], []
-    experiment = Experiment(p, stress) if stress else None
+    experiment = Experiment(p, stress, robust) if stress else None
+    if robust:
+        spectrum = Spectrum(experiment)
+        analysis = dict(settings=asdict(robust), margins=[], bode=[], tradeoffs=[])
     if experiment:
         data = dict(settings=asdict(stress), window_ticks=experiment.ticks, adc_range_v=experiment.full,
                     cases_per_design=len(experiment.plan), rows=[], traces={}, shown={}, envelope=[])
@@ -109,14 +115,20 @@ def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stres
                 rows.extend(_measure(exe, p, grid, item, mode == "reference"))
             if experiment and "reason" not in item:
                 assess(experiment, exe, item, data)
+                if robust:
+                    spectrum.screen(item, analysis)
             designs.append(item)
         valid = [item for item in designs if "reason" not in item]
         # In stress mode prioritize the worst transient excursion, then recovery.
         winner = min(valid, default=None, key=lambda x: (x.get("peak_pct", 0), x.get("recovery_ms", 0),
                                                          x["worst_ms"], x["worst_overshoot"],
                                                          len(x["controller"]["a"]), x["id"]))
+        if robust:
+            winner = rank(valid, p, stress, robust, analysis)
         if experiment:
             review(experiment, exe, designs, winner, data)
+            if robust and data.get("inspected"):
+                spectrum.plot(designs[data["inspected"]-1], analysis)
         if winner:
             steps(exe, p, winner["controller"], [(nominal, 1)], trace)
             corner = max((r for r in rows if r["design"] == winner["id"]), key=lambda r: r["overshoot_pct"])
@@ -138,6 +150,8 @@ def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stres
                    rejected=dict(Counter(d["reason"] for d in designs if "reason" in d)), designs=designs)
     if experiment:
         summary.update(schema=2, stress=data)
+    if robust:
+        summary.update(schema=3, robust=analysis)
     return summary, rows, trace
 
 
@@ -173,6 +187,11 @@ def save(result, path):
         for name, samples in stress.pop("traces").items():
             outputs[f"stress-{name}"] = samples
         summary = dict(summary, stress=stress)
+    if "robust" in summary:
+        analysis = dict(summary["robust"])
+        for name in ("bode", "margins", "tradeoffs"):
+            outputs[name] = analysis.pop(name)
+        summary = dict(summary, robust=analysis)
     for name, records in outputs.items():
         if records:
             with (path / f"{name}.csv").open("w", encoding="utf-8", newline="") as f:
