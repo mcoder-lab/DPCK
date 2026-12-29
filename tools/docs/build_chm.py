@@ -876,6 +876,7 @@ def main():
         ("docs/manual/06_l1_l2_algorithm_reference.md", "6. L1/L2 核心算法原理与工程整定详解"),
         ("docs/manual/07_l3_application_reference.md", "7. L3 公共框架与电源/新能源/电机应用详解"),
         ("docs/verification/design_and_bindings.md", "8. 离线补偿器设计与 Python 仿真"),
+        ("docs/verification/power_lab.md", "虚拟电源实验室与自动整定"),
         ("docs/manual/08_performance_benchmarks.md", "9. 性能基准与 CPU 周期预算"),
     ]
     topic_guides = [
@@ -1133,6 +1134,7 @@ def main():
     </table>
     <h2>平台移植、工具链与实板证据</h2>
     <ul>
+      <li><a href="md/docs/verification/power_lab.html">虚拟电源实验室与自动整定</a></li>
       <li><a href="md/docs/verification/design_and_bindings.html">离线补偿器设计工具（PI / Type II / Type III / PR / Notch）与 Python 联合仿真</a></li>
       <li><a href="md/docs/porting/cortex_m.html">ARM Cortex-M（STM32G4 / F4 / H7）移植与集成</a> · <a href="md/docs/porting/zynq7000.html">Xilinx Zynq-7000（ARM Cortex-A9）移植与集成</a> · <a href="md/docs/porting/f2837xs.html">TI TMS320F28377S（C28x + CLA1）移植与集成</a></li>
       <li><a href="md/docs/verification/zynq7020_ps_board.html"><strong>Zynq-7020 真实开发板综合测试报告（PS-only 168/168 PASS，PI 39.09 ns / FOC 540.71 ns）</strong></a></li>

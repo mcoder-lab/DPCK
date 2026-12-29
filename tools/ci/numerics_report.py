@@ -15,10 +15,13 @@ COUNTS = {
     "irregular_knot": 65536,
     "irregular_segments": 256 * 1024,
     "cached_parity": 256 * 1024,
+    "knot_walk": 3 * 2 * 2 * 254 * 3 * 2,
     "decimal_intervals": 128 * 2 * (4096 + 17),
     "midpoint_reversals": 128 * 2 * 16,
     "grid_nodes_and_clamps": sum(n + 1 for n in range(2, 65)) ** 2,
     "moving_average": 64 * 16384,
+    "hpf_decay": 2 * 2 * 1024 * 2 * 64,
+    "hpf_ripple": 2 * 2 * 131072,
     "rms_recovery": 64 * 2048,
     "window_crest": 64 * 4096,
     "ac_block": 64 * 1024,
@@ -76,7 +79,7 @@ def energy_budget(row):
 
 
 def validate(rows, precision, omitted=()):
-    optional = {"dc_ripple", "energy_reversal", "energy_split", "energy_budget", "energy_precise",
+    optional = {"hpf_decay", "hpf_ripple", "dc_ripple", "energy_reversal", "energy_split", "energy_budget", "energy_precise",
                 "rms_recovery", "window_crest", "ac_block"}
     if not set(omitted) <= optional:
         raise ValueError("cannot omit required numerical case")

@@ -68,7 +68,8 @@ class NumericsReportTests(unittest.TestCase):
     def test_trimmed_build_requires_explicit_omissions(self):
         energy = ["energy_reversal", "energy_split", "energy_budget", "energy_precise"]
         rms = ["rms_recovery", "window_crest", "ac_block"]
-        for omitted in (energy, ["dc_ripple"], rms, ["dc_ripple", *energy, *rms]):
+        hpf = ["hpf_decay", "hpf_ripple"]
+        for omitted in (energy, ["dc_ripple"], rms, hpf, ["dc_ripple", *energy, *rms, *hpf]):
             rows = [row for row in sample_rows("f32") if row["case"] not in omitted]
             validate(rows, "f32", omitted)
             with self.assertRaises(ValueError):

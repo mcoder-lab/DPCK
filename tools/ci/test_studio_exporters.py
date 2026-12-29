@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+import io
 from pathlib import Path
 import shutil
 import sys
@@ -26,6 +28,24 @@ from dpck_tools.studio.templates import sanitize_project_name  # noqa: E402
 
 
 class StudioExporterTests(unittest.TestCase):
+    def test_redirected_example_catalog(self):
+        from dpck_tools.studio.__main__ import main
+        from dpck_tools.studio.catalog import list_examples_for_platform
+
+        expected = list_examples_for_platform("f2837xs")
+        for encoding in ("utf-8", "gbk", "ascii"):
+            with self.subTest(encoding=encoding):
+                data = io.BytesIO()
+                with io.TextIOWrapper(data, encoding=encoding, write_through=True) as stream:
+                    with redirect_stdout(stream):
+                        self.assertEqual(main(["--list-examples", "--platform", "f2837xs"]), 0)
+                    output = data.getvalue().decode(encoding)
+                ids = [line.split()[1] for line in output.splitlines() if line.startswith("  - ")]
+                self.assertEqual(ids, [entry.id for entry in expected])
+                self.assertIn("400V↔48V" if encoding == "utf-8" else "400V<->48V", output)
+                if encoding == "gbk":
+                    self.assertIn("双向", output)
+
     def test_preset_discovery_and_defaults(self):
         for plat in ("f2837xs", "zynq7000", "cortex_m", "host"):
             presets = discover_presets(plat)

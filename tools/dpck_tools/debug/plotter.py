@@ -35,7 +35,7 @@ def analyze_scope(frame: ScopeFrame, names: Optional[Sequence[str]] = None) -> L
 
 
 def _unwrap_phases_deg(raw_phases: Sequence[float]) -> List[float]:
-    """Unwrap phase sequence in degrees so adjacent jumps stay within (-180, +180]."""
+    """Unwrap phase sequence in degrees so adjacent jumps stay within [-180, +180)."""
     if not raw_phases:
         return []
     unwrapped = [float(raw_phases[0])]
@@ -46,43 +46,83 @@ def _unwrap_phases_deg(raw_phases: Sequence[float]) -> List[float]:
     return unwrapped
 
 
-def analyze_bode(points: Sequence[FraPoint]) -> Dict[str, Optional[float]]:
-    """Interpolate gain crossover frequency (0 dB), phase margin, and gain margin with unwrapped phase."""
+def ordered_sweep(points: Sequence[FraPoint]) -> List[FraPoint]:
+    """Sort a single sweep and unwrap before interpolating in log frequency."""
     pts = sorted(points, key=lambda p: p.freq_hz)
     for pt in pts:
         if not (math.isfinite(pt.freq_hz) and pt.freq_hz > 0.0 and math.isfinite(pt.mag_db) and math.isfinite(pt.phase_deg)):
             raise ValueError("FRA points must have finite positive freq_hz and finite mag/phase")
 
+    if any(a.freq_hz == b.freq_hz for a, b in zip(pts, pts[1:])):
+        raise ValueError("Duplicate FRA frequency: provide one sweep with unique frequencies")
     phases = _unwrap_phases_deg([p.phase_deg for p in pts])
-    fc_hz: Optional[float] = None
-    phase_at_fc: Optional[float] = None
-    pm_deg: Optional[float] = None
+    return [FraPoint(p.freq_hz, p.mag_db, phase) for p, phase in zip(pts, phases)]
+
+
+def _cross_frequency(a, b, t):
+    if t == 0.0 or t == 1.0:
+        return a if t == 0.0 else b
+    return 10.0 ** (math.log10(a) + t * (math.log10(b) - math.log10(a)))
+
+
+def gain_crossings(points: Sequence[FraPoint]) -> list[dict]:
+    """All in-band 0 dB intersections. Exact samples occur once, even at a touch."""
+    return _gain_crossings(ordered_sweep(points))
+
+
+def _gain_crossings(pts):
+    results = []
+    for i, a in enumerate(pts):
+        b = pts[i + 1] if i + 1 < len(pts) else None
+        if a.mag_db == 0.0:
+            frequency, phase = a.freq_hz, a.phase_deg
+            left = pts[i - 1].mag_db if i else None
+            right = b.mag_db if b else None
+            if left == 0.0 or right == 0.0:
+                direction = "plateau"
+            elif left is None or right is None:
+                direction = "endpoint"
+            elif (left > 0) == (right > 0):
+                direction = "touch"
+            else:
+                direction = "falling" if left > 0 else "rising"
+        elif b and ((a.mag_db < 0 < b.mag_db) or (a.mag_db > 0 > b.mag_db)):
+            t = -a.mag_db / (b.mag_db - a.mag_db)
+            frequency = _cross_frequency(a.freq_hz, b.freq_hz, t)
+            phase = a.phase_deg + t * (b.phase_deg - a.phase_deg)
+            direction = "falling" if a.mag_db > 0 else "rising"
+        else:
+            continue
+        results.append({"fc_hz": frequency, "phase_at_fc_deg": phase, "direction": direction,
+                        "phase_margin_deg": 180.0 - ((-phase) % 360.0)})
+    return results
+
+
+def analyze_bode(points: Sequence[FraPoint]) -> Dict[str, Optional[float]]:
+    """Legacy first-crossing summary for a negative-feedback loop gain."""
+    pts = ordered_sweep(points)
+    return _first_summary(pts, _gain_crossings(pts))
+
+
+def _first_summary(pts, crossings):
+    first = crossings[0] if crossings else {}
     f_180_hz: Optional[float] = None
     gm_db: Optional[float] = None
 
     for idx in range(len(pts) - 1):
         a, b = pts[idx], pts[idx + 1]
-        pa, pb = phases[idx], phases[idx + 1]
-        if fc_hz is None and ((a.mag_db >= 0.0 >= b.mag_db) or (a.mag_db <= 0.0 <= b.mag_db)):
-            dm = b.mag_db - a.mag_db
-            t = 0.0 if abs(dm) < 1e-12 else (0.0 - a.mag_db) / dm
-            fc_hz = 10.0 ** (math.log10(a.freq_hz) + t * (math.log10(b.freq_hz) - math.log10(a.freq_hz)))
-            phase_at_fc = pa + t * (pb - pa)
-            pm_deg = 180.0 + phase_at_fc
-        if f_180_hz is None:
-            for target_phase in (-180.0, 180.0):
-                if (pa >= target_phase >= pb) or (pa <= target_phase <= pb):
-                    dp = pb - pa
-                    t = 0.0 if abs(dp) < 1e-12 else (target_phase - pa) / dp
-                    f_180_hz = 10.0 ** (math.log10(a.freq_hz) + t * (math.log10(b.freq_hz) - math.log10(a.freq_hz)))
-                    mag_at_180 = a.mag_db + t * (b.mag_db - a.mag_db)
-                    gm_db = -mag_at_180
-                    break
+        pa, pb = a.phase_deg, b.phase_deg
+        target_phase = 180.0 + 360.0 * math.ceil((min(pa, pb) - 180.0) / 360.0)
+        if target_phase <= max(pa, pb):
+            t = 0.0 if pa == pb else (target_phase - pa) / (pb - pa)
+            f_180_hz = _cross_frequency(a.freq_hz, b.freq_hz, t)
+            gm_db = -(a.mag_db + t * (b.mag_db - a.mag_db))
+            break
 
     return {
-        "fc_hz": fc_hz,
-        "phase_at_fc_deg": phase_at_fc,
-        "phase_margin_deg": pm_deg,
+        "fc_hz": first.get("fc_hz"),
+        "phase_at_fc_deg": first.get("phase_at_fc_deg"),
+        "phase_margin_deg": first.get("phase_margin_deg"),
         "f_180_hz": f_180_hz,
         "gain_margin_db": gm_db,
         "f_min_hz": pts[0].freq_hz if pts else None,
@@ -165,10 +205,61 @@ def render_scope_html(
     )
 
 
-def render_bode_html(points: Sequence[FraPoint], title: str = "DPCK FRA Bode Analysis") -> str:
+def bode_report(points, response="loop", fs=None):
+    """Separate plant measurements from loop margins and retain every gain crossing."""
+    return _bode_report(ordered_sweep(points), response, fs)
+
+
+def _bode_report(pts, response, fs):
+    if not pts or response not in ("plant", "loop", "predicted"):
+        raise ValueError("Expected a non-empty plant, loop or predicted sweep")
+    if fs is not None and (not math.isfinite(fs) or pts[-1].freq_hz >= fs / 2):
+        raise ValueError("Sampling rate must be finite and exceed twice the highest frequency")
+    report = {"response": response, "fs_hz": fs, "points": [vars(p) for p in pts],
+              "warnings": [], "crossings": []}
+    if response == "plant":
+        return report
+    crossings = _gain_crossings(pts)
+    report["crossings"] = crossings
+    report["first_crossing_summary"] = _first_summary(pts, crossings)
+    if fs is not None:
+        for row in crossings:
+            row["pm_plus_one_sample_deg"] = row["phase_margin_deg"] - 360.0 * row["fc_hz"] / fs
+    if not crossings:
+        report["warnings"].append("No 0 dB crossing in the sweep. Extend the frequency range.")
+    elif len(crossings) > 1:
+        report["warnings"].append("Multiple 0 dB intersections. A single phase margin can be misleading.")
+    if any(row["direction"] in ("touch", "endpoint", "plateau") for row in crossings):
+        report["warnings"].append("Non-isolated or boundary intersection. Refine the sweep.")
+    if fs is not None and any(row["pm_plus_one_sample_deg"] <= 0.0 for row in crossings):
+        report["warnings"].append("At least one phase reserve is nonpositive with one additional sample of delay.")
+    return report
+
+
+def _crossing_table(report):
+    if report["response"] == "plant":
+        return "<p>Plant response only. Loop margins require a controller.</p>"
+    summary = report["first_crossing_summary"]
+    gm = summary["gain_margin_db"]
+    gm_str = f"{gm:.2f} dB at {summary['f_180_hz']:.2f} Hz" if gm is not None else "N/A in band"
+    warnings = "".join(f'<p class="warning">{html.escape(msg)}</p>' for msg in report["warnings"])
+    rows = []
+    for row in report["crossings"]:
+        delay = row.get("pm_plus_one_sample_deg")
+        delay_str = f"{delay:.2f}°" if delay is not None else "N/A"
+        rows.append(f"<tr><td>{row['fc_hz']:.2f} Hz</td><td>{row['direction']}</td>"
+                    f"<td>{row['phase_margin_deg']:.2f}°</td><td>{delay_str}</td></tr>")
+    return (warnings + "<table><thead><tr><th>0 dB</th><th>Direction</th><th>Phase Margin</th>"
+            "<th>With one extra sample of delay</th></tr></thead><tbody>" + "".join(rows)
+            + "</tbody></table><p>Gain Margin at first phase crossing = " + gm_str
+            + "</p><p>Estimates within the sampled band only. These values do not establish closed-loop stability.</p>")
+
+
+def render_bode_html(points: Sequence[FraPoint], title: str = "DPCK FRA Bode Analysis", *,
+                     response="loop", fs=None) -> str:
     """Render a self-contained offline SVG/HTML Bode plot (magnitude + phase)."""
-    pts = sorted(points, key=lambda p: p.freq_hz)
-    summary = analyze_bode(pts)
+    pts = ordered_sweep(points)
+    report = _bode_report(pts, response, fs)
     w, h = 920, 290
     ml, mr, mt, mb = 64, 24, 24, 42
     pw, ph = w - ml - mr, h - mt - mb
@@ -198,6 +289,10 @@ def render_bode_html(points: Sequence[FraPoint], title: str = "DPCK FRA Bode Ana
             gx = x_map(float(dec))
             grid.append(f'<line x1="{gx:.1f}" y1="{mt}" x2="{gx:.1f}" y2="{mt+ph}" stroke="#cbd5e1" />')
             grid.append(f'<text x="{gx:.1f}" y="{mt+ph+18}" text-anchor="middle" font-size="11" fill="#475569">{10**dec:g} Hz</text>')
+        for crossing in report["crossings"]:
+            gx = x_map(math.log10(crossing["fc_hz"]))
+            grid.append(f'<line x1="{gx:.1f}" x2="{gx:.1f}" y1="{mt}" y2="{mt+ph}" '
+                        'stroke="#64748b" stroke-dasharray="3,4"/>')
         dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}" />' for x, y in zip(xs, ys))
         return (
             f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="background:#fff;border:1px solid #cbd5e1;margin-bottom:14px">'
@@ -209,19 +304,22 @@ def render_bode_html(points: Sequence[FraPoint], title: str = "DPCK FRA Bode Ana
             + "</svg>"
         )
 
-    fc_str = f"{summary['fc_hz']:.2f} Hz" if summary["fc_hz"] is not None else "N/A"
-    pm_str = f"{summary['phase_margin_deg']:.2f} deg" if summary["phase_margin_deg"] is not None else "N/A"
-    gm_str = f"{summary['gain_margin_db']:.2f} dB" if summary["gain_margin_db"] is not None else "N/A"
-
+    kind = {"plant": "Plant response", "loop": "Loop gain",
+            "predicted": "Predicted loop gain · f32 controller"}[response]
+    rate = f" · Sampling rate {fs:g} Hz" if fs is not None else ""
     return (
         "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         f"<title>{html.escape(title)}</title>"
-        "<style>body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;margin:24px;color:#0f172a;background:#f8fafc}</style>"
+        "<style>body{font:16px/1.5 'Segoe UI',sans-serif;margin:24px auto;max-width:930px;"
+        "padding:0 16px;color:#0f172a}svg{max-width:100%;height:auto}table{border-collapse:collapse;"
+        "font-variant-numeric:tabular-nums;width:100%}td,th{padding:8px;border-bottom:1px solid #cbd5e1;"
+        "text-align:left}th{background:#eff6ff}.warning{padding:10px;background:#fffbeb;color:#92400e}</style>"
         "</head><body>"
         f"<h1>{html.escape(title)}</h1>"
-        f"<p>Points = <b>{summary['point_count']}</b> · "
-        f"Crossover fc = <b>{fc_str}</b> · Phase Margin = <b>{pm_str}</b> · Gain Margin = <b>{gm_str}</b></p>"
-        "<h3>幅频响应 Magnitude (dB)</h3>"
+        f"<p>{kind} · {len(pts)} points{rate}</p>"
+        + _crossing_table(report)
+        + "<h3>幅频响应 Magnitude (dB)</h3>"
         + make_panel([p.mag_db for p in pts], "dB", 0.0, "#0b5cab")
         + "<h3>相频响应 Phase (deg)</h3>"
         + make_panel([p.phase_deg for p in pts], "deg", -180.0, "#dc2626")

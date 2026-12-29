@@ -72,12 +72,12 @@ dpc_status_t dpc_interp1d_irregular_init_f64(dpc_interp1d_irregular_f64_t *table
  */
 dpc_f64_t dpc_interp1d_irregular_run_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x);
 
-/** @brief 连续采样的非等间距插值。命中上次区间时跳过查找。
+/** @brief 连续采样的非等间距插值。命中上次区间或左右相邻区间时跳过二分查找。
  *  @param[in] table 成功初始化的只读实例。
  *  @param[in] x 查询点，钳位和非有限值处理同普通接口。
  *  @param[in,out] segment 每个采样流独立持有的段下标，首次置零。越界下标自动回退，空指针禁用缓存。
  *  @return 与普通非等间距查询相同的插值结果。
- *  @note 未命中时最多执行 16 次二分比较。缓存不得与表存储重叠。
+ *  @note 跨多段时最多执行 16 次二分比较。缓存不得与表存储重叠。
  */
 dpc_f64_t dpc_interp1d_irregular_cached_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x,
                                            uint32_t *segment);

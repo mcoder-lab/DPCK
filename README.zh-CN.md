@@ -64,22 +64,41 @@ cmake --build build/try-buck
 ```
 
 预期输出包含 `final Vout = 12.0000 V` 和 `PASS: dpck_host_buck_sim completed.`。
-仿真还会在 200 至 6250 Hz 之间完成 8 点扫频。按[示例说明](examples/host_buck_sim/)绘制
+仿真还会在 200 至 6250 Hz 之间完成 32 点扫频。按[示例说明](examples/host_buck_sim/)绘制
 `build/try-buck` 中的 `buck_scope.dpck` 和 `buck_fra.dpck`，即可查看波形和频率响应。
+[离线设计复核](docs/verification/design_and_bindings.md#buck-fra)展示了一个容易漏掉的问题。即使在 2 kHz 达到了 55° 的设计目标，
+同一环路在约 2.43 kHz 仍有另一次下降穿越，相位裕度仅约 11°。
+
+### 虚拟数字电源实验室
+
+运行 `python -m pip install -r tools/requirements-lab.txt`，打开 DPCK Studio 的 **Buck 实验室**。
+也可设置 `PYTHONPATH=tools` 后运行 `python -m dpck_tools.lab --out build/buck-tuned`。
+每个通过极点检查的方案接受 324 组 C 阶跃测试，可对比标称与最大超调波形。
+参阅[操作指南与验收条件](docs/verification/design_and_bindings.md#buck-lab)和[实际界面](docs/assets/studio-buck-lab.png)。
+
+选择[扰动整定](docs/verification/design_and_bindings.md#buck-transients)或在命令中加 `--stress`，
+可在导出系数前检查负载突变、输入跌落、ADC 量化噪声和小数拍 PWM 延迟，
+并在 [Studio](docs/assets/studio-buck-stress.png) 查看不同器件容差下的最坏偏差与恢复时间。
+
+使用[多目标整定](docs/verification/power_lab.md)或 `--robust`，可加入电容 ESR、死区、PWM 量化和采样抖动，
+对比[多工况波特图](docs/assets/studio-bode.png)、增益与延迟裕度、灵敏度峰值和时域性能。
+[多拓扑实验室](docs/assets/studio-llc.png)还支持同步 Boost、双向 Buck/Boost 和半桥 LLC。
+每种拓扑默认用库中的 C 快环验证 81 个组合，通过后可导出 PI 配置。
 
 **从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
 请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。
 
 ## 数值验证
 
-完整主机配置下每种精度执行 **15,992,346 次检查**。更换编译器或修改算法后，可运行
+完整主机配置下每种精度执行 **17,059,210 次检查**。更换编译器或修改算法后，可运行
 `cmake --build build/try-dpck --target check_numerics` 复测。
 构建目录中的 `numerics-f32.json` 和 `numerics-f64.json` 分别记录单、双精度结果。
 
 | 测试工况 | 实测结果 | 使用代价 |
 |---|---|---|
 | [双向电能分计](docs/verification/numerics.md#energy-error-budget)，1 ms 采样，+1000 W 与 −999 W 交替百万轮 | 净电量绝对误差从 0.07251 降至 0.000366 J | 乘积补偿增加运算量，状态大小不变 |
-| [非等距插值](docs/verification/numerics.md#连续查表的误差与性能)，连续扫描 257 个节点 | 每次查询耗时中位数从 25.6 降至 14.6 ns | 每路保存一个下标，频繁跳段时收益有限 |
+| [非等距插值](docs/verification/numerics.md#连续查表的误差与性能)，在相邻区间双向往返 | 缓存查询耗时中位数从 19.4 降至 4.8 ns | 每路保存一个下标，频繁大幅跳段时建议使用普通查询 |
+| [一阶高通衰减](docs/verification/numerics.md#high-pass-filter)，大直流偏置上的单位阶跃 | 524,288 次检查中，偏离解析值的次数从 516,096 降至 0 | 状态大小不变，增加符号判断以保留换向时的原计算顺序 |
 | [强脉冲移出后的滑窗 RMS](docs/verification/numerics.md#强脉冲后的滑窗-rms)，窗长 1 至 64 | 131,072 次读取中，超差次数从 129,024 降至 0 | 每拍更新仍为常数时间，读取时最多汇总 64 个平方值 |
 
 上表是 Windows 主机、GCC 8.1、单精度下的特定工况结果。

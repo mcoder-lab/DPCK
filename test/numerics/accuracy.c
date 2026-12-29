@@ -13,6 +13,9 @@
 #if DPC_CFG_MOD_RMS
 #include "L2/pe/measure/dpc_rms_f64.h"
 #endif
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f64.h"
+#endif
 #include "L1/dsp/dpc_mavg_f64.h"
 #include "L1/math/dpc_interp1d_f64.h"
 #include "L1/math/dpc_interp2d_f64.h"
@@ -31,6 +34,9 @@ typedef dpc_f64_t real_t;
 #else
 #if DPC_CFG_MOD_RMS
 #include "L2/pe/measure/dpc_rms_f32.h"
+#endif
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f32.h"
 #endif
 #include "L1/dsp/dpc_mavg_f32.h"
 #include "L1/math/dpc_interp1d_f32.h"
@@ -187,6 +193,58 @@ static int check_segments(void)
     }
     const int failed = report("irregular_segments", &accuracy);
     return failed | report("cached_parity", &parity);
+}
+
+/* 奇数段表，段宽交替为 2、4。用解析直线检查节点及其两侧最近的浮点数。 */
+static int check_knot_walk(void)
+{
+    const real_t origins[] = {(real_t)0.5, -1048576, 1048576};
+    real_t xs[256];
+    real_t ys[256];
+    real_t inverse[255];
+    INSTANCE(dpc_interp1d_irregular) table;
+    result_t result = {0};
+    for (unsigned k = 0u; k < 3u; ++k)
+    {
+        const real_t origin = origins[k];
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            const real_t slope = (real_t)sign;
+            /* 第 128 个下标对应直线零点。 */
+            for (unsigned j = 0u; j < 256u; ++j)
+            {
+                const real_t offset = (real_t)(6u * (j / 2u) + 2u * (j % 2u)) - 384;
+                xs[j] = origin + offset;
+                ys[j] = slope * offset;
+            }
+            if (API(dpc_interp1d_irregular_init)(&table, xs, ys, inverse, 256u) != DPC_OK)
+            {
+                return 1;
+            }
+            uint32_t segment = UINT32_MAX;
+            for (unsigned direction = 0u; direction < 2u; ++direction)
+            {
+                for (unsigned i = 1u; i < 255u; ++i)
+                {
+                    const unsigned j = (direction == 0u) ? i : 255u - i;
+                    const real_t points[] = {NEXT_REAL(xs[j], xs[j - 1u]), xs[j], NEXT_REAL(xs[j], xs[j + 1u])};
+                    for (unsigned p = 0u; p < 3u; ++p)
+                    {
+                        const real_t x = points[(direction == 0u) ? p : 2u - p];
+                        const real_t expected = slope * (x - origin);
+                        const real_t cached = API(dpc_interp1d_irregular_cached)(&table, x, &segment);
+                        observe(&result, cached, expected, 0.0);
+                        observe(&result, API(dpc_interp1d_irregular_run)(&table, x), expected, 0.0);
+                        if (segment != ((x < xs[j]) ? j - 1u : j))
+                        {
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return report("knot_walk", &result);
 }
 
 static int check_grid(void)
@@ -498,6 +556,57 @@ static int check_rms_recovery(void)
 }
 #endif
 
+#if DPC_CFG_MOD_HPF1
+/* 两种配置都取 alpha = 1/2，偏置处的相邻浮点数相差 1。 */
+static int check_hpf_bias(void)
+{
+    result_t decay = {0};
+    result_t ripple = {0};
+    const real_t base = 1 / EPSILON;
+    for (unsigned m = 0u; m < 2u; ++m)
+    {
+        INSTANCE(dpc_hpf1) hp;
+        const uint16_t method = (uint16_t)((m == 0u) ? DPC_HPF1_BE : DPC_HPF1_TUSTIN);
+        const real_t ts = (m == 0u) ? (real_t)1 : (real_t)2;
+        if (API(dpc_hpf1_init)(&hp, ts, 1, method) != DPC_OK)
+        {
+            return 1;
+        }
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            const real_t polarity = (real_t)sign;
+            for (unsigned i = 0u; i < 1024u; ++i)
+            {
+                const real_t dc = polarity * (base + (real_t)(2u * i + 1u));
+                for (int step = -1; step <= 1; step += 2)
+                {
+                    API(dpc_hpf1_reset)(&hp, dc - (real_t)step);
+                    for (int n = 1; n <= 64; ++n)
+                    {
+                        const real_t expected = (real_t)ldexp((double)step, -n);
+                        observe(&decay, API(dpc_hpf1_run)(&hp, dc), expected, 0.0);
+                    }
+                }
+            }
+            /* 一单位方波的周期稳态为 ±1/3，预热 64 拍后初值残差低于双精度舍入。 */
+            API(dpc_hpf1_reset)(&hp, polarity * base);
+            for (unsigned n = 0u; n < 64u + 131072u; ++n)
+            {
+                const real_t input = polarity * (base + (real_t)(n % 2u));
+                const real_t actual = API(dpc_hpf1_run)(&hp, input);
+                if (n >= 64u)
+                {
+                    const real_t expected = ((n % 2u == 0u) ? -polarity : polarity) / 3;
+                    observe(&ripple, actual, expected, (double)EPSILON);
+                }
+            }
+        }
+    }
+    const int failed = report("hpf_decay", &decay);
+    return failed | report("hpf_ripple", &ripple);
+}
+#endif
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -507,8 +616,12 @@ int main(void)
     int failed = check_knot();
     failed |= check_decimal_intervals();
     failed |= check_segments();
+    failed |= check_knot_walk();
     failed |= check_grid();
     failed |= check_window();
+#if DPC_CFG_MOD_HPF1
+    failed |= check_hpf_bias();
+#endif
 #if DPC_CFG_MOD_RMS
     failed |= check_rms_recovery();
     failed |= check_crest();

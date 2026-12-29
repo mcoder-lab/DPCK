@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.20)
+project(dpck_buck_lab LANGUAGES C)
+get_filename_component(dpck "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
+set(ctrl "${dpck}/src/L2/ctrl/controller")
+if(DPCK_LAB_POWER)
+    set(probe power_step)
+    set(pe "${dpck}/src/L2/pe")
+    set(app "${dpck}/src/L3/app/power")
+    add_executable(${probe} power.c
+        "${ctrl}/dpc_pi_f32.c" "${ctrl}/../ref/dpc_ramp_f32.c" "${ctrl}/../ref/dpc_softstart_f32.c"
+        "${pe}/protect/dpc_fault.c" "${pe}/modulation/dpc_burst_f32.c" "${pe}/modulation/dpc_pfm_f32.c"
+        "${app}/dcdc/dpc_boost_f32.c" "${app}/energy/dpc_bidir_dcdc_f32.c" "${app}/dcdc/dpc_llc_f32.c")
+else()
+    set(probe buck_step)
+    add_executable(${probe} step.c stress.c "${ctrl}/dpc_2p2z_f32.c" "${ctrl}/dpc_3p3z_f32.c")
+endif()
+target_include_directories(${probe} PRIVATE "${CMAKE_BINARY_DIR}/generated" "${dpck}/include")
+target_compile_features(${probe} PRIVATE c_std_99)
+set_target_properties(${probe} PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}")
+if(MSVC)
+    target_compile_options(${probe} PRIVATE /fp:strict /utf-8)
+    target_compile_definitions(${probe} PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(${probe} PRIVATE -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off)
+    target_link_libraries(${probe} PRIVATE m)
+endif()

@@ -66,21 +66,41 @@ cmake --build build/try-buck
 
 Look for `final Vout = 12.0000 V` and `PASS: dpck_host_buck_sim completed.` in the output.
 The [example](examples/host_buck_sim/) shows how to plot `buck_scope.dpck` and `buck_fra.dpck`
-from `build/try-buck`. The frequency sweep covers eight points from 200 to 6250 Hz.
+from `build/try-buck`. The 32-point plant sweep spans 200–6250 Hz. The [offline design check](docs/verification/design_and_bindings.md#buck-fra)
+shows why a 55° target at 2 kHz can coexist with a second falling crossing near 2.43 kHz with only 11° of phase reserve.
+
+### Virtual power lab
+
+Install the optional lab dependencies with `python -m pip install -r tools/requirements-lab.txt`.
+Open **Buck 实验室** in DPCK Studio or set `PYTHONPATH=tools` and run
+`python -m dpck_tools.lab --out build/buck-tuned`. Compare a nominal step with the largest overshoot
+across 324 scenarios per finalist. The [lab guide](docs/verification/design_and_bindings.md#buck-lab)
+covers the models, constraints, C coefficients and [Studio view](docs/assets/studio-buck-lab.png).
+
+Add `--stress` to [test transients](docs/verification/design_and_bindings.md#buck-transients)
+before exporting coefficients. Compare load steps, input sags, ADC noise and fractional PWM delay
+across component tolerances in [Studio](docs/assets/studio-buck-stress.png).
+
+Use [multi-objective tuning](docs/verification/power_lab.md) with `--robust` to compare
+[Bode plots](docs/assets/studio-bode.png), gain and delay margins, peak sensitivity and
+transient errors with capacitor ESR, dead time, PWM quantization and sampling jitter.
+The **多拓扑实验室** tab also runs the C controllers for [Boost, bidirectional Buck/Boost and half-bridge LLC](docs/assets/studio-llc.png).
+Each default PI search evaluates 81 combinations and exports the selected loop configuration.
 
 **Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
 selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.
 
 ## Numerical results
 
-The full host profile runs **15,992,346 checks per precision**. Repeat them after changing a compiler or algorithm
+The full host profile runs **17,059,210 checks per precision**. Repeat them after changing a compiler or algorithm
 with `cmake --build build/try-dpck --target check_numerics`. Results are saved to `numerics-f32.json` and
 `numerics-f64.json` in the build directory.
 
 | Workload | Measured result | Trade-off |
 |---|---|---|
 | [Bidirectional metering](docs/verification/numerics.md#energy-error-budget), 1 million pairs of +1000 W and −999 W at 1 ms | Absolute net error fell from 0.07251 to 0.000366 J | Product compensation uses more arithmetic and the same state |
-| [Nonuniform interpolation](docs/verification/numerics.md#连续查表的误差与性能), sequential scan of 257 nodes | Median query time fell from 25.6 to 14.6 ns | One cached index per stream. Little benefit for large jumps |
+| [Nonuniform interpolation](docs/verification/numerics.md#连续查表的误差与性能), walking adjacent intervals in both directions | Median cached query time fell from 19.4 to 4.8 ns | One index per stream. For frequent large jumps, use the uncached lookup |
+| [High-pass decay](docs/verification/numerics.md#high-pass-filter), one-unit steps on a large DC bias | Stuck or inaccurate outputs fell from 516,096 to 0 in 524,288 checks | Same state size. A sign check preserves the previous arithmetic order on reversals |
 | [RMS after a pulse](docs/verification/numerics.md#强脉冲后的滑窗-rms), window sizes 1–64 | Out-of-tolerance readings fell from 129,024 to 0 out of 131,072 | Constant-time updates, up to 64 squares summed per read |
 
 These single-precision results use specific inputs on a Windows host with GCC 8.1.

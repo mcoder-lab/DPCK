@@ -16,6 +16,8 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
 from dpck_tools.studio import STUDIO_VERSION
+from dpck_tools.studio.buck_panel import BuckPanel
+from dpck_tools.studio.power_panel import PowerPanel
 from dpck_tools.studio.catalog import (
     ExampleEntry,
     NO_STARTER_ID,
@@ -177,7 +179,8 @@ class DPCKStudioApp:
         self._select_platform(initial_platform, load_default=True)
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.root.after(80, self._poll_events)
+        self.root.bind("<Destroy>", self._stop_polling, add="+")
+        self._poll_id = self.root.after(80, self._poll_events)
 
     # ---------------- Window & Styling ----------------
 
@@ -514,7 +517,7 @@ class DPCKStudioApp:
             padx=20,
             pady=9,
         )
-        self.btn_primary_action.pack(side="right", padx=(14, 0))
+        self.btn_primary_action.pack(side="right", padx=(14, 0), before=bottom_left)
 
         # 3. Main Two-Column Workbench Body
         viewport = tk.Frame(self.root, bg=self.BG_MAIN)
@@ -542,7 +545,7 @@ class DPCKStudioApp:
         self._build_left_kconfig_card(left_pane)
         self._build_left_output_card(left_pane)
 
-        # ---- Right Column: 4-Tab Live Workbench ----
+        # ---- Right Column: Live Workbench ----
         right_pane = tk.Frame(workspace, bg=self.BG_MAIN)
         right_pane.grid(row=0, column=1, sticky="nsew")
 
@@ -553,8 +556,12 @@ class DPCKStudioApp:
         self.tab_modules = tk.Frame(self.notebook, bg=self.BG_CARD)
         self.tab_autoconf = tk.Frame(self.notebook, bg=self.BG_CARD)
         self.tab_log = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.tab_lab = tk.Frame(self.notebook, bg=self.BG_CARD)
 
         self.notebook.add(self.tab_examples, text="📦 工程示例")
+        self.notebook.add(self.tab_lab, text="Buck 实验室")
+        self.tab_power = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.notebook.add(self.tab_power, text="多拓扑实验室")
         self.notebook.add(self.tab_modules, text="📋 已选模块")
         self.notebook.add(self.tab_autoconf, text="📄 autoconf.h")
         self.notebook.add(self.tab_log, text="🖥 构建日志")
@@ -563,12 +570,21 @@ class DPCKStudioApp:
         self._build_modules_tab(self.tab_modules)
         self._build_autoconf_tab(self.tab_autoconf)
         self._build_log_tab(self.tab_log)
+        self.lab = BuckPanel(self, self.tab_lab)
+        self.power = PowerPanel(self, self.tab_power)
 
-        def resize_workspace(event: tk.Event) -> None:
+        def resize_workspace(_event=None) -> None:
             # A small display must still expose both sets of scrollbars and actions.
-            min_w = max(455, left_pane.winfo_reqwidth() + 10) + 80 + self.table_font.measure("模" * 59)
-            min_h = max(left_pane.winfo_reqheight() + 20, 300 + 17 * self.cell_gap)
-            w, h = event.width, event.height
+            if self.notebook.select() == str(self.tab_lab):
+                min_w = max(self.lab.inputs.winfo_reqwidth(), self.lab.actions.winfo_reqwidth()) + 64
+                min_h = 150 + 23 * self.cell_gap
+            elif self.notebook.select() == str(self.tab_power):
+                min_w = max(self.power.form.winfo_reqwidth()+64, self.table_font.measure('模'*48))
+                min_h = 180 + 23 * self.cell_gap
+            else:
+                min_w = max(455, left_pane.winfo_reqwidth() + 10) + 80 + self.table_font.measure("模" * 59)
+                min_h = max(left_pane.winfo_reqheight() + 20, 300 + 17 * self.cell_gap)
+            w, h = viewport.winfo_width(), viewport.winfo_height()
             # Either scrollbar can reduce the other axis enough to require both.
             need_y = h < min_h or (w < min_w and h - xbar.winfo_reqheight() < min_h)
             if need_y:
@@ -587,6 +603,22 @@ class DPCKStudioApp:
 
         self._style_mode_buttons()
         self._update_final_path_preview()
+
+        def switch_workspace(_event) -> None:
+            # The lab is independent of the export target and needs the full width for traces.
+            if self.notebook.select() in (str(self.tab_lab), str(self.tab_power)):
+                left_pane.grid_remove()
+                workspace.columnconfigure(0, minsize=0)
+                bottom_outer.pack_forget()
+            else:
+                left_pane.grid()
+                workspace.columnconfigure(0, minsize=455)
+                bottom_outer.pack(fill="x", side="bottom", before=viewport)
+            canvas.xview_moveto(0)
+            canvas.yview_moveto(0)
+            resize_workspace()
+
+        self.notebook.bind("<<NotebookTabChanged>>", switch_workspace)
         viewport.bind("<Configure>", resize_workspace)
         self.ex_tree.bind("<Map>", self._reveal_example)
 
@@ -2089,7 +2121,7 @@ class DPCKStudioApp:
                     messagebox.showerror("操作失败", payload)
         except queue.Empty:
             pass
-        self.root.after(80, self._poll_events)
+        self._poll_id = self.root.after(80, self._poll_events)
 
     # ---------------- Helper Dialogs ----------------
 
@@ -2235,9 +2267,14 @@ class DPCKStudioApp:
             }
         )
 
+    def _stop_polling(self, event) -> None:
+        if event.widget is self.root:
+            self.root.after_cancel(self._poll_id)
+
     def _on_close(self) -> None:
         if self.busy and not messagebox.askyesno("任务仍在运行", "当前有配置或导出任务正在运行，确认强制关闭？"):
             return
+        self.lab.cancel.set()
         self._persist_preferences()
         self.session.cleanup()
         self.root.destroy()
