@@ -5,6 +5,7 @@
  */
 #include "L2/pe/measure/dpc_energy_f64.h"
 #include "L0/core/dpc_finite.h"
+#include <float.h>
 #include <math.h>
 #include <stddef.h>
 
@@ -34,11 +35,8 @@ static dpc_f64_t dpc_energy_error_f64(dpc_f64_t a, dpc_f64_t b, dpc_f64_t sum)
     return (fabs(a) >= fabs(b)) ? ((a - sum) + b) : ((b - sum) + a);
 }
 
-static inline dpc_status_t dpc_energy_add_f64(dpc_energy_f64_t *energy, dpc_f64_t power)
+static inline dpc_status_t dpc_energy_store_f64(dpc_energy_f64_t *energy, dpc_f64_t high, dpc_f64_t low)
 {
-    const dpc_f64_t increment = power * energy->ts;
-    const dpc_f64_t high = energy->joule + increment;
-    const dpc_f64_t low = dpc_energy_error_f64(energy->joule, increment, high) - energy->compensation;
     const dpc_f64_t sum = high + low;
     const dpc_f64_t tail = dpc_energy_error_f64(high, low, sum);
     /* 主值舍入至边界时，残差的符号决定是否已经越界。 */
@@ -53,6 +51,14 @@ static inline dpc_status_t dpc_energy_add_f64(dpc_energy_f64_t *energy, dpc_f64_
     energy->compensation = -tail;
     energy->joule = sum;
     return DPC_OK;
+}
+
+static inline dpc_status_t dpc_energy_add_f64(dpc_energy_f64_t *energy, dpc_f64_t power)
+{
+    const dpc_f64_t increment = power * energy->ts;
+    const dpc_f64_t high = energy->joule + increment;
+    const dpc_f64_t low = dpc_energy_error_f64(energy->joule, increment, high) - energy->compensation;
+    return dpc_energy_store_f64(energy, high, low);
 }
 
 dpc_status_t dpc_energy_run_f64(dpc_energy_f64_t *energy, dpc_f64_t power)
@@ -110,6 +116,42 @@ dpc_status_t dpc_energy_split_run_f64(dpc_energy_split_f64_t *meter, dpc_f64_t p
         return dpc_energy_add_f64(&meter->reverse, -power);
     }
     return DPC_OK;
+}
+
+/* Dekker 乘积分解。输入范围保证拆分乘法不会溢出，拆分常数由尾数位数决定。 */
+static inline dpc_f64_t dpc_energy_upper_f64(dpc_f64_t x)
+{
+    const dpc_f64_t splitter = (dpc_f64_t)((1UL << ((DBL_MANT_DIG + 1) / 2)) + 1UL);
+    const dpc_f64_t scaled = splitter * x;
+    return scaled - (scaled - x);
+}
+
+dpc_status_t dpc_energy_split_precise_f64(dpc_energy_split_f64_t *meter, dpc_f64_t power)
+{
+    if ((meter == NULL) || (meter->forward.ts <= 0.0) || (meter->reverse.ts <= 0.0))
+    {
+        return DPC_ERR_STATE;
+    }
+    if ((dpc_isfinite_f64(power) == 0u) || (fabs(power) > 1.0e6))
+    {
+        return DPC_ERR_RANGE;
+    }
+    const dpc_f64_t a = fabs(power);
+    if (a <= 0.0)
+    {
+        return DPC_OK;
+    }
+    dpc_energy_f64_t *energy = (power > 0.0) ? &meter->forward : &meter->reverse;
+    const dpc_f64_t b = energy->ts;
+    const dpc_f64_t product = a * b;
+    const dpc_f64_t ah = dpc_energy_upper_f64(a);
+    const dpc_f64_t bh = dpc_energy_upper_f64(b);
+    const dpc_f64_t al = a - ah;
+    const dpc_f64_t bl = b - bh;
+    const dpc_f64_t residual = (((ah * bh - product) + al * bh) + ah * bl) + al * bl;
+    const dpc_f64_t high = energy->joule + product;
+    const dpc_f64_t low = dpc_energy_error_f64(energy->joule, product, high) - energy->compensation;
+    return dpc_energy_store_f64(energy, high, low + residual);
 }
 
 dpc_f64_t dpc_energy_split_net_f64(const dpc_energy_split_f64_t *meter)

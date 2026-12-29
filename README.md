@@ -46,7 +46,7 @@ Digital power converters (DC-DC, PFC, inverters, grid-forming PCS) and motor dri
 `cmake --build build/host --config Release --target check_numerics`.
 The [verification guide](docs/verification/numerics.md) explains the reference values and tolerances
 for interpolation, moving averages after large pulses, RMS recovery after a pulse, variance on a large DC offset and
-bidirectional energy metering. The full build runs 15,992,343 checks per precision.
+bidirectional energy metering. The full build runs 15,992,346 checks per precision.
 Each precision gets a JSON report with sample counts, maximum absolute error and failures.
 For near-cancelling power flows, the [energy error budget](docs/verification/numerics.md#energy-error-budget)
 separates period quantization, product rounding, accumulation drift and final readout error.
@@ -67,7 +67,9 @@ for each sample and check its status. Positive power increments `meter.forward`,
 `meter.reverse` by magnitude. Use `dpc_energy_wh_f32` on either counter for Wh and
 `dpc_energy_split_net_f32(&meter)` for compensated net joules. Each counter clamps independently at
 1 billion joules. After either saturation flag is set, the net only reflects recorded energy.
-See the [C example and measurements](docs/verification/numerics.md#energy-split).
+For near-cancelling flows, use `dpc_energy_split_precise_f32` in place of the regular update to
+compensate product rounding. It uses the same state and takes more arithmetic. Disable fast math and
+floating-point contraction. See the [C example and measurements](docs/verification/numerics.md#energy-split).
 
 [@mcoder-lab](https://github.com/mcoder-lab) maintains DPCK, reviews changes and manages releases.
 For example, [v1.6.0](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) added bumpless PI retuning

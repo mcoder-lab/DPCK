@@ -266,6 +266,10 @@ int main(int argc, char **argv)
     RUN_BENCH(results, count, "L2", "Split steady", "energy_split_steady", n_fast, {
         (void)dpc_energy_split_run_f32(&split, 1024.0f);
     });
+    dpc_energy_split_reset_f32(&split);
+    RUN_BENCH(results, count, "L2", "Precise steady", "energy_precise_steady", n_fast, {
+        (void)dpc_energy_split_precise_f32(&split, 1024.0f);
+    });
     dpc_energy_reset_f32(&energy);
     dpc_energy_split_reset_f32(&split);
     RUN_BENCH(results, count, "L2", "Energy signed", "dpc_energy_run_f32", n_fast, {
@@ -273,6 +277,10 @@ int main(int argc, char **argv)
     });
     RUN_BENCH(results, count, "L2", "Energy split", "dpc_energy_split_run_f32", n_fast, {
         (void)dpc_energy_split_run_f32(&split, ((_i & 1u) != 0u) ? 1024.0f : -768.0f);
+    });
+    dpc_energy_split_reset_f32(&split);
+    RUN_BENCH(results, count, "L2", "Energy precise", "dpc_energy_split_precise_f32", n_fast, {
+        (void)dpc_energy_split_precise_f32(&split, ((_i & 1u) != 0u) ? 1024.0f : -768.0f);
     });
 #endif
 #if DPC_CFG_MOD_RMS

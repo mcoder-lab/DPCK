@@ -26,6 +26,7 @@ COUNTS = {
     "energy_reversal": 2000000,
     "energy_split": 2 * 1000000 * 3,
     "energy_budget": 3,
+    "energy_precise": 3,
 }
 
 
@@ -53,8 +54,13 @@ def energy_budget(row):
     forward = measured("forward") - measured("forward_comp")
     reverse = measured("reverse") - measured("reverse_comp")
     net = measured("net")
-    expected_forward = rounds * rounded(1000 * ts)
-    expected_reverse = rounds * rounded(999 * ts)
+    # The precise path targets the full product. Residual merging can still round.
+    precise = row["case"] == "energy_precise"
+    expected_forward = rounds * (1000 * ts if precise else rounded(1000 * ts))
+    expected_reverse = rounds * (999 * ts if precise else rounded(999 * ts))
+    tolerance = Fraction(0)
+    if precise:
+        tolerance = Fraction(1, 1000 if row["precision"] == "f32" else 10**12)
     expected_net = expected_forward - expected_reverse
     errors = [forward - expected_forward, reverse - expected_reverse, net - rounded(expected_net)]
     components = {
@@ -65,12 +71,12 @@ def energy_budget(row):
         "total": net - rounds * period,
     }
     return {"samples": len(errors), "max_abs_error": float(max(map(abs, errors))),
-            "failures": sum(error != 0 for error in errors),
+            "failures": sum(abs(error) > tolerance for error in errors),
             "errors_j": {key: float(value) for key, value in components.items()}}
 
 
 def validate(rows, precision, omitted=()):
-    optional = {"dc_ripple", "energy_reversal", "energy_split", "energy_budget",
+    optional = {"dc_ripple", "energy_reversal", "energy_split", "energy_budget", "energy_precise",
                 "rms_recovery", "window_crest", "ac_block"}
     if not set(omitted) <= optional:
         raise ValueError("cannot omit required numerical case")
@@ -79,7 +85,7 @@ def validate(rows, precision, omitted=()):
         raise ValueError("missing, duplicate or unexpected numerical case")
     for row in rows:
         name = row["case"]
-        if name == "energy_budget":
+        if name in ("energy_budget", "energy_precise"):
             for field, value in energy_budget(row).items():
                 if row.get(field) != value:
                     raise ValueError(f"inconsistent energy budget: {field}")
@@ -97,7 +103,7 @@ def run_probe(binary, precision, compiler, output, *omitted):
         proc = subprocess.run([binary], stdout=subprocess.PIPE, text=True, check=False)
         rows = [json.loads(line) for line in proc.stdout.splitlines()]
         for row in rows:
-            if row["case"] == "energy_budget":
+            if row["case"] in ("energy_budget", "energy_precise"):
                 row.update(energy_budget(row))
         validate(rows, precision, omitted)
         report["cases"] = rows
@@ -131,15 +137,15 @@ def summary(directory):
         elif report["compiler"] != compiler:
             raise ValueError("precision reports use different compilers")
         for row in rows:
-            if row["case"] == "energy_budget":
+            if row["case"] in ("energy_budget", "energy_precise"):
                 parts = row["errors_j"]
-                budget.append(f"| {precision} | " + " | ".join(
+                budget.append(f"| {precision} | {row['case']} | " + " | ".join(
                     f"{parts[key]:.9g}" for key in ("period", "product", "accumulation", "readout", "total")) + " |")
             lines.append(f"| {precision} | `{row['case']}` | {row['samples']:,} | "
                          f"{row['max_abs_error']:.9g} | {row['failures']} |")
     lines.extend(["", "### Signed net energy error (J), 1,000,000 pairs at 1 ms", "",
-                  "| Precision | Period | Product | Accumulation | Readout | Total |",
-                  "|---|---:|---:|---:|---:|---:|", *budget])
+                  "| Precision | Case | Period | Product | Accumulation | Readout | Total |",
+                  "|---|---|---:|---:|---:|---:|---:|", *budget])
     return "\n".join(lines) + "\n"
 
 

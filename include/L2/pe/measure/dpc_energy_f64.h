@@ -61,6 +61,14 @@ dpc_status_t dpc_energy_split_init_f64(dpc_energy_split_f64_t *meter, dpc_f64_t 
  */
 dpc_status_t dpc_energy_split_run_f64(dpc_energy_split_f64_t *meter, dpc_f64_t power);
 
+/** @brief 双向分计的乘积补偿更新，保留单拍功率乘采样周期的舍入残差。
+ *  @param[in,out] meter 已初始化的独占实例。
+ *  @param[in] power 有限有功功率 [W]，绝对值不超过 1e6。
+ *  @return 同 dpc_energy_split_run_f64，限幅判定包含乘积残差。
+ *  @note 无循环、无除法。需要严格浮点运算，不能修正采样周期量化或下溢。
+ */
+dpc_status_t dpc_energy_split_precise_f64(dpc_energy_split_f64_t *meter, dpc_f64_t power);
+
 /** @brief 读取正向减反向的补偿净电量 [J]。任一侧饱和后仅代表已记录的差额。
  *  @param[in] meter 有效且由调用方同步的实例。
  *  @return 有符号净电量。

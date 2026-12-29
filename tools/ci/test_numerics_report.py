@@ -14,7 +14,7 @@ from numerics_report import COUNTS, energy_budget, run_probe, summary, validate
 
 def sample_rows(precision):
     rows = [{"case": name, "samples": count, "precision": precision, "failures": 0,
-             "max_abs_error": 0.0} for name, count in COUNTS.items() if name != "energy_budget"]
+             "max_abs_error": 0.0} for name, count in COUNTS.items() if name not in ("energy_budget", "energy_precise")]
     budget = {"case": "energy_budget", "precision": precision, "rounds": 1000000,
               "forward": 1000000, "forward_comp": 0}
     if precision == "f32":
@@ -24,14 +24,24 @@ def sample_rows(precision):
         budget.update(ts=0.001, reverse=999000, reverse_comp=8.881784197001252e-13,
                       net=1000.0000000000009)
     budget.update(energy_budget(budget))
-    return [*rows, budget]
+    precise = {**budget, "case": "energy_precise"}
+    if precision == "f32":
+        precise.update(forward=1000000.0625, forward_comp=0.014579998329281807,
+                       reverse_comp=0.014932377263903618, net=1000.0003662109375)
+    else:
+        precise.update(forward_comp=-2.0816681711721685e-11, reverse_comp=-2.0795865030009963e-11, net=1000)
+    precise.update(energy_budget(precise))
+    return [*rows, precise, budget]
 
 
 class NumericsReportTests(unittest.TestCase):
     def test_energy_error_sources(self):
         for precision, total in (("f32", -0.072509765625), ("f64", 2.0 ** -40)):
             rows = sample_rows(precision)
-            row = rows[-1]
+            precise, row = rows[-2:]
+            self.assertEqual(precise["failures"], 0)
+            self.assertLess(abs(precise["errors_j"]["total"]), abs(total))
+            self.assertGreater(energy_budget({**precise, "net": 999})["failures"], 0)
             parts = row["errors_j"]
             self.assertEqual(parts["total"], total)
             self.assertEqual(parts["accumulation"], 0)
@@ -56,7 +66,7 @@ class NumericsReportTests(unittest.TestCase):
                 validate([{**rows[0], field: value}, *rows[1:]], "f32")
 
     def test_trimmed_build_requires_explicit_omissions(self):
-        energy = ["energy_reversal", "energy_split", "energy_budget"]
+        energy = ["energy_reversal", "energy_split", "energy_budget", "energy_precise"]
         rms = ["rms_recovery", "window_crest", "ac_block"]
         for omitted in (energy, ["dc_ripple"], rms, ["dc_ripple", *energy, *rms]):
             rows = [row for row in sample_rows("f32") if row["case"] not in omitted]

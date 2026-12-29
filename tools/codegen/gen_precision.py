@@ -30,6 +30,7 @@ def translate(source):
     content = re.sub(r"\bfabsf(?=\s*\()", "fabs", content)
     content = content.replace("_f32", "_f64").replace("_F32", "_F64")
     content = content.replace('"L0/core/dpc_math_backend.h"', '"L0/core/dpc_math_backend_f64.h"')
+    content = re.sub(r"\bFLT_MANT_DIG\b", "DBL_MANT_DIG", content)
     content = re.sub(r"\bFLT_MAX\b", "DBL_MAX", content)
     content = re.sub(r"\bFLT_MIN\b", "DBL_MIN", content)
     content = re.sub(r"\bFLT_EPSILON\b", "DBL_EPSILON", content)

@@ -291,7 +291,9 @@ static int check_ripple(void)
 
 #if DPC_CFG_MOD_ENERGY
 /* 输出原始主值与补偿，由主机端有理数参考独立拆分误差。 */
-static int measure_energy_budget(void)
+typedef dpc_status_t (*energy_update_t)(INSTANCE(dpc_energy_split) *, real_t);
+
+static int measure_energy_budget(const char *name, energy_update_t update)
 {
     INSTANCE(dpc_energy_split) meter;
     const real_t ts = (real_t)1 / 1000;
@@ -302,8 +304,8 @@ static int measure_energy_budget(void)
     const unsigned rounds = 1000000u;
     for (unsigned i = 0u; i < rounds; ++i)
     {
-        if ((API(dpc_energy_split_run)(&meter, 1000) != DPC_OK) ||
-            (API(dpc_energy_split_run)(&meter, -999) != DPC_OK))
+        if ((update(&meter, 1000) != DPC_OK) ||
+            (update(&meter, -999) != DPC_OK))
         {
             return 1;
         }
@@ -312,10 +314,10 @@ static int measure_energy_budget(void)
     {
         return 1;
     }
-    printf("{\"precision\":\"%s\",\"case\":\"energy_budget\",\"rounds\":%u,\"ts\":%.17g,"
+    printf("{\"precision\":\"%s\",\"case\":\"%s\",\"rounds\":%u,\"ts\":%.17g,"
            "\"forward\":%.17g,\"forward_comp\":%.17g,\"reverse\":%.17g,\"reverse_comp\":%.17g,"
            "\"net\":%.17g}\n",
-           PRECISION, rounds, (double)ts, (double)meter.forward.joule, (double)meter.forward.compensation,
+           PRECISION, name, rounds, (double)ts, (double)meter.forward.joule, (double)meter.forward.compensation,
            (double)meter.reverse.joule, (double)meter.reverse.compensation, (double)API(dpc_energy_split_net)(&meter));
     return 0;
 }
@@ -518,7 +520,8 @@ int main(void)
 #if DPC_CFG_MOD_ENERGY
     failed |= check_reversal();
     failed |= check_split();
-    failed |= measure_energy_budget();
+    failed |= measure_energy_budget("energy_budget", API(dpc_energy_split_run));
+    failed |= measure_energy_budget("energy_precise", API(dpc_energy_split_precise));
 #endif
     return failed;
 }

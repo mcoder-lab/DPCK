@@ -226,6 +226,33 @@ static void test_ntc_and_derate_gold(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, temperature);
 }
 
+static void test_energy_product(void)
+{
+    dpc_energy_split_f32_t m;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_energy_split_precise_f32(NULL, 1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_init_f32(&m, 0.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_energy_split_precise_f32(&m, -1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_init_f32(&m, 0.001f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, 1000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, -999.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_precise_f32(&m, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_precise_f32(&m, DPC_TEST_INF_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_precise_f32(&m, -1000001.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, -0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.001f, dpc_energy_split_net_f32(&m));
+    /* 单拍主值恰好为 1 J，但存储周期乘以 1000 略大于 1 J。 */
+    m.forward.joule = 1.0e9f;
+    m.forward.compensation = 1.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_precise_f32(&m, 1000.0f));
+    TEST_ASSERT_EQUAL_UINT16(1u, m.forward.saturated);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, -1000000.0f));
+    TEST_ASSERT_EQUAL_UINT16(0u, m.reverse.saturated);
+    dpc_energy_split_reset_f32(&m);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, -123.5f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f32(&m, 123.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_energy_split_net_f32(&m));
+}
+
 static void test_energy_split(void)
 {
     dpc_energy_split_f32_t m;
@@ -730,6 +757,10 @@ static void test_b5_abc_zero_and_sensor_recovery_paths(void)
 static void test_energy_split_f64(void)
 {
     dpc_energy_split_f64_t m;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_init_f64(&m, 0.001));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f64(&m, -1000.0));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_precise_f64(&m, 999.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, -0.001, dpc_energy_split_net_f64(&m));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_energy_split_init_f64(&m, 0.0625));
     m.reverse.joule = 1.0e9;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_energy_split_run_f64(&m, -1.0e-9));
@@ -860,6 +891,7 @@ int main(void)
     RUN_TEST(test_power_single_and_abc);
     RUN_TEST(test_ntc_and_derate_gold);
     RUN_TEST(test_energy_and_i2t_gold);
+    RUN_TEST(test_energy_product);
     RUN_TEST(test_energy_split);
     RUN_TEST(test_energy_reversal_and_sub_ulp_limit);
     RUN_TEST(test_thd_synchronous_dft);
