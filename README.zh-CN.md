@@ -72,14 +72,14 @@ cmake --build build/try-buck
 
 ## 数值验证
 
-完整主机配置下每种精度执行 **15,992,346 次检查**。更换编译器或修改算法后，可运行
+完整主机配置下每种精度执行 **16,010,634 次检查**。更换编译器或修改算法后，可运行
 `cmake --build build/try-dpck --target check_numerics` 复测。
 构建目录中的 `numerics-f32.json` 和 `numerics-f64.json` 分别记录单、双精度结果。
 
 | 测试工况 | 实测结果 | 使用代价 |
 |---|---|---|
 | [双向电能分计](docs/verification/numerics.md#energy-error-budget)，1 ms 采样，+1000 W 与 −999 W 交替百万轮 | 净电量绝对误差从 0.07251 降至 0.000366 J | 乘积补偿增加运算量，状态大小不变 |
-| [非等距插值](docs/verification/numerics.md#连续查表的误差与性能)，连续扫描 257 个节点 | 每次查询耗时中位数从 25.6 降至 14.6 ns | 每路保存一个下标，频繁跳段时收益有限 |
+| [非等距插值](docs/verification/numerics.md#连续查表的误差与性能)，在相邻区间双向往返 | 缓存查询耗时中位数从 19.4 降至 4.8 ns | 每路保存一个下标，频繁大幅跳段时建议使用普通查询 |
 | [强脉冲移出后的滑窗 RMS](docs/verification/numerics.md#强脉冲后的滑窗-rms)，窗长 1 至 64 | 131,072 次读取中，超差次数从 129,024 降至 0 | 每拍更新仍为常数时间，读取时最多汇总 64 个平方值 |
 
 上表是 Windows 主机、GCC 8.1、单精度下的特定工况结果。

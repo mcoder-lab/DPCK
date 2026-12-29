@@ -244,6 +244,17 @@ int main(int argc, char **argv)
     RUN_BENCH(results, count, "L1", "LUT scan cached", "irregular_scan_cached", n_fast, {
         g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, (dpc_f32_t)(_i & 65535u) / 64.0f, &segment);
     });
+    /* Traverse consecutive segments in both directions, sampling inside each interval. */
+    RUN_BENCH(results, count, "L1", "LUT walk", "irregular_walk", n_fast, {
+        const uint32_t phase = _i & 511u;
+        const uint32_t j = (phase < 256u) ? phase : 511u - phase;
+        g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, xs[j] + 0.5f);
+    });
+    RUN_BENCH(results, count, "L1", "LUT walk cached", "irregular_walk_cached", n_fast, {
+        const uint32_t phase = _i & 511u;
+        const uint32_t j = (phase < 256u) ? phase : 511u - phase;
+        g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, xs[j] + 0.5f, &segment);
+    });
     RUN_BENCH(results, count, "L1", "LUT jump", "irregular_jump", n_fast, {
         g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f);
     });

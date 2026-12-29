@@ -153,6 +153,33 @@ static void test_interp1d_golden(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, ys[0], dpc_interp1d_irregular_run_f32(&table, DPC_TEST_NAN_F32));
 }
 
+static void test_irregular_lookup_lengths(void)
+{
+    dpc_f32_t xs[66];
+    dpc_f32_t ys[66];
+    dpc_f32_t inverse[65];
+    dpc_interp1d_irregular_f32_t table;
+    for (uint32_t i = 0u; i < 66u; ++i)
+    {
+        xs[i] = (dpc_f32_t)(i * i);
+        ys[i] = (dpc_f32_t)i;
+    }
+    for (uint32_t count = 2u; count <= 66u; ++count)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, ys, inverse, count));
+        for (uint32_t i = 0u; i < count - 1u; ++i)
+        {
+            const dpc_f32_t x = (xs[i] + xs[i + 1u]) * 0.5f;
+            const dpc_f32_t expected = ys[i] + 0.5f;
+            TEST_ASSERT_FLOAT_WITHIN(0.00001f, expected, dpc_interp1d_irregular_run_f32(&table, x));
+            /* 从两端交替跳转，包含单段、相邻段与跨多段回退。 */
+            uint32_t segment = (i % 2u == 0u) ? count - 2u : 0u;
+            TEST_ASSERT_FLOAT_WITHIN(0.00001f, expected, dpc_interp1d_irregular_cached_f32(&table, x, &segment));
+            TEST_ASSERT_EQUAL_UINT32(i, segment);
+        }
+    }
+}
+
 static void test_irregular_near_right_knot(void)
 {
     const dpc_f32_t xs[] = {-1.0f, 0.0f, 3.0f};
@@ -704,6 +731,7 @@ int main(void)
     RUN_TEST(test_fastmath_golden);
     RUN_TEST(test_fastmath_invalid);
     RUN_TEST(test_interp1d_golden);
+    RUN_TEST(test_irregular_lookup_lengths);
     RUN_TEST(test_irregular_near_right_knot);
     RUN_TEST(test_interp1d_invalid);
     RUN_TEST(test_interp2d_plane);

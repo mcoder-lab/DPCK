@@ -199,7 +199,22 @@ dpc_f32_t dpc_interp1d_irregular_cached_f32(const dpc_interp1d_irregular_f32_t *
         {
             return table->values[last];
         }
-        low = dpc_interp1d_find_f32(table, x, last);
+        /* 缓存有效时，已知查询点在区间外且在表内，沿移动方向只需再检查一个边界。 */
+        if (low < last)
+        {
+            if (x < table->x[low])
+            {
+                low = (x >= table->x[low - 1u]) ? (low - 1u) : last;
+            }
+            else
+            {
+                low = (x < table->x[low + 2u]) ? (low + 1u) : last;
+            }
+        }
+        if (low >= last)
+        {
+            low = dpc_interp1d_find_f32(table, x, last);
+        }
         *segment = low;
     }
     return dpc_interp1d_segment_f32(table, x, low);
