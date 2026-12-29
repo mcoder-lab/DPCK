@@ -60,7 +60,13 @@ def build_pil(cgt, ware, build, flags, common_includes, cpu_lib, cla_lib):
         raise ValueError(f"missing C2000Ware F2837xS driverlib: {driverlib}")
     includes = (*common_includes, UNIT, GOLDEN, PIL, ROOT / "test/support")
     checks = [UNIT / "dpc_pi_checks.c"]
-    if "DPC_CFG_M1=y" in (build / ".config").read_text(encoding="utf-8").splitlines():
+    cfg_lines = set((build / ".config").read_text(encoding="utf-8").splitlines())
+    m1_req = {
+        "DPC_CFG_MOD_INTERP1D=y", "DPC_CFG_MOD_BIQUAD=y", "DPC_CFG_MOD_3P3Z=y",
+        "DPC_CFG_MOD_ADC_CAL=y", "DPC_CFG_MOD_THRESH=y",
+        "DPC_CFG_APP_MC_FOC=y", "DPC_CFG_APP_BUCK=y",
+    }
+    if m1_req.issubset(cfg_lines):
         checks.extend((ROOT / "test/unit/dpc_m1_checks.c", ROOT / "test/sil/dpc_m1_sil.c"))
         includes += tuple(ROOT / path for path in ("test/unit", "test/sil", "test/golden/L1"))
     cpu_objects = objects(cgt, build, "pil-cpu",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tkinter GUI application for DPCK Studio (zero external dependencies)."""
+"""Modern dual-pane Workbench GUI for DPCK Studio (pure Python stdlib tkinter/ttk)."""
 
 from __future__ import annotations
 
@@ -15,6 +15,14 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
 from dpck_tools.studio import STUDIO_VERSION
+from dpck_tools.studio.catalog import (
+    ExampleEntry,
+    NO_STARTER_ID,
+    compute_dependency_overrides,
+    list_examples_for_platform,
+    missing_symbols,
+    resolve_full_dependency_tree,
+)
 from dpck_tools.studio.exporters import (
     ExportRequest,
     ExportResult,
@@ -27,24 +35,27 @@ from dpck_tools.studio.exporters import (
 )
 from dpck_tools.studio.session import (
     ConfigSummary,
-    PresetInfo,
     ROOT,
     StudioSession,
-    default_preset_for_platform,
-    discover_presets,
     load_preferences,
     save_preferences,
 )
 from dpck_tools.studio.templates import sanitize_project_name
+from dpck_tools.studio.updater import (
+    ExistingProjectInfo,
+    UpdateResult,
+    inspect_existing_project,
+    update_existing_project,
+)
 
 
 EXPORT_FORMATS: list[tuple[str, str]] = [
-    ("ccs", "TI CCS 12.x 自包含工程 (.projectspec) — 导入即编"),
-    ("vitis_ws", "Xilinx Vitis 完整工作空间（调用 xsct + .xsa，直接打开即用）"),
-    ("vitis_portable", "Xilinx Vitis 便携源码包（无 .xsa / 双击脚本生成）"),
-    ("stm32_cmake", "ARM Cortex-M / STM32 工程包（CubeIDE / CMake / Keil / IAR 通用）"),
-    ("host_cmake", "PC 主机独立 CMake 工程（VS Code / CLion / VS 直接打开）"),
-    ("generic", "通用纯裁剪源码包（include + src + 清单，适合集成已有工程）"),
+    ("ccs", "TI CCS 12.x 自包含工程 (.projectspec)"),
+    ("vitis_ws", "Xilinx Vitis 完整工作空间 (xsct + .xsa)"),
+    ("vitis_portable", "Xilinx Vitis 便携源码包 (无 .xsa)"),
+    ("stm32_cmake", "STM32 / Cortex-M 工程包 (CubeIDE/CMake/Keil)"),
+    ("host_cmake", "PC 主机独立 CMake 工程 (VS Code / CLion)"),
+    ("generic", "通用纯裁剪源码包 (include + src + 清单)"),
 ]
 
 EXPORT_LABEL_BY_KIND = dict(EXPORT_FORMATS)
@@ -72,6 +83,26 @@ CORTEX_M_CORE_OPTIONS: list[tuple[str, str]] = [
 CORTEX_M_LABEL_BY_SYM = dict(CORTEX_M_CORE_OPTIONS)
 CORTEX_M_SYM_BY_LABEL = {lbl: sym for sym, lbl in CORTEX_M_CORE_OPTIONS}
 
+EXAMPLE_CATEGORIES: list[str] = [
+    "全部",
+    "上板实战",
+    "DC-DC 电源",
+    "PFC / 整流",
+    "DC-AC 逆变/并网",
+    "新能源/储能",
+    "电机/伺服",
+    "公共运行框架",
+    "基础模板",
+    "综合仿真套件",
+]
+
+DEP_LAYER_TITLES: dict[str, str] = {
+    "L3": "L3 应用与运行框架",
+    "L2": "L2 控制 / 调制 / 观测 / 保护",
+    "L1": "L1 基础数学与数字信号处理",
+    "CLA": "CLA1 协处理器加速",
+}
+
 
 def _enable_hidpi() -> None:
     if sys.platform != "win32":
@@ -96,19 +127,26 @@ def _open_in_file_manager(path: Path) -> None:
 
 
 class DPCKStudioApp:
-    """Main window controller for DPCK Studio."""
+    """Modern dual-pane Workbench controller for DPCK Studio."""
 
-    BG_MAIN = "#F3F5F9"
+    BG_NAVY = "#0F2442"
+    BG_NAVY_PILL = "#1E3D6B"
+    BG_NAVY_HOVER = "#2A5088"
+    BG_MAIN = "#EEF2F7"
     BG_CARD = "#FFFFFF"
-    BORDER = "#D6DEE8"
-    TEXT_PRIMARY = "#1B2430"
-    TEXT_MUTED = "#5A677A"
+    BG_SUBTLE = "#F6F8FC"
+    BORDER = "#D4DEE9"
+    TEXT_PRIMARY = "#17212E"
+    TEXT_MUTED = "#5A687B"
     ACCENT = "#1A66CC"
-    ACCENT_HOVER = "#1451A3"
-    ACCENT_SOFT = "#EAF2FD"
-    SUCCESS = "#1B873F"
-    WARN = "#B26B00"
-    DANGER = "#C62828"
+    ACCENT_HOVER = "#1452A6"
+    ACCENT_SOFT = "#E9F2FE"
+    SUCCESS = "#15803D"
+    SUCCESS_HOVER = "#116931"
+    SUCCESS_SOFT = "#ECFDF3"
+    WARN = "#B45309"
+    WARN_SOFT = "#FFFBEB"
+    DANGER = "#B91C1C"
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -116,9 +154,14 @@ class DPCKStudioApp:
         self.prefs = load_preferences()
         self.events: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.busy = False
-        self.current_presets: list[PresetInfo] = []
+        self.mode = "create"  # "create" | "update"
+        self.current_examples: list[ExampleEntry] = []
+        self.filtered_examples: list[ExampleEntry] = []
+        self.selected_example_id: str = "board_f28377s_llc_fb"
+        self.loaded_existing: ExistingProjectInfo | None = None
         self._custom_project_name = False
-        self._log_visible = False
+        self._syncing_quick = False
+        self._syncing_example_list = False
 
         self.font_family = "Microsoft YaHei UI" if sys.platform == "win32" else "TkDefaultFont"
 
@@ -127,7 +170,6 @@ class DPCKStudioApp:
         self._init_vars()
         self._build_ui()
 
-        # Load initial platform & preset.
         initial_platform = self.prefs.get("last_platform", "f2837xs")
         if initial_platform not in ("f2837xs", "zynq7000", "cortex_m", "host"):
             initial_platform = "f2837xs"
@@ -136,17 +178,20 @@ class DPCKStudioApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._poll_events)
 
+    # ---------------- Window & Styling ----------------
+
     def _setup_window(self) -> None:
-        self.root.title(f"DPCK Studio v{STUDIO_VERSION} — 可视化配置与工程导出")
+        self.root.title(f"DPCK Studio v{STUDIO_VERSION} — 跨平台实时控制算法配置与工程工作台")
         self.root.configure(bg=self.BG_MAIN)
-        self.root.minsize(920, 820)
+        self.root.minsize(1000, 650)
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
-        win_w = min(1020, max(940, int(screen_w * 0.65)))
-        win_h = min(960, max(880, int(screen_h * 0.88)))
-        win_h = min(win_h, max(760, screen_h - 50))
-        pos_x = max(20, (screen_w - win_w) // 2)
-        pos_y = max(10, (screen_h - win_h) // 2)
+        win_w = min(1240, max(1060, int(screen_w * 0.78)))
+        win_h = min(790, max(680, int(screen_h * 0.80)))
+        win_w = min(win_w, max(980, screen_w - 40))
+        win_h = min(win_h, max(640, screen_h - 60))
+        pos_x = max(16, (screen_w - win_w) // 2)
+        pos_y = max(12, (screen_h - win_h) // 2)
         self.root.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
 
     def _setup_styles(self) -> None:
@@ -160,8 +205,11 @@ class DPCKStudioApp:
         style.configure("TCombobox", padding=4)
         style.configure("TEntry", padding=4)
         style.configure("TCheckbutton", background=self.BG_CARD, font=(self.font_family, 9))
+        style.configure("Subtle.TCheckbutton", background=self.BG_SUBTLE, font=(self.font_family, 8))
         style.configure("TRadiobutton", background=self.BG_CARD, font=(self.font_family, 9))
-        style.configure("Treeview", font=(self.font_family, 9), rowheight=24)
+        style.configure("TNotebook", background=self.BG_MAIN, borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(14, 7), font=(self.font_family, 9, "bold"))
+        style.configure("Treeview", font=(self.font_family, 9), rowheight=25, fieldbackground="#FFFFFF")
         style.configure("Treeview.Heading", font=(self.font_family, 9, "bold"))
 
     def _init_vars(self) -> None:
@@ -171,11 +219,7 @@ class DPCKStudioApp:
         detected_arm_gcc = self.prefs.get("arm_gcc_path") or (str(detect_arm_gcc()) if detect_arm_gcc() else "")
 
         self.var_platform = tk.StringVar(value="f2837xs")
-        self.var_preset = tk.StringVar()
-        self.var_preset_desc = tk.StringVar(value="")
 
-        # Quick config toggles (synced live with session.summary)
-        self._syncing_quick = False
         self.var_quick_f64 = tk.BooleanVar(value=False)
         self.var_quick_ramfunc = tk.BooleanVar(value=False)
         self.var_quick_cla = tk.BooleanVar(value=False)
@@ -184,411 +228,779 @@ class DPCKStudioApp:
 
         self.var_export_format = tk.StringVar()
         self.var_project_name = tk.StringVar(value=DEFAULT_PROJECT_NAMES["f2837xs"])
-        self.var_project_name_hint = tk.StringVar(value="✓ 名称有效")
+        self.var_project_name_hint = tk.StringVar(value="✓ 有效")
         self.var_export_parent = tk.StringVar(value=default_out)
         self.var_final_path_preview = tk.StringVar(value="")
-        self.var_include_starter = tk.BooleanVar(value=True)
+        self.var_pure_lib_only = tk.BooleanVar(value=False)
         self.var_overwrite = tk.BooleanVar(value=False)
 
-        # CCS options
+        # Target-specific options
         self.var_ccs_verify = tk.BooleanVar(value=False)
         self.var_ti_cgt = tk.StringVar(value=detected_cgt)
-
-        # Vitis options
         self.var_xsa_path = tk.StringVar(value=self.prefs.get("xsa_path", ""))
         self.var_xsct_path = tk.StringVar(value=detected_xsct)
         self.var_vitis_auto_build = tk.BooleanVar(value=True)
-
-        # STM32 / Cortex-M options
         self.var_stm32_verify = tk.BooleanVar(value=False)
         self.var_arm_gcc = tk.StringVar(value=detected_arm_gcc)
-
-        # Host options
         self.var_host_verify = tk.BooleanVar(value=False)
 
-        # Recent export path
+        # Existing project update mode vars
         self.last_export_dir: Path | None = (
-            Path(self.prefs["last_export_dir"])
-            if self.prefs.get("last_export_dir")
-            else None
+            Path(self.prefs["last_export_dir"]) if self.prefs.get("last_export_dir") else None
         )
+        initial_upd = str(self.last_export_dir) if (self.last_export_dir and self.last_export_dir.is_dir()) else ""
+        self.var_update_dir = tk.StringVar(value=initial_upd)
+        self.var_update_verify = tk.BooleanVar(value=False)
 
-        # Status
-        self.var_status = tk.StringVar(value="就绪：可直接使用推荐模板导出，或点击「打开图形化配置窗口」自定义模块。")
+        # Right Workbench filters
+        self.var_ex_category = tk.StringVar(value="全部")
+        self.var_ex_search = tk.StringVar(value="")
+        self.var_mod_search = tk.StringVar(value="")
+        self.var_mod_layer = tk.StringVar(value="全部")
 
-        self.var_export_format.trace_add("write", lambda *_: self._update_final_path_preview())
+        # Bottom summary & status
+        self.var_bottom_summary = tk.StringVar(value="正在初始化配置会话...")
+        self.var_status = tk.StringVar(value="就绪：选择目标芯片与示例模板，或切换到「无损更新已有工程」模式。")
+
+        self.var_export_format.trace_add("write", lambda *_: self._on_export_format_changed())
         self.var_project_name.trace_add("write", lambda *_: self._on_project_name_changed())
         self.var_export_parent.trace_add("write", lambda *_: self._update_final_path_preview())
+        self.var_ex_search.trace_add("write", lambda *_: self._populate_example_tree())
+        self.var_mod_search.trace_add("write", lambda *_: self._refresh_modules_tab())
+        self.var_mod_layer.trace_add("write", lambda *_: self._refresh_modules_tab())
 
-    def _make_card(self, parent: tk.Widget, step_num: str, title: str, subtitle: str) -> tk.Frame:
+    # ---------------- UI Primitives ----------------
+
+    def _make_card(self, parent: tk.Widget, step_num: str, title: str, subtitle: str = "") -> tk.Frame:
         outer = tk.Frame(parent, bg=self.BORDER, padx=1, pady=1)
-        outer.pack(fill="x", pady=(0, 10))
-        card = tk.Frame(outer, bg=self.BG_CARD, padx=14, pady=12)
+        outer.pack(fill="x", pady=(0, 8))
+        card = tk.Frame(outer, bg=self.BG_CARD, padx=12, pady=10)
         card.pack(fill="both", expand=True)
 
         hdr = tk.Frame(card, bg=self.BG_CARD)
-        hdr.pack(fill="x", pady=(0, 8))
-
-        badge = tk.Label(
+        hdr.pack(fill="x", pady=(0, 7))
+        tk.Label(
             hdr,
             text=step_num,
             bg=self.ACCENT,
             fg="#FFFFFF",
-            font=(self.font_family, 9, "bold"),
-            width=3,
+            font=(self.font_family, 8, "bold"),
+            width=2,
+            padx=3,
             pady=1,
-        )
-        badge.pack(side="left", padx=(0, 8))
-
+        ).pack(side="left", padx=(0, 7))
         tk.Label(
             hdr,
             text=title,
             bg=self.BG_CARD,
             fg=self.TEXT_PRIMARY,
-            font=(self.font_family, 10, "bold"),
+            font=(self.font_family, 9, "bold"),
         ).pack(side="left")
-
-        tk.Label(
-            hdr,
-            text=subtitle,
-            bg=self.BG_CARD,
-            fg=self.TEXT_MUTED,
-            font=(self.font_family, 8),
-        ).pack(side="left", padx=(10, 0))
-
+        if subtitle:
+            tk.Label(
+                hdr,
+                text=subtitle,
+                bg=self.BG_CARD,
+                fg=self.TEXT_MUTED,
+                font=(self.font_family, 8),
+            ).pack(side="right")
         return card
 
     def _make_primary_button(
-        self, parent: tk.Widget, text: str, command, *, font_size: int = 10, pady: int = 8
+        self,
+        parent: tk.Widget,
+        text: str,
+        command,
+        *,
+        bg: str | None = None,
+        hover: str | None = None,
+        font_size: int = 10,
+        padx: int = 16,
+        pady: int = 8,
     ) -> tk.Button:
-        btn = tk.Button(
+        fill_bg = bg or self.ACCENT
+        fill_hover = hover or self.ACCENT_HOVER
+        return tk.Button(
             parent,
             text=text,
             command=command,
-            bg=self.ACCENT,
+            bg=fill_bg,
             fg="#FFFFFF",
-            activebackground=self.ACCENT_HOVER,
+            activebackground=fill_hover,
             activeforeground="#FFFFFF",
             disabledforeground="#DCE6F5",
             relief="flat",
             bd=0,
             cursor="hand2",
             font=(self.font_family, font_size, "bold"),
-            padx=14,
+            padx=padx,
             pady=pady,
         )
-        return btn
 
-    def _make_secondary_button(self, parent: tk.Widget, text: str, command) -> tk.Button:
-        btn = tk.Button(
+    def _make_secondary_button(self, parent: tk.Widget, text: str, command, *, padx: int = 9, pady: int = 4) -> tk.Button:
+        return tk.Button(
             parent,
             text=text,
             command=command,
-            bg="#EEF2F7",
+            bg="#EDF2F8",
             fg=self.TEXT_PRIMARY,
-            activebackground="#DFE7F2",
+            activebackground="#DCE6F2",
             activeforeground=self.TEXT_PRIMARY,
             relief="flat",
             bd=0,
             cursor="hand2",
-            font=(self.font_family, 9),
-            padx=10,
-            pady=5,
+            font=(self.font_family, 8),
+            padx=padx,
+            pady=pady,
         )
-        return btn
+
+    # ---------------- Main Layout Construction ----------------
 
     def _build_ui(self) -> None:
-        # Header banner
-        banner = tk.Frame(self.root, bg="#16325C", padx=18, pady=11)
-        banner.pack(fill="x")
+        # 1. Top Navy App Bar with Mode Switcher
+        banner = tk.Frame(self.root, bg=self.BG_NAVY, padx=16, pady=10)
+        banner.pack(fill="x", side="top")
+
+        brand = tk.Frame(banner, bg=self.BG_NAVY)
+        brand.pack(side="left")
         tk.Label(
-            banner,
-            text=f"DPCK Studio  v{STUDIO_VERSION}",
-            bg="#16325C",
+            brand,
+            text="DPCK Studio",
+            bg=self.BG_NAVY,
             fg="#FFFFFF",
-            font=(self.font_family, 14, "bold"),
+            font=(self.font_family, 13, "bold"),
         ).pack(side="left")
         tk.Label(
-            banner,
-            text="可视化 Kconfig 裁剪  ·  一键导出 CCS / Vitis / STM32 / CMake",
-            bg="#16325C",
-            fg="#C8DCF8",
-            font=(self.font_family, 9),
-        ).pack(side="left", padx=(14, 0), pady=(3, 0))
+            brand,
+            text=f"v{STUDIO_VERSION}",
+            bg=self.BG_NAVY_PILL,
+            fg="#C5DEFF",
+            font=(self.font_family, 8, "bold"),
+            padx=6,
+            pady=2,
+        ).pack(side="left", padx=(8, 16))
 
-        banner_tools = tk.Frame(banner, bg="#16325C")
-        banner_tools.pack(side="right")
+        # Segmented Mode Switcher: Create vs Lossless Update
+        mode_wrap = tk.Frame(banner, bg="#0A1930", padx=3, pady=3)
+        mode_wrap.pack(side="left")
+        self.btn_mode_create = tk.Button(
+            mode_wrap,
+            text="✦  新建工程",
+            command=lambda: self._switch_mode("create"),
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            font=(self.font_family, 9, "bold"),
+            padx=12,
+            pady=4,
+        )
+        self.btn_mode_create.pack(side="left")
+        self.btn_mode_update = tk.Button(
+            mode_wrap,
+            text="🔄  无损更新已有工程",
+            command=lambda: self._switch_mode("update"),
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            font=(self.font_family, 9, "bold"),
+            padx=12,
+            pady=4,
+        )
+        self.btn_mode_update.pack(side="left", padx=(3, 0))
+
+        # Right utility buttons
+        tools = tk.Frame(banner, bg=self.BG_NAVY)
+        tools.pack(side="right")
         for txt, cmd in (
             ("🔧 工具链检测", self._on_show_toolchain_dialog),
-            ("👁 预览 autoconf.h", self._on_show_autoconf_dialog),
-            ("📂 上次导出", self._on_open_last_export),
+            ("📂 上次导出目录", self._on_open_last_export),
         ):
             tk.Button(
-                banner_tools,
+                tools,
                 text=txt,
                 command=cmd,
-                bg="#23477B",
-                fg="#EEF5FF",
-                activebackground="#2E5B9A",
+                bg=self.BG_NAVY_PILL,
+                fg="#E8F1FF",
+                activebackground=self.BG_NAVY_HOVER,
                 activeforeground="#FFFFFF",
                 relief="flat",
                 bd=0,
                 cursor="hand2",
                 font=(self.font_family, 8),
-                padx=9,
+                padx=10,
                 pady=4,
             ).pack(side="left", padx=(6, 0))
 
-        # Scrollable-friendly main body
-        body = tk.Frame(self.root, bg=self.BG_MAIN, padx=16, pady=10)
-        body.pack(fill="both", expand=True)
+        # 2. Bottom Docked Action & Status Bar (packed before main workspace so it never clips!)
+        bottom_outer = tk.Frame(self.root, bg=self.BORDER, pady=1)
+        bottom_outer.pack(fill="x", side="bottom")
+        bottom = tk.Frame(bottom_outer, bg=self.BG_CARD, padx=16, pady=9)
+        bottom.pack(fill="x")
 
-        # ---- Step 1: Platform & Preset ----
-        c1 = self._make_card(body, "1", "选择目标平台与起步模板", "先选芯片，自动匹配官方推荐配置")
+        bottom_left = tk.Frame(bottom, bg=self.BG_CARD)
+        bottom_left.pack(side="left", fill="x", expand=True)
 
-        plat_row = tk.Frame(c1, bg=self.BG_CARD)
-        plat_row.pack(fill="x", pady=(0, 10))
-        self.platform_buttons: dict[str, tk.Button] = {}
-        plat_specs = [
-            ("f2837xs", "TI F28377S (CCS)\nC28x + FPU32 + TMU0 + CLA1"),
-            ("zynq7000", "Xilinx Zynq-7000 (Vitis)\nCortex-A9 裸机 CPU0 / CPU1"),
-            ("cortex_m", "STM32 / Cortex-M (CubeIDE)\nG4 / F4 (M4F) · H7 (M7F)"),
-            ("host", "PC 主机仿真 (CMake)\nWindows / Linux C99 仿真"),
-        ]
-        for idx, (pid, label) in enumerate(plat_specs):
-            btn = tk.Button(
-                plat_row,
-                text=label,
-                command=lambda p=pid: self._on_platform_click(p),
-                relief="solid",
-                bd=1,
-                cursor="hand2",
-                font=(self.font_family, 9, "bold"),
-                pady=7,
-                padx=8,
-            )
-            btn.pack(side="left", fill="x", expand=True, padx=(0 if idx == 0 else 8, 0))
-            self.platform_buttons[pid] = btn
-
-        preset_row = tk.Frame(c1, bg=self.BG_CARD)
-        preset_row.pack(fill="x")
-        tk.Label(preset_row, text="起步模板：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).pack(side="left")
-        self.combo_preset = ttk.Combobox(preset_row, textvariable=self.var_preset, state="readonly")
-        self.combo_preset.pack(side="left", fill="x", expand=True, padx=(4, 8))
-        self.combo_preset.bind("<<ComboboxSelected>>", self._on_preset_selected)
-
-        self.btn_import_cfg = self._make_secondary_button(preset_row, "导入已有 .config...", self._on_import_config)
-        self.btn_import_cfg.pack(side="right")
-
-        tk.Label(
-            c1,
-            textvariable=self.var_preset_desc,
+        self.lbl_bottom_summary = tk.Label(
+            bottom_left,
+            textvariable=self.var_bottom_summary,
             bg=self.BG_CARD,
-            fg=self.TEXT_MUTED,
-            font=(self.font_family, 8),
-            anchor="w",
-            justify="left",
-        ).pack(fill="x", pady=(6, 0))
-
-        # ---- Step 2: Visual Kconfig ----
-        c2 = self._make_card(body, "2", "可视化裁剪配置", "点按钮弹出官方 guiconfig，勾选保存后本界面自动刷新")
-
-        c2_grid = tk.Frame(c2, bg=self.BG_CARD)
-        c2_grid.pack(fill="x")
-
-        left_col = tk.Frame(c2_grid, bg=self.BG_CARD)
-        left_col.pack(side="left", fill="y", padx=(0, 14))
-
-        self.btn_guiconfig = self._make_primary_button(
-            left_col,
-            "⚙  打开图形化配置窗口 (guiconfig)",
-            self._on_launch_guiconfig,
-            font_size=10,
-            pady=10,
-        )
-        self.btn_guiconfig.pack(fill="x")
-
-        sub_btns = tk.Frame(left_col, bg=self.BG_CARD)
-        sub_btns.pack(fill="x", pady=(8, 0))
-        self.btn_save_def = self._make_secondary_button(sub_btns, "另存为 defconfig...", self._on_save_defconfig)
-        self.btn_save_def.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        self.btn_reset_tpl = self._make_secondary_button(sub_btns, "重置当前模板", self._on_reset_preset)
-        self.btn_reset_tpl.pack(side="left", fill="x", expand=True)
-
-        right_col = tk.Frame(c2_grid, bg="#F8FAFD", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=8)
-        right_col.pack(side="left", fill="both", expand=True)
-
-        self.lbl_sum_platform = tk.Label(
-            right_col, text="平台：-", bg="#F8FAFD", fg=self.TEXT_PRIMARY, font=(self.font_family, 9, "bold"), anchor="w"
-        )
-        self.lbl_sum_platform.pack(fill="x")
-
-        self.lbl_sum_details = tk.Label(
-            right_col, text="后端：-  |  精度：-  |  CLA：-", bg="#F8FAFD", fg=self.TEXT_MUTED, font=(self.font_family, 8), anchor="w"
-        )
-        self.lbl_sum_details.pack(fill="x", pady=(3, 0))
-
-        mod_row = tk.Frame(right_col, bg="#F8FAFD")
-        mod_row.pack(fill="x", pady=(4, 0))
-        self.lbl_sum_mods = tk.Label(
-            mod_row, text="已选模块：-", bg="#F8FAFD", fg=self.ACCENT, font=(self.font_family, 9, "bold"), anchor="w"
-        )
-        self.lbl_sum_mods.pack(side="left")
-
-        self.btn_view_mods = tk.Button(
-            mod_row,
-            text="查看已选模块清单 >",
-            command=self._on_show_modules_dialog,
-            bg="#F8FAFD",
-            fg=self.ACCENT,
-            activebackground="#EAF2FD",
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            font=(self.font_family, 8, "underline"),
-        )
-        self.btn_view_mods.pack(side="right")
-
-        self.lbl_sum_warn = tk.Label(
-            right_col, text="", bg="#F8FAFD", fg=self.WARN, font=(self.font_family, 8), anchor="w", wraplength=540, justify="left"
-        )
-        self.lbl_sum_warn.pack(fill="x", pady=(2, 0))
-
-        # Quick-toggle strip inside Step 2 for instant common tweaks without opening guiconfig
-        self.quick_bar = tk.Frame(c2, bg="#F3F7FC", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=6)
-        self.quick_bar.pack(fill="x", pady=(8, 0))
-
-        # ---- Step 3: Turnkey Export ----
-        c3 = self._make_card(body, "3", "一键导出可直接使用的工程", "自动生成头文件、裁剪源码与 IDE 工程配置")
-
-        form = tk.Frame(c3, bg=self.BG_CARD)
-        form.pack(fill="x")
-        form.columnconfigure(1, weight=1)
-
-        # Row 0: Export format
-        tk.Label(form, text="导出格式：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).grid(row=0, column=0, sticky="w", pady=4)
-        self.combo_format = ttk.Combobox(
-            form,
-            textvariable=self.var_export_format,
-            values=[label for _, label in EXPORT_FORMATS],
-            state="readonly",
-        )
-        self.combo_format.grid(row=0, column=1, columnspan=2, sticky="ew", pady=4, padx=(6, 0))
-        self.combo_format.bind("<<ComboboxSelected>>", lambda *_: self._refresh_dynamic_options())
-
-        # Row 1: Project name
-        tk.Label(form, text="工程名称：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).grid(row=1, column=0, sticky="w", pady=4)
-        name_wrap = tk.Frame(form, bg=self.BG_CARD)
-        name_wrap.grid(row=1, column=1, columnspan=2, sticky="ew", pady=4, padx=(6, 0))
-        self.entry_project_name = ttk.Entry(name_wrap, textvariable=self.var_project_name, width=30)
-        self.entry_project_name.pack(side="left", fill="x", expand=True)
-        self.entry_project_name.bind("<KeyRelease>", self._on_project_name_typed)
-        self.lbl_project_name_hint = tk.Label(
-            name_wrap,
-            textvariable=self.var_project_name_hint,
-            bg=self.BG_CARD,
-            fg=self.SUCCESS,
-            font=(self.font_family, 8),
-        )
-        self.lbl_project_name_hint.pack(side="left", padx=(8, 0))
-
-        # Row 2: Parent output folder
-        tk.Label(form, text="保存位置：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY).grid(row=2, column=0, sticky="w", pady=4)
-        self.entry_export_parent = ttk.Entry(form, textvariable=self.var_export_parent)
-        self.entry_export_parent.grid(row=2, column=1, sticky="ew", pady=4, padx=(6, 6))
-        self.btn_browse_out = self._make_secondary_button(form, "浏览...", self._on_browse_export_dir)
-        self.btn_browse_out.grid(row=2, column=2, sticky="e", pady=4)
-
-        # Row 3: Final path preview
-        tk.Label(
-            form,
-            textvariable=self.var_final_path_preview,
-            bg=self.BG_CARD,
-            fg=self.TEXT_MUTED,
-            font=(self.font_family, 8),
-            anchor="w",
-        ).grid(row=3, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(0, 4))
-
-        # Common checkboxes
-        chk_row = tk.Frame(c3, bg=self.BG_CARD)
-        chk_row.pack(fill="x", pady=(4, 4))
-        self.chk_starter = ttk.Checkbutton(
-            chk_row,
-            text="包含最小可运行模板代码 (main.c，导入 IDE 即可直接编译)",
-            variable=self.var_include_starter,
-            command=self._refresh_dynamic_options,
-        )
-        self.chk_starter.pack(side="left")
-        self.chk_overwrite = ttk.Checkbutton(
-            chk_row,
-            text="目标目录已存在时直接覆盖",
-            variable=self.var_overwrite,
-        )
-        self.chk_overwrite.pack(side="right")
-
-        # Dynamic target-specific options panel
-        self.dynamic_frame = tk.Frame(c3, bg="#F8FAFD", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=8)
-        self.dynamic_frame.pack(fill="x", pady=(4, 10))
-
-        # Export primary button
-        self.btn_export = self._make_primary_button(
-            c3,
-            "🚀  一键导出工程",
-            self._on_export_click,
-            font_size=11,
-            pady=10,
-        )
-        self.btn_export.pack(fill="x")
-
-        # Progress & collapsible log area
-        foot = tk.Frame(body, bg=self.BG_MAIN)
-        foot.pack(fill="x", pady=(2, 0))
-
-        bar_row = tk.Frame(foot, bg=self.BG_MAIN)
-        bar_row.pack(fill="x")
-        self.progress = ttk.Progressbar(bar_row, mode="indeterminate", length=140)
-        self.progress.pack(side="left", padx=(0, 10))
-        self.lbl_status = tk.Label(
-            bar_row,
-            textvariable=self.var_status,
-            bg=self.BG_MAIN,
             fg=self.TEXT_PRIMARY,
+            font=(self.font_family, 8, "bold"),
+            anchor="w",
+        )
+        self.lbl_bottom_summary.pack(fill="x")
+
+        status_row = tk.Frame(bottom_left, bg=self.BG_CARD)
+        status_row.pack(fill="x", pady=(3, 0))
+        self.progress = ttk.Progressbar(status_row, mode="indeterminate", length=110)
+        self.progress.pack(side="left", padx=(0, 8))
+        self.lbl_status = tk.Label(
+            status_row,
+            textvariable=self.var_status,
+            bg=self.BG_CARD,
+            fg=self.TEXT_MUTED,
             font=(self.font_family, 8),
             anchor="w",
         )
         self.lbl_status.pack(side="left", fill="x", expand=True)
 
-        self.btn_toggle_log = tk.Button(
-            bar_row,
-            text="▸ 展开详细日志",
-            command=self._toggle_log_panel,
-            bg=self.BG_MAIN,
-            fg=self.ACCENT,
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            font=(self.font_family, 8),
+        self.btn_primary_action = self._make_primary_button(
+            bottom,
+            "🚀  一键导出工程",
+            self._on_primary_action_click,
+            font_size=10,
+            padx=20,
+            pady=9,
         )
-        self.btn_toggle_log.pack(side="right")
+        self.btn_primary_action.pack(side="right", padx=(14, 0))
 
-        self.log_container = tk.Frame(body, bg=self.BG_MAIN, pady=6)
-        self.log_text = scrolledtext.ScrolledText(
-            self.log_container,
-            height=9,
+        # 3. Main Two-Column Workbench Body
+        workspace = tk.Frame(self.root, bg=self.BG_MAIN, padx=12, pady=10)
+        workspace.pack(fill="both", expand=True)
+        workspace.columnconfigure(0, weight=0, minsize=455)
+        workspace.columnconfigure(1, weight=1)
+        workspace.rowconfigure(0, weight=1)
+
+        # ---- Left Column: Configuration & Output ----
+        left_pane = tk.Frame(workspace, bg=self.BG_MAIN, width=465)
+        left_pane.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        left_pane.grid_propagate(False)
+
+        self._build_left_platform_card(left_pane)
+        self._build_left_kconfig_card(left_pane)
+        self._build_left_output_card(left_pane)
+
+        # ---- Right Column: 4-Tab Live Workbench ----
+        right_pane = tk.Frame(workspace, bg=self.BG_MAIN)
+        right_pane.grid(row=0, column=1, sticky="nsew")
+
+        self.notebook = ttk.Notebook(right_pane)
+        self.notebook.pack(fill="both", expand=True)
+
+        self.tab_examples = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.tab_modules = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.tab_autoconf = tk.Frame(self.notebook, bg=self.BG_CARD)
+        self.tab_log = tk.Frame(self.notebook, bg=self.BG_CARD)
+
+        self.notebook.add(self.tab_examples, text="📦 工程示例")
+        self.notebook.add(self.tab_modules, text="📋 已选模块")
+        self.notebook.add(self.tab_autoconf, text="📄 autoconf.h")
+        self.notebook.add(self.tab_log, text="🖥 构建日志")
+
+        self._build_examples_tab(self.tab_examples)
+        self._build_modules_tab(self.tab_modules)
+        self._build_autoconf_tab(self.tab_autoconf)
+        self._build_log_tab(self.tab_log)
+
+        self._style_mode_buttons()
+        self._update_final_path_preview()
+
+    # ---------------- Left Column Cards ----------------
+
+    def _build_left_platform_card(self, parent: tk.Widget) -> None:
+        c1 = self._make_card(parent, "1", "目标芯片与平台", "自动匹配推荐配置与工具链")
+        self.lbl_plat_lock = tk.Label(
+            c1, text="", bg=self.WARN_SOFT, fg=self.WARN, font=(self.font_family, 8), anchor="w", padx=6, pady=2
+        )
+
+        grid = tk.Frame(c1, bg=self.BG_CARD)
+        grid.pack(fill="x")
+        grid.columnconfigure(0, weight=1, uniform="plat")
+        grid.columnconfigure(1, weight=1, uniform="plat")
+
+        self.platform_buttons: dict[str, tk.Button] = {}
+        plat_specs = [
+            ("f2837xs", "TI F28377S (CCS)\nC28x · FPU32 · TMU0 · CLA1"),
+            ("zynq7000", "Xilinx Zynq-7000 (Vitis)\nCortex-A9 裸机 CPU0 / CPU1"),
+            ("cortex_m", "STM32 / Cortex-M\nG4 / F4 (M4F) · H7 (M7F)"),
+            ("host", "PC 主机仿真 (CMake)\nWindows / Linux 闭环仿真"),
+        ]
+        for idx, (pid, label) in enumerate(plat_specs):
+            r, col = divmod(idx, 2)
+            btn = tk.Button(
+                grid,
+                text=label,
+                command=lambda p=pid: self._on_platform_click(p),
+                relief="solid",
+                bd=1,
+                cursor="hand2",
+                font=(self.font_family, 8, "bold"),
+                pady=6,
+                padx=6,
+            )
+            btn.grid(row=r, column=col, sticky="ew", padx=(0 if col == 0 else 6, 0), pady=(0 if r == 0 else 6, 0))
+            self.platform_buttons[pid] = btn
+
+    def _build_left_kconfig_card(self, parent: tk.Widget) -> None:
+        c2 = self._make_card(parent, "2", "Kconfig 模块配置", "干净起步 · 可按示例补齐或自由增删")
+
+        row_cfg = tk.Frame(c2, bg=self.BG_CARD)
+        row_cfg.pack(fill="x")
+        self.btn_clear_cfg = self._make_secondary_button(row_cfg, "🧹 清空配置", self._on_clear_config, padx=10, pady=5)
+        self.btn_clear_cfg.pack(side="left")
+        self.btn_import_cfg = self._make_secondary_button(row_cfg, "📂 导入 .config", self._on_import_config, padx=10, pady=5)
+        self.btn_import_cfg.pack(side="left", padx=(6, 0))
+        self.btn_save_def = self._make_secondary_button(row_cfg, "💾 另存配置", self._on_save_defconfig, padx=10, pady=5)
+        self.btn_save_def.pack(side="right")
+
+        self.quick_bar = tk.Frame(c2, bg=self.BG_SUBTLE, highlightbackground="#E1E8F2", highlightthickness=1, padx=8, pady=5)
+        self.quick_bar.pack(fill="x", pady=(7, 7))
+
+        btn_row = tk.Frame(c2, bg=self.BG_CARD)
+        btn_row.pack(fill="x")
+        self.btn_guiconfig = self._make_primary_button(
+            btn_row,
+            "⚙  打开 guiconfig 自由增删模块",
+            self._on_launch_guiconfig,
+            font_size=9,
+            padx=12,
+            pady=6,
+        )
+        self.btn_guiconfig.pack(side="left", fill="x", expand=True)
+
+        self.lbl_sum_warn = tk.Label(
+            c2, text="", bg=self.BG_CARD, fg=self.WARN, font=(self.font_family, 8), anchor="w", wraplength=420, justify="left"
+        )
+        self.lbl_sum_warn.pack(fill="x", pady=(5, 0))
+
+    def _build_left_output_card(self, parent: tk.Widget) -> None:
+        self.output_card_outer = tk.Frame(parent, bg=self.BORDER, padx=1, pady=1)
+        self.output_card_outer.pack(fill="both", expand=True)
+        self.output_card = tk.Frame(self.output_card_outer, bg=self.BG_CARD, padx=12, pady=10)
+        self.output_card.pack(fill="both", expand=True)
+
+        hdr = tk.Frame(self.output_card, bg=self.BG_CARD)
+        hdr.pack(fill="x", pady=(0, 7))
+        self.lbl_step3_badge = tk.Label(
+            hdr, text="3", bg=self.ACCENT, fg="#FFFFFF", font=(self.font_family, 8, "bold"), width=2, padx=3, pady=1
+        )
+        self.lbl_step3_badge.pack(side="left", padx=(0, 7))
+        self.lbl_step3_title = tk.Label(
+            hdr, text="新建工程输出设置", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 9, "bold")
+        )
+        self.lbl_step3_title.pack(side="left")
+
+        # --- Sub-panel A: Create New Project ---
+        self.create_panel = tk.Frame(self.output_card, bg=self.BG_CARD)
+        self.create_panel.columnconfigure(1, weight=1)
+
+        tk.Label(self.create_panel, text="格式：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
+            row=0, column=0, sticky="w", pady=3
+        )
+        self.combo_format = ttk.Combobox(
+            self.create_panel,
+            textvariable=self.var_export_format,
+            values=[label for _, label in EXPORT_FORMATS],
+            state="readonly",
+        )
+        self.combo_format.grid(row=0, column=1, columnspan=2, sticky="ew", pady=3, padx=(4, 0))
+
+        tk.Label(self.create_panel, text="名称：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
+            row=1, column=0, sticky="w", pady=3
+        )
+        name_wrap = tk.Frame(self.create_panel, bg=self.BG_CARD)
+        name_wrap.grid(row=1, column=1, columnspan=2, sticky="ew", pady=3, padx=(4, 0))
+        self.entry_project_name = ttk.Entry(name_wrap, textvariable=self.var_project_name)
+        self.entry_project_name.pack(side="left", fill="x", expand=True)
+        self.entry_project_name.bind("<KeyRelease>", self._on_project_name_typed)
+        self.lbl_project_name_hint = tk.Label(
+            name_wrap, textvariable=self.var_project_name_hint, bg=self.BG_CARD, fg=self.SUCCESS, font=(self.font_family, 8)
+        )
+        self.lbl_project_name_hint.pack(side="left", padx=(6, 0))
+
+        tk.Label(self.create_panel, text="位置：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
+            row=2, column=0, sticky="w", pady=3
+        )
+        self.entry_export_parent = ttk.Entry(self.create_panel, textvariable=self.var_export_parent)
+        self.entry_export_parent.grid(row=2, column=1, sticky="ew", pady=3, padx=(4, 5))
+        self.btn_browse_out = self._make_secondary_button(self.create_panel, "浏览", self._on_browse_export_dir)
+        self.btn_browse_out.grid(row=2, column=2, sticky="e", pady=3)
+
+        tk.Label(
+            self.create_panel,
+            textvariable=self.var_final_path_preview,
+            bg=self.BG_CARD,
+            fg=self.TEXT_MUTED,
+            font=(self.font_family, 7),
+            anchor="w",
+            wraplength=410,
+            justify="left",
+        ).grid(row=3, column=0, columnspan=3, sticky="ew", pady=(1, 4))
+
+        self.dynamic_frame = tk.Frame(
+            self.create_panel, bg=self.BG_SUBTLE, highlightbackground="#E1E8F2", highlightthickness=1, padx=8, pady=6
+        )
+        self.dynamic_frame.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(2, 4))
+
+        self.chk_overwrite = ttk.Checkbutton(
+            self.create_panel, text="目标目录已存在时直接覆盖（新建模式）", variable=self.var_overwrite
+        )
+        self.chk_overwrite.grid(row=5, column=0, columnspan=3, sticky="w", pady=(2, 0))
+
+        # --- Sub-panel B: Lossless Update Existing Project ---
+        self.update_panel = tk.Frame(self.output_card, bg=self.BG_CARD)
+        self.update_panel.columnconfigure(1, weight=1)
+
+        tk.Label(self.update_panel, text="已有工程：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
+            row=0, column=0, sticky="w", pady=3
+        )
+        self.entry_update_dir = ttk.Entry(self.update_panel, textvariable=self.var_update_dir)
+        self.entry_update_dir.grid(row=0, column=1, sticky="ew", pady=3, padx=(4, 5))
+        self.btn_browse_upd = self._make_secondary_button(self.update_panel, "浏览", self._on_browse_update_dir)
+        self.btn_browse_upd.grid(row=0, column=2, sticky="e", pady=3)
+
+        upd_btn_row = tk.Frame(self.update_panel, bg=self.BG_CARD)
+        upd_btn_row.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(3, 6))
+        self.btn_load_existing = self._make_secondary_button(
+            upd_btn_row, "📂 扫描并加载该工程原 .config", self._on_load_existing_project, padx=10, pady=5
+        )
+        self.btn_load_existing.pack(side="left", fill="x", expand=True)
+
+        self.upd_info_box = tk.Label(
+            self.update_panel,
+            text="请选择之前通过 DPCK Studio 导出的工程根目录。\n更新时只刷新 dpck/ 与构建源文件列表，绝不覆盖您的 src/ 业务代码。",
+            bg=self.SUCCESS_SOFT,
+            fg=self.TEXT_PRIMARY,
+            font=(self.font_family, 8),
+            anchor="w",
+            justify="left",
+            wraplength=410,
+            padx=9,
+            pady=7,
+            highlightbackground="#B7E4C7",
+            highlightthickness=1,
+        )
+        self.upd_info_box.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(0, 6))
+
+        self.chk_update_verify = ttk.Checkbutton(
+            self.update_panel,
+            text="无损更新完成后调用本机工具链执行试编译验证",
+            variable=self.var_update_verify,
+        )
+        self.chk_update_verify.grid(row=3, column=0, columnspan=3, sticky="w")
+
+        self.create_panel.pack(fill="both", expand=True)
+
+    # ---------------- Right Workbench Tabs ----------------
+
+    def _build_examples_tab(self, parent: tk.Widget) -> None:
+        wrap = tk.Frame(parent, bg=self.BG_CARD, padx=12, pady=10)
+        wrap.pack(fill="both", expand=True)
+
+        # Top filter bar: Search + Pure library checkbox
+        top_bar = tk.Frame(wrap, bg=self.BG_CARD)
+        top_bar.pack(fill="x", pady=(0, 6))
+        tk.Label(top_bar, text="搜索拓扑：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).pack(side="left")
+        ttk.Entry(top_bar, textvariable=self.var_ex_search, width=26).pack(side="left", padx=(4, 12))
+        self.chk_pure_lib = ttk.Checkbutton(
+            top_bar,
+            text="仅导出裁剪算法库（不生成示例主程序）",
+            variable=self.var_pure_lib_only,
+            command=self._on_pure_lib_toggled,
+        )
+        self.chk_pure_lib.pack(side="right")
+
+        # Category filter chips (2 crisp balanced rows so nothing ever clips at min width)
+        chip_wrap = tk.Frame(wrap, bg=self.BG_CARD)
+        chip_wrap.pack(fill="x", pady=(0, 8))
+        chip_row1 = tk.Frame(chip_wrap, bg=self.BG_CARD)
+        chip_row1.pack(fill="x", pady=(0, 3))
+        chip_row2 = tk.Frame(chip_wrap, bg=self.BG_CARD)
+        chip_row2.pack(fill="x")
+        self.cat_buttons: dict[str, tk.Button] = {}
+        for idx, cat in enumerate(EXAMPLE_CATEGORIES):
+            row_parent = chip_row1 if idx < 5 else chip_row2
+            btn = tk.Button(
+                row_parent,
+                text=cat,
+                command=lambda c=cat: self._on_select_category(c),
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                font=(self.font_family, 8),
+                padx=8,
+                pady=3,
+            )
+            btn.pack(side="left", padx=(0, 5))
+            self.cat_buttons[cat] = btn
+
+        # Split pane: Left Example Tree + Right Full-Layer Dependency Detail Card
+        split = tk.Frame(wrap, bg=self.BG_CARD)
+        split.pack(fill="both", expand=True)
+        split.columnconfigure(0, weight=5, uniform="ex")
+        split.columnconfigure(1, weight=5, uniform="ex")
+        split.rowconfigure(0, weight=1)
+
+        list_wrap = tk.Frame(split, bg=self.BORDER, padx=1, pady=1)
+        list_wrap.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        list_inner = tk.Frame(list_wrap, bg="#FFFFFF")
+        list_inner.pack(fill="both", expand=True)
+
+        self.ex_tree = ttk.Treeview(list_inner, columns=("cat", "name"), show="headings", selectmode="browse")
+        self.ex_tree.heading("cat", text="分类", anchor="w")
+        self.ex_tree.heading("name", text="可选框架示例（点击查看全层依赖）", anchor="w")
+        self.ex_tree.column("cat", width=102, minwidth=88, anchor="w", stretch=False)
+        self.ex_tree.column("name", width=260, anchor="w", stretch=True)
+        self.ex_tree.tag_configure("odd", background="#F8FAFD")
+        self.ex_tree.tag_configure("even", background="#FFFFFF")
+        self.ex_tree.tag_configure("board", background="#EFF6FF", foreground="#1E3A8A")
+        ex_sb = ttk.Scrollbar(list_inner, orient="vertical", command=self.ex_tree.yview)
+        self.ex_tree.configure(yscrollcommand=ex_sb.set)
+        self.ex_tree.pack(side="left", fill="both", expand=True)
+        ex_sb.pack(side="right", fill="y")
+        self.ex_tree.bind("<<TreeviewSelect>>", self._on_example_tree_select)
+
+        # Right Detail Card with Full-Layer Dependency Tree
+        detail_outer = tk.Frame(split, bg=self.BORDER, padx=1, pady=1)
+        detail_outer.grid(row=0, column=1, sticky="nsew")
+        detail = tk.Frame(detail_outer, bg=self.BG_SUBTLE, padx=12, pady=10)
+        detail.pack(fill="both", expand=True)
+
+        self.lbl_ex_title = tk.Label(
+            detail,
+            text="请选择一个工程示例",
+            bg=self.BG_SUBTLE,
+            fg=self.TEXT_PRIMARY,
+            font=(self.font_family, 10, "bold"),
+            anchor="w",
+            wraplength=330,
+            justify="left",
+        )
+        self.lbl_ex_title.pack(fill="x")
+
+        self.lbl_ex_meta = tk.Label(
+            detail,
+            text="",
+            bg=self.BG_SUBTLE,
+            fg=self.ACCENT,
+            font=(self.font_family, 8, "bold"),
+            anchor="w",
+            pady=3,
+        )
+        self.lbl_ex_meta.pack(fill="x")
+
+        self.lbl_ex_desc = tk.Label(
+            detail,
+            text="",
+            bg=self.BG_SUBTLE,
+            fg=self.TEXT_MUTED,
+            font=(self.font_family, 8),
+            anchor="w",
+            wraplength=330,
+            justify="left",
+        )
+        self.lbl_ex_desc.pack(fill="x", pady=(1, 8))
+
+        dep_hdr = tk.Frame(detail, bg=self.BG_SUBTLE)
+        dep_hdr.pack(fill="x")
+        tk.Label(
+            dep_hdr,
+            text="全层依赖树（L3 → L2 → L1 自动递归解析）",
+            bg=self.BG_SUBTLE,
+            fg=self.TEXT_PRIMARY,
+            font=(self.font_family, 8, "bold"),
+            anchor="w",
+        ).pack(side="left")
+
+        dep_wrap = tk.Frame(detail, bg=self.BORDER, padx=1, pady=1)
+        dep_wrap.pack(fill="both", expand=True, pady=(4, 8))
+        dep_inner = tk.Frame(dep_wrap, bg="#FFFFFF")
+        dep_inner.pack(fill="both", expand=True)
+
+        self.dep_tree = ttk.Treeview(dep_inner, columns=("status", "note"), show="tree headings", selectmode="none")
+        self.dep_tree.heading("#0", text="层级 / 模块符号", anchor="w")
+        self.dep_tree.heading("status", text="状态", anchor="w")
+        self.dep_tree.heading("note", text="来源与说明", anchor="w")
+        self.dep_tree.column("#0", width=155, minwidth=130, anchor="w", stretch=False)
+        self.dep_tree.column("status", width=66, minwidth=58, anchor="w", stretch=False)
+        self.dep_tree.column("note", width=140, anchor="w", stretch=True)
+        self.dep_tree.tag_configure("group", background="#F1F5F9", foreground=self.TEXT_PRIMARY, font=(self.font_family, 8, "bold"))
+        self.dep_tree.tag_configure("ok", background="#FFFFFF", foreground=self.SUCCESS)
+        self.dep_tree.tag_configure("miss", background="#FFFBEB", foreground=self.WARN)
+        dep_sb = ttk.Scrollbar(dep_inner, orient="vertical", command=self.dep_tree.yview)
+        self.dep_tree.configure(yscrollcommand=dep_sb.set)
+        self.dep_tree.pack(side="left", fill="both", expand=True)
+        dep_sb.pack(side="right", fill="y")
+
+        self.lbl_ex_dep_summary = tk.Label(
+            detail,
+            text="",
+            bg=self.BG_SUBTLE,
+            fg=self.SUCCESS,
+            font=(self.font_family, 8, "bold"),
+            anchor="w",
+            wraplength=330,
+            justify="left",
+        )
+        self.lbl_ex_dep_summary.pack(fill="x", pady=(0, 6))
+
+        self.btn_clean_apply_deps = self._make_primary_button(
+            detail,
+            "✨  仅按此示例配置（清冗余 + 补齐全部依赖）",
+            self._on_clean_apply_example_deps,
+            font_size=9,
+            pady=6,
+        )
+        self.btn_clean_apply_deps.pack(fill="x", pady=(0, 5))
+
+        self.btn_autofill_deps = self._make_secondary_button(
+            detail,
+            "➕  补齐缺失依赖（保留当前已选附加模块）",
+            self._on_autofill_example_deps,
+            pady=5,
+        )
+        self.btn_autofill_deps.pack(fill="x")
+
+        self._style_category_buttons()
+
+    def _build_modules_tab(self, parent: tk.Widget) -> None:
+        # Properly apply padding via .pack() (NEVER tuple pady on tk.Frame constructor!)
+        wrap = tk.Frame(parent, bg=self.BG_CARD)
+        wrap.pack(fill="both", expand=True, padx=12, pady=10)
+
+        top = tk.Frame(wrap, bg=self.BG_CARD)
+        top.pack(fill="x", pady=(0, 8))
+        tk.Label(top, text="搜索：", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).pack(side="left")
+        ttk.Entry(top, textvariable=self.var_mod_search, width=24).pack(side="left", padx=(4, 10))
+        for lyr in ("全部", "L1", "L2", "L3", "CLA"):
+            ttk.Radiobutton(top, text=lyr, value=lyr, variable=self.var_mod_layer).pack(side="left", padx=3)
+        self._make_secondary_button(top, "📋 复制 #include", self._on_copy_includes).pack(side="right")
+
+        tree_outer = tk.Frame(wrap, bg=self.BORDER, padx=1, pady=1)
+        tree_outer.pack(fill="both", expand=True)
+        tree_inner = tk.Frame(tree_outer, bg="#FFFFFF")
+        tree_inner.pack(fill="both", expand=True)
+
+        cols = ("layer", "symbol", "dtype", "header", "brief")
+        self.mod_tree = ttk.Treeview(tree_inner, columns=cols, show="headings")
+        self.mod_tree.heading("layer", text="层级")
+        self.mod_tree.heading("symbol", text="Kconfig 符号")
+        self.mod_tree.heading("dtype", text="精度")
+        self.mod_tree.heading("header", text="头文件")
+        self.mod_tree.heading("brief", text="功能说明")
+        self.mod_tree.column("layer", width=48, anchor="center", stretch=False)
+        self.mod_tree.column("symbol", width=150, stretch=False)
+        self.mod_tree.column("dtype", width=62, anchor="center", stretch=False)
+        self.mod_tree.column("header", width=200)
+        self.mod_tree.column("brief", width=220)
+        self.mod_tree.tag_configure("odd", background="#F8FAFD")
+        self.mod_tree.tag_configure("even", background="#FFFFFF")
+
+        ysb = ttk.Scrollbar(tree_inner, orient="vertical", command=self.mod_tree.yview)
+        self.mod_tree.configure(yscrollcommand=ysb.set)
+        self.mod_tree.pack(side="left", fill="both", expand=True)
+        ysb.pack(side="right", fill="y")
+
+    def _build_autoconf_tab(self, parent: tk.Widget) -> None:
+        wrap = tk.Frame(parent, bg=self.BG_CARD)
+        wrap.pack(fill="both", expand=True, padx=12, pady=10)
+
+        top = tk.Frame(wrap, bg=self.BG_CARD)
+        top.pack(fill="x", pady=(0, 6))
+        self.lbl_autoconf_meta = tk.Label(
+            top, text="generated/L0/core/dpc_autoconf.h（随 Kconfig 修改实时同步）", bg=self.BG_CARD, fg=self.TEXT_MUTED, font=(self.font_family, 8)
+        )
+        self.lbl_autoconf_meta.pack(side="left")
+        self._make_secondary_button(top, "📋 复制头文件内容", self._on_copy_autoconf).pack(side="right")
+
+        self.txt_autoconf = scrolledtext.ScrolledText(
+            wrap,
             font=("Consolas", 9),
-            bg="#141922",
-            fg="#E4ECF7",
+            bg="#F8FAFC",
+            fg=self.TEXT_PRIMARY,
+            relief="solid",
+            bd=1,
+            state="disabled",
+        )
+        self.txt_autoconf.pack(fill="both", expand=True)
+
+    def _build_log_tab(self, parent: tk.Widget) -> None:
+        wrap = tk.Frame(parent, bg=self.BG_CARD)
+        wrap.pack(fill="both", expand=True, padx=12, pady=10)
+
+        top = tk.Frame(wrap, bg=self.BG_CARD)
+        top.pack(fill="x", pady=(0, 6))
+        tk.Label(top, text="导出 / 无损更新 / 编译器试编输出日志", bg=self.BG_CARD, fg=self.TEXT_MUTED, font=(self.font_family, 8)).pack(
+            side="left"
+        )
+        self._make_secondary_button(top, "清空日志", self._on_clear_log).pack(side="right")
+
+        self.log_text = scrolledtext.ScrolledText(
+            wrap,
+            font=("Consolas", 9),
+            bg="#111827",
+            fg="#E5EDF7",
             insertbackground="#FFFFFF",
             relief="flat",
             state="disabled",
         )
         self.log_text.pack(fill="both", expand=True)
 
-        self._update_final_path_preview()
+    # ---------------- Mode Switching & Styling ----------------
 
-    # ---------------- UI State & Dynamic Options ----------------
+    def _style_mode_buttons(self) -> None:
+        if self.mode == "create":
+            self.btn_mode_create.configure(bg="#FFFFFF", fg=self.BG_NAVY)
+            self.btn_mode_update.configure(bg="#0A1930", fg="#AFC9EE")
+        else:
+            self.btn_mode_create.configure(bg="#0A1930", fg="#AFC9EE")
+            self.btn_mode_update.configure(bg="#FFFFFF", fg=self.SUCCESS)
+
+    def _switch_mode(self, new_mode: str) -> None:
+        if self.busy or new_mode == self.mode:
+            return
+        self.mode = new_mode
+        self._style_mode_buttons()
+        if new_mode == "create":
+            self.loaded_existing = None
+            self.lbl_plat_lock.pack_forget()
+            self.update_panel.pack_forget()
+            self.create_panel.pack(fill="both", expand=True)
+            self.lbl_step3_badge.configure(bg=self.ACCENT)
+            self.lbl_step3_title.configure(text="新建工程输出设置")
+            self.btn_primary_action.configure(
+                text="🚀  一键导出工程", bg=self.ACCENT, activebackground=self.ACCENT_HOVER
+            )
+            self._style_platform_buttons(self.var_platform.get())
+            self.notebook.select(self.tab_examples)
+            self.var_status.set("新建模式：选择目标平台、裁剪模块与示例模板，点击右下角「一键导出工程」。")
+        else:
+            self.create_panel.pack_forget()
+            self.update_panel.pack(fill="both", expand=True)
+            self.lbl_step3_badge.configure(bg=self.SUCCESS)
+            self.lbl_step3_title.configure(text="无损更新已有工程（保留用户代码）")
+            self.btn_primary_action.configure(
+                text="🔄  无损更新工程", bg=self.SUCCESS, activebackground=self.SUCCESS_HOVER
+            )
+            self.notebook.select(self.tab_modules)
+            if self.var_update_dir.get().strip():
+                self._try_inspect_update_dir(auto_load=True)
+            else:
+                self.var_status.set("更新模式：请选择之前导出的工程目录，自动回读 .config 后修改并无损更新。")
+        self._update_bottom_preview()
 
     def _style_platform_buttons(self, active_platform: str) -> None:
+        locked = self.mode == "update" and self.loaded_existing is not None
         for pid, btn in self.platform_buttons.items():
             if pid == active_platform:
                 btn.configure(
@@ -596,28 +1008,35 @@ class DPCKStudioApp:
                     fg=self.ACCENT,
                     highlightbackground=self.ACCENT,
                     bd=2,
+                    state="normal",
                 )
             else:
                 btn.configure(
-                    bg="#F8FAFC",
-                    fg=self.TEXT_PRIMARY,
+                    bg="#F6F8FB",
+                    fg=self.TEXT_MUTED if locked else self.TEXT_PRIMARY,
                     highlightbackground=self.BORDER,
                     bd=1,
+                    state="disabled" if locked else "normal",
                 )
+
+    def _style_category_buttons(self) -> None:
+        active = self.var_ex_category.get()
+        for cat, btn in self.cat_buttons.items():
+            if cat == active:
+                btn.configure(bg=self.ACCENT, fg="#FFFFFF", activebackground=self.ACCENT_HOVER, activeforeground="#FFFFFF")
+            else:
+                btn.configure(bg="#EDF2F8", fg=self.TEXT_PRIMARY, activebackground="#DCE6F2", activeforeground=self.TEXT_PRIMARY)
+
+    # ---------------- Platform & Summary Sync ----------------
 
     def _select_platform(self, platform: str, *, load_default: bool) -> None:
         self.var_platform.set(platform)
         self._style_platform_buttons(platform)
 
-        self.current_presets = discover_presets(platform)
-        labels = [p.display_label for p in self.current_presets]
-        self.combo_preset.configure(values=labels)
-
-        if load_default and self.current_presets:
-            default_preset = default_preset_for_platform(platform)
-            self.var_preset.set(default_preset.display_label)
-            self.var_preset_desc.set(default_preset.description)
-            self._load_config_into_session(default_preset.path)
+        if load_default:
+            summary = self.session.reset_to_clean_platform(platform)
+            self._apply_summary(summary)
+            self._append_log(f"已初始化干净基线：{summary.platform_label}（0 模块，SHA256={summary.config_hash[:12]}）")
 
         if not self._custom_project_name:
             self.var_project_name.set(DEFAULT_PROJECT_NAMES.get(platform, "dpck_app"))
@@ -625,6 +1044,7 @@ class DPCKStudioApp:
         default_fmt = DEFAULT_EXPORT_FOR_PLATFORM.get(platform, "generic")
         self.var_export_format.set(EXPORT_LABEL_BY_KIND[default_fmt])
         self._refresh_dynamic_options()
+        self._update_bottom_preview()
 
     def _load_config_into_session(self, path: Path) -> None:
         try:
@@ -633,46 +1053,56 @@ class DPCKStudioApp:
             messagebox.showerror("加载配置失败", f"无法加载配置文件：\n{path}\n\n原因：{exc}")
             return
         self._apply_summary(summary)
-        self._append_log(f"已加载配置：{path.name} -> {summary.platform_label} (SHA256={summary.config_hash[:12]})")
+        self._append_log(f"已加载配置：{path} -> {summary.platform_label} (SHA256={summary.config_hash[:12]})")
+
+    def _update_bottom_preview(self) -> None:
+        summary = self.session.summary
+        if summary is None:
+            return
+        prec = "f32+f64" if summary.enable_f64 else "f32"
+        c = summary.layer_counts
+        if self.mode == "update" and self.loaded_existing is not None:
+            target_desc = f"待更新：{self.loaded_existing.project_name}"
+        elif self._current_export_kind() == "generic" or self.var_pure_lib_only.get():
+            target_desc = "待导出：仅裁剪算法库（无示例主程序）"
+        else:
+            ex = self._selected_example()
+            target_desc = f"待导出：{ex.name}" if ex is not None else "待导出：未选择示例"
+        self.var_bottom_summary.set(
+            f"{target_desc}  |  {summary.platform_label} ({summary.trig_backend}/{prec})  ·  "
+            f"L3:{c.get('L3', 0)}  L2:{c.get('L2', 0)}  L1:{c.get('L1', 0)}  CLA:{c.get('CLA', 0)}  ·  "
+            f"{len(summary.cpu_sources)} 个 .c  [#{summary.config_hash[:8]}]"
+        )
 
     def _apply_summary(self, summary: ConfigSummary) -> None:
-        # Sync platform button & recommended export format if user changed platform inside guiconfig!
         if summary.platform != self.var_platform.get():
             self.var_platform.set(summary.platform)
             self._style_platform_buttons(summary.platform)
-            self.current_presets = discover_presets(summary.platform)
-            self.combo_preset.configure(values=[p.display_label for p in self.current_presets])
             if not self._custom_project_name:
                 self.var_project_name.set(DEFAULT_PROJECT_NAMES.get(summary.platform, "dpck_app"))
             default_fmt = DEFAULT_EXPORT_FOR_PLATFORM.get(summary.platform, "generic")
             self.var_export_format.set(EXPORT_LABEL_BY_KIND[default_fmt])
             self._refresh_dynamic_options()
 
-        self.lbl_sum_platform.configure(text=f"当前平台：{summary.platform_label}")
-        prec = "f32 + f64 双精度" if summary.enable_f64 else "f32 单精度"
-        if summary.platform == "f2837xs":
-            accel = f"CLA1：{'已开启 (' + str(len(summary.cla_sources)) + ' 个任务核)' if summary.enable_cla else '未开启'}"
-        else:
-            ram_sec = summary.values.get("SECT_RAMFUNC_NAME") or ".RamFunc"
-            accel = f"快速代码段：{'已开启 (' + str(ram_sec) + ')' if summary.ramfunc_enabled else '关闭'}"
-        self.lbl_sum_details.configure(
-            text=f"三角后端：{summary.trig_backend_label}  |  精度：{prec}  |  {accel}"
-        )
-        c = summary.layer_counts
-        self.lbl_sum_mods.configure(
-            text=(
-                f"已选模块：L1({c.get('L1', 0)})  ·  L2({c.get('L2', 0)})  ·  "
-                f"L3({c.get('L3', 0)})  ·  CLA({c.get('CLA', 0)})   [哈希 {summary.config_hash[:8]}]"
-            )
-        )
+        total_mods = len(summary.enabled_modules)
         if summary.warnings:
-            self.lbl_sum_warn.configure(text="提示：" + "；".join(summary.warnings), fg=self.WARN)
+            self.lbl_sum_warn.configure(text="⚠ " + "；".join(summary.warnings), fg=self.WARN)
+        elif total_mods == 0:
+            self.lbl_sum_warn.configure(
+                text="○ 当前为干净空配置（0 模块）：请在右侧选示例点「仅按此示例配置」，或点上方 guiconfig 自由勾选。",
+                fg=self.TEXT_MUTED,
+            )
         else:
             self.lbl_sum_warn.configure(
-                text=f"共 {len(summary.cpu_sources)} 个 CPU 源文件 + {len(summary.cla_sources)} 个 CLA 源文件，配置校验通过 ✓",
+                text=f"✓ 已选 {total_mods} 个模块（{len(summary.cpu_sources)} CPU + {len(summary.cla_sources)} CLA 源文件）",
                 fg=self.SUCCESS,
             )
+
         self._rebuild_quick_bar(summary)
+        self._refresh_examples_tab()
+        self._refresh_modules_tab()
+        self._refresh_autoconf_tab(summary)
+        self._update_bottom_preview()
 
     def _rebuild_quick_bar(self, summary: ConfigSummary) -> None:
         self._syncing_quick = True
@@ -683,93 +1113,74 @@ class DPCKStudioApp:
             tk.Label(
                 self.quick_bar,
                 text="快捷开关：",
-                bg="#F3F7FC",
+                bg=self.BG_SUBTLE,
                 fg=self.TEXT_PRIMARY,
                 font=(self.font_family, 8, "bold"),
-            ).pack(side="left", padx=(0, 8))
+            ).pack(side="left", padx=(0, 6))
 
             self.var_quick_f64.set(summary.enable_f64)
             tk.Checkbutton(
                 self.quick_bar,
-                text="双精度 f64",
+                text="f64",
                 variable=self.var_quick_f64,
                 command=self._on_quick_toggle_f64,
-                bg="#F3F7FC",
-                activebackground="#F3F7FC",
+                bg=self.BG_SUBTLE,
+                activebackground=self.BG_SUBTLE,
                 font=(self.font_family, 8),
-            ).pack(side="left", padx=(0, 10))
+            ).pack(side="left", padx=(0, 6))
 
             if summary.platform != "host":
                 self.var_quick_ramfunc.set(summary.ramfunc_enabled)
-                ram_sec = summary.values.get("SECT_RAMFUNC_NAME") or (
-                    ".TI.ramfunc" if summary.platform == "f2837xs" else (
-                        ".RamFunc" if summary.platform == "cortex_m" else ".dpc_fast_text"
-                    )
-                )
                 tk.Checkbutton(
                     self.quick_bar,
-                    text=f"快速代码段 ({ram_sec})",
+                    text="RAMFUNC",
                     variable=self.var_quick_ramfunc,
                     command=self._on_quick_toggle_ramfunc,
-                    bg="#F3F7FC",
-                    activebackground="#F3F7FC",
+                    bg=self.BG_SUBTLE,
+                    activebackground=self.BG_SUBTLE,
                     font=(self.font_family, 8),
-                ).pack(side="left", padx=(0, 10))
+                ).pack(side="left", padx=(0, 6))
 
             if summary.platform == "cortex_m":
-                tk.Label(
-                    self.quick_bar,
-                    text="MCU 内核：",
-                    bg="#F3F7FC",
-                    fg=self.TEXT_MUTED,
-                    font=(self.font_family, 8),
-                ).pack(side="left", padx=(6, 4))
-                sym_key = (
+                cur_sym = (
                     "CORTEX_M_M7F_DP"
                     if summary.cortex_m_core == "M7F_DP"
                     else ("CORTEX_M_M7F_SP" if summary.cortex_m_core == "M7F_SP" else "CORTEX_M_M4F")
                 )
-                self.var_quick_cm_core.set(CORTEX_M_LABEL_BY_SYM[sym_key])
-                cm_combo = ttk.Combobox(
+                self.var_quick_cm_core.set(CORTEX_M_LABEL_BY_SYM[cur_sym])
+                cmb = ttk.Combobox(
                     self.quick_bar,
                     textvariable=self.var_quick_cm_core,
                     values=[lbl for _, lbl in CORTEX_M_CORE_OPTIONS],
                     state="readonly",
-                    width=26,
+                    width=21,
                 )
-                cm_combo.pack(side="left")
-                cm_combo.bind("<<ComboboxSelected>>", self._on_quick_cm_core)
-            elif summary.platform == "zynq7000":
-                tk.Label(
-                    self.quick_bar,
-                    text="Zynq 运行核：",
-                    bg="#F3F7FC",
-                    fg=self.TEXT_MUTED,
-                    font=(self.font_family, 8),
-                ).pack(side="left", padx=(6, 4))
-                self.var_quick_zynq_core.set(summary.zynq_core or "CPU0")
-                for core_name in ("CPU0", "CPU1"):
-                    tk.Radiobutton(
-                        self.quick_bar,
-                        text=core_name,
-                        value=core_name,
-                        variable=self.var_quick_zynq_core,
-                        command=self._on_quick_zynq_core,
-                        bg="#F3F7FC",
-                        activebackground="#F3F7FC",
-                        font=(self.font_family, 8),
-                    ).pack(side="left", padx=(0, 6))
+                cmb.pack(side="left", padx=(4, 0))
+                cmb.bind("<<ComboboxSelected>>", self._on_quick_cm_core)
             elif summary.platform == "f2837xs":
                 self.var_quick_cla.set(summary.enable_cla)
                 tk.Checkbutton(
                     self.quick_bar,
-                    text="启用 CLA1 协处理器",
+                    text="CLA1 协处理器",
                     variable=self.var_quick_cla,
                     command=self._on_quick_toggle_cla,
-                    bg="#F3F7FC",
-                    activebackground="#F3F7FC",
+                    bg=self.BG_SUBTLE,
+                    activebackground=self.BG_SUBTLE,
                     font=(self.font_family, 8),
-                ).pack(side="left", padx=(6, 0))
+                ).pack(side="left")
+            elif summary.platform == "zynq7000":
+                self.var_quick_zynq_core.set(summary.zynq_core or "CPU0")
+                for core in ("CPU0", "CPU1"):
+                    tk.Radiobutton(
+                        self.quick_bar,
+                        text=core,
+                        value=core,
+                        variable=self.var_quick_zynq_core,
+                        command=self._on_quick_zynq_core,
+                        bg=self.BG_SUBTLE,
+                        activebackground=self.BG_SUBTLE,
+                        font=(self.font_family, 8),
+                    ).pack(side="left", padx=(2, 0))
         finally:
             self._syncing_quick = False
 
@@ -786,7 +1197,7 @@ class DPCKStudioApp:
         self._apply_summary(summary)
         self._refresh_dynamic_options()
         self.var_status.set(msg)
-        self._append_log(f"快捷配置已更新：{overrides} -> SHA256={summary.config_hash[:12]}")
+        self._append_log(f"配置已更新：{overrides} -> SHA256={summary.config_hash[:12]}")
 
     def _on_quick_toggle_f64(self) -> None:
         val = "y" if self.var_quick_f64.get() else "n"
@@ -814,8 +1225,201 @@ class DPCKStudioApp:
         overrides = {sym: "y", "ENABLE_F64": "y" if sym == "CORTEX_M_M7F_DP" else "n"}
         self._apply_quick_override(overrides, f"已切换 Cortex-M 内核为 {self.var_quick_cm_core.get()}。")
 
+    # ---------------- Right Tabs Refresh Logic ----------------
+
+    def _refresh_examples_tab(self) -> None:
+        summary = self.session.summary
+        platform = summary.platform if summary is not None else self.var_platform.get()
+        self.current_examples = list_examples_for_platform(platform)
+        self.notebook.tab(self.tab_examples, text=f"📦 工程示例 ({len(self.current_examples)})")
+        if self.selected_example_id not in {e.id for e in self.current_examples} and self.current_examples:
+            self.selected_example_id = self.current_examples[0].id
+        self._populate_example_tree()
+
+    def _populate_example_tree(self) -> None:
+        self._syncing_example_list = True
+        try:
+            cat = self.var_ex_category.get()
+            q = self.var_ex_search.get().strip().lower()
+            self.ex_tree.delete(*self.ex_tree.get_children())
+            self.filtered_examples = []
+            for entry in self.current_examples:
+                if cat != "全部" and entry.category != cat:
+                    continue
+                hay = f"{entry.id} {entry.name} {entry.category} {entry.description} {' '.join(entry.required_symbols)}".lower()
+                if q and q not in hay:
+                    continue
+                self.filtered_examples.append(entry)
+                if entry.is_board_ready:
+                    tag = "board"
+                else:
+                    tag = "odd" if len(self.filtered_examples) % 2 else "even"
+                self.ex_tree.insert("", "end", iid=entry.id, values=(entry.category, entry.name), tags=(tag,))
+
+            if self.selected_example_id in {e.id for e in self.filtered_examples}:
+                self.ex_tree.selection_set(self.selected_example_id)
+                self.ex_tree.see(self.selected_example_id)
+            elif self.filtered_examples:
+                first_id = self.filtered_examples[0].id
+                self.selected_example_id = first_id
+                self.ex_tree.selection_set(first_id)
+        finally:
+            self._syncing_example_list = False
+        self._refresh_example_detail()
+
+    def _selected_example(self) -> ExampleEntry | None:
+        if self.var_pure_lib_only.get() or self._current_export_kind() == "generic":
+            return None
+        for entry in self.current_examples:
+            if entry.id == self.selected_example_id:
+                return entry
+        return self.current_examples[0] if self.current_examples else None
+
+    def _refresh_example_detail(self) -> None:
+        self.dep_tree.delete(*self.dep_tree.get_children())
+
+        if self._current_export_kind() == "generic" or self.var_pure_lib_only.get():
+            self.lbl_ex_title.configure(text="仅导出裁剪算法库（无示例主程序）")
+            self.lbl_ex_meta.configure(text="纯库模式 · 按当前 Kconfig 配置导出")
+            self.lbl_ex_desc.configure(
+                text="仅导出当前 Kconfig 选中的头文件、源文件、dpc_autoconf.h 与构建清单，适合直接集成进已有固件工程。"
+            )
+            self.dep_tree.insert("", "end", text="纯库模式", values=("✓ 就绪", "无额外示例依赖"), tags=("ok",))
+            self.lbl_ex_dep_summary.configure(text="✓ 已就绪（自由通过 guiconfig 勾选所需模块）", fg=self.SUCCESS)
+            self.btn_clean_apply_deps.configure(state="disabled")
+            self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
+            return
+
+        example = self._selected_example()
+        if example is None:
+            self.lbl_ex_title.configure(text="没有匹配的示例")
+            self.lbl_ex_meta.configure(text="")
+            self.lbl_ex_desc.configure(text="请尝试清空搜索关键词或切换到「全部」分类。")
+            self.lbl_ex_dep_summary.configure(text="")
+            self.btn_clean_apply_deps.configure(state="disabled")
+            self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
+            return
+
+        self.lbl_ex_title.configure(text=example.name)
+        plats = " · ".join(example.platforms)
+        src_tag = example.board_source or example.app_source or example.host_source or ""
+        self.lbl_ex_meta.configure(text=f"源码: {src_tag}  |  支持: {plats}")
+        self.lbl_ex_desc.configure(text=example.description)
+
+        summary = self.session.summary
+        tree = resolve_full_dependency_tree(example, summary)
+        all_nodes = [n for lyr in ("L3", "L2", "L1", "CLA") for n in tree.get(lyr, [])]
+
+        if not all_nodes:
+            self.dep_tree.insert(
+                "", "end", text="零强制模块依赖", values=("✓ 兼容", "适用于任意 Kconfig 裁剪组合"), tags=("ok",)
+            )
+            self.lbl_ex_dep_summary.configure(text="✓ 零强制依赖，可直接导出或在 guiconfig 中按需添加模块", fg=self.SUCCESS)
+            self.btn_clean_apply_deps.configure(state="normal")
+            self.btn_autofill_deps.configure(state="disabled")
+            self._update_bottom_preview()
+            return
+
+        total_cnt = 0
+        miss_cnt = 0
+        layer_parts: list[str] = []
+        for lyr in ("L3", "L2", "L1", "CLA"):
+            nodes = tree.get(lyr, [])
+            if not nodes:
+                continue
+            ok_in_layer = sum(1 for n in nodes if n.enabled)
+            total_cnt += len(nodes)
+            miss_cnt += len(nodes) - ok_in_layer
+            layer_parts.append(f"{lyr}:{len(nodes)}")
+            grp_id = self.dep_tree.insert(
+                "",
+                "end",
+                text=f"{DEP_LAYER_TITLES.get(lyr, lyr)} ({ok_in_layer}/{len(nodes)})",
+                values=("✓ 齐备" if ok_in_layer == len(nodes) else f"缺 {len(nodes) - ok_in_layer}", ""),
+                open=True,
+                tags=("group",),
+            )
+            for node in nodes:
+                st_txt = "✓ 已启用" if node.enabled else "○ 缺失"
+                if node.direct:
+                    src_note = "直接需求"
+                else:
+                    src_note = "由 " + ",".join(node.required_by[:2]) + " 依赖"
+                brief_short = (node.brief[:26] + "…") if len(node.brief) > 27 else node.brief
+                note_txt = f"{src_note} · {brief_short}" if brief_short else src_note
+                self.dep_tree.insert(
+                    grp_id,
+                    "end",
+                    text=node.symbol,
+                    values=(st_txt, note_txt),
+                    tags=("ok" if node.enabled else "miss",),
+                )
+
+        # Count extra user modules beyond this example's closure
+        req_set = {n.symbol for n in all_nodes}
+        extra_cnt = (
+            sum(1 for m in summary.enabled_modules if m.symbol not in req_set)
+            if summary is not None
+            else 0
+        )
+
+        if miss_cnt == 0:
+            extra_hint = f"（另含您额外选中的 {extra_cnt} 个模块）" if extra_cnt else "（纯净零冗余）"
+            self.lbl_ex_dep_summary.configure(
+                text=f"✓ 全层 {total_cnt} 项依赖已齐备（{' · '.join(layer_parts)}）{extra_hint}",
+                fg=self.SUCCESS,
+            )
+            self.btn_clean_apply_deps.configure(state="normal" if extra_cnt > 0 else "disabled")
+            self.btn_autofill_deps.configure(state="disabled")
+        else:
+            self.lbl_ex_dep_summary.configure(
+                text=f"⚠ 全层共 {total_cnt} 项依赖（{' · '.join(layer_parts)}），当前缺失 {miss_cnt} 项：",
+                fg=self.WARN,
+            )
+            self.btn_clean_apply_deps.configure(state="normal")
+            self.btn_autofill_deps.configure(state="normal")
+        self._update_bottom_preview()
+
+    def _refresh_modules_tab(self) -> None:
+        summary = self.session.summary
+        if summary is None:
+            return
+        self.notebook.tab(self.tab_modules, text=f"📋 已选模块 ({len(summary.enabled_modules)})")
+        q = self.var_mod_search.get().strip().lower()
+        lyr_filter = self.var_mod_layer.get()
+        self.mod_tree.delete(*self.mod_tree.get_children())
+        row_idx = 0
+        for mod in summary.enabled_modules:
+            if lyr_filter != "全部" and mod.layer != lyr_filter:
+                continue
+            hay = f"{mod.symbol} {mod.header} {mod.brief} {mod.category}".lower()
+            if q and q not in hay:
+                continue
+            row_idx += 1
+            tag = "odd" if row_idx % 2 else "even"
+            self.mod_tree.insert("", "end", values=(mod.layer, mod.symbol, mod.dtype, mod.header, mod.brief), tags=(tag,))
+
+    def _refresh_autoconf_tab(self, summary: ConfigSummary) -> None:
+        self.lbl_autoconf_meta.configure(
+            text=f"generated/L0/core/dpc_autoconf.h  |  SHA-256: {summary.config_hash[:16]}..."
+        )
+        text = self.session.read_autoconf_text()
+        self.txt_autoconf.configure(state="normal")
+        self.txt_autoconf.delete("1.0", "end")
+        self.txt_autoconf.insert("1.0", text)
+        self.txt_autoconf.configure(state="disabled")
+
+    # ---------------- Export Dynamic Options ----------------
+
     def _current_export_kind(self) -> str:
         return EXPORT_KIND_BY_LABEL.get(self.var_export_format.get(), "generic")
+
+    def _on_export_format_changed(self) -> None:
+        self._update_final_path_preview()
+        self._refresh_dynamic_options()
+        self._refresh_example_detail()
 
     def _refresh_dynamic_options(self) -> None:
         for child in self.dynamic_frame.winfo_children():
@@ -825,106 +1429,83 @@ class DPCKStudioApp:
         self.dynamic_frame.columnconfigure(1, weight=1)
 
         summary = self.session.summary
-        mismatch_msg = ""
+        mismatch = ""
         if summary is not None:
             if kind == "ccs" and summary.platform != "f2837xs":
-                mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 CCS 工程需在第 1 步切换到 TI F28377S。"
+                mismatch = f"⚠ 当前配置为「{summary.platform_label}」，导出 CCS 需选 TI F28377S。"
             elif kind in ("vitis_ws", "vitis_portable") and summary.platform != "zynq7000":
-                mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 Vitis 工程需在第 1 步切换到 Xilinx Zynq-7000。"
+                mismatch = f"⚠ 当前配置为「{summary.platform_label}」，导出 Vitis 需选 Zynq-7000。"
             elif kind == "stm32_cmake" and summary.platform != "cortex_m":
-                mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 STM32 / Cortex-M 工程需在第 1 步切换到 STM32 / Cortex-M。"
+                mismatch = f"⚠ 当前配置为「{summary.platform_label}」，导出 STM32 需选 Cortex-M。"
             elif kind == "host_cmake" and summary.platform != "host":
-                mismatch_msg = f"⚠ 当前配置为「{summary.platform_label}」，导出 PC CMake 工程需在第 1 步切换到 PC 主机。"
+                mismatch = f"⚠ 当前配置为「{summary.platform_label}」，导出 PC CMake 需选 PC 主机。"
 
-        if mismatch_msg:
+        if mismatch:
             tk.Label(
                 self.dynamic_frame,
-                text=mismatch_msg,
-                bg="#FFF8E6",
+                text=mismatch,
+                bg=self.WARN_SOFT,
                 fg=self.WARN,
                 font=(self.font_family, 8, "bold"),
-                padx=8,
-                pady=4,
                 anchor="w",
-            ).grid(row=99, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+                wraplength=390,
+                justify="left",
+            ).grid(row=99, column=0, columnspan=3, sticky="ew", pady=(4, 0))
 
         if kind == "generic":
-            self.chk_starter.configure(state="disabled")
             tk.Label(
                 self.dynamic_frame,
-                text="将导出干净的 include/（含自动生成的 dpc_autoconf.h）、裁剪后的 src/ 与 port/、源文件清单与导入说明。",
-                bg="#F8FAFD",
+                text="仅导出裁剪后的 include/（含 dpc_autoconf.h）、src/、port/ 与清单。",
+                bg=self.BG_SUBTLE,
                 fg=self.TEXT_MUTED,
                 font=(self.font_family, 8),
                 anchor="w",
+                wraplength=390,
+                justify="left",
             ).grid(row=0, column=0, columnspan=3, sticky="w")
             return
-
-        self.chk_starter.configure(state="normal")
 
         if kind == "ccs":
             ttk.Checkbutton(
                 self.dynamic_frame,
-                text="导出后自动调用本机 TI cl2000 隔离试编译验证（确保 0 警告 0 错误）",
+                text="导出后调用 TI cl2000 隔离试编译验证",
                 variable=self.var_ccs_verify,
-            ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 4))
-
-            tk.Label(self.dynamic_frame, text="TI CGT 目录：", bg="#F8FAFD", fg=self.TEXT_PRIMARY).grid(
+                style="Subtle.TCheckbutton",
+            ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 3))
+            tk.Label(self.dynamic_frame, text="CGT：", bg=self.BG_SUBTLE, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
                 row=1, column=0, sticky="w"
             )
-            ttk.Entry(self.dynamic_frame, textvariable=self.var_ti_cgt).grid(
-                row=1, column=1, sticky="ew", padx=(6, 6)
-            )
-            self._make_secondary_button(self.dynamic_frame, "浏览...", self._on_browse_ti_cgt).grid(
-                row=1, column=2, sticky="e"
-            )
-            hint = (
-                "已自动检测到 TI 编译器，可直接勾选验证。"
-                if self.var_ti_cgt.get()
-                else "未自动检测到 TI C2000 CGT，不影响导出 CCS 工程；如需试编译请手动指定目录。"
-            )
-            tk.Label(self.dynamic_frame, text=hint, bg="#F8FAFD", fg=self.TEXT_MUTED, font=(self.font_family, 8)).grid(
-                row=2, column=1, columnspan=2, sticky="w", padx=(6, 0), pady=(3, 0)
-            )
+            ttk.Entry(self.dynamic_frame, textvariable=self.var_ti_cgt).grid(row=1, column=1, sticky="ew", padx=(4, 4))
+            self._make_secondary_button(self.dynamic_frame, "浏览", self._on_browse_ti_cgt).grid(row=1, column=2, sticky="e")
 
         elif kind == "vitis_ws":
-            tk.Label(self.dynamic_frame, text="硬件 .xsa 文件：", bg="#F8FAFD", fg=self.TEXT_PRIMARY).grid(
+            tk.Label(self.dynamic_frame, text=".xsa：", bg=self.BG_SUBTLE, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
                 row=0, column=0, sticky="w", pady=2
             )
-            ttk.Entry(self.dynamic_frame, textvariable=self.var_xsa_path).grid(
-                row=0, column=1, sticky="ew", padx=(6, 6), pady=2
-            )
-            self._make_secondary_button(self.dynamic_frame, "选择 .xsa...", self._on_browse_xsa).grid(
-                row=0, column=2, sticky="e", pady=2
-            )
+            ttk.Entry(self.dynamic_frame, textvariable=self.var_xsa_path).grid(row=0, column=1, sticky="ew", padx=(4, 4), pady=2)
+            self._make_secondary_button(self.dynamic_frame, "选择", self._on_browse_xsa).grid(row=0, column=2, sticky="e", pady=2)
 
-            tk.Label(self.dynamic_frame, text="Vitis xsct 工具：", bg="#F8FAFD", fg=self.TEXT_PRIMARY).grid(
+            tk.Label(self.dynamic_frame, text="xsct：", bg=self.BG_SUBTLE, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
                 row=1, column=0, sticky="w", pady=2
             )
-            ttk.Entry(self.dynamic_frame, textvariable=self.var_xsct_path).grid(
-                row=1, column=1, sticky="ew", padx=(6, 6), pady=2
-            )
-            self._make_secondary_button(self.dynamic_frame, "浏览...", self._on_browse_xsct).grid(
-                row=1, column=2, sticky="e", pady=2
-            )
+            ttk.Entry(self.dynamic_frame, textvariable=self.var_xsct_path).grid(row=1, column=1, sticky="ew", padx=(4, 4), pady=2)
+            self._make_secondary_button(self.dynamic_frame, "浏览", self._on_browse_xsct).grid(row=1, column=2, sticky="e", pady=2)
 
-            auto_chk = ttk.Checkbutton(
+            ttk.Checkbutton(
                 self.dynamic_frame,
-                text="生成工作空间后自动编译生成 ELF（需勾选上方 main.c 模板）",
+                text="建工后自动编译生成 ELF",
                 variable=self.var_vitis_auto_build,
-            )
-            auto_chk.grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
-            if not self.var_include_starter.get():
-                auto_chk.configure(state="disabled")
+                style="Subtle.TCheckbutton",
+            ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 0))
 
         elif kind == "vitis_portable":
             tk.Label(
                 self.dynamic_frame,
-                text="无需本机安装 Vitis 或准备 .xsa：导出目录包含 src/dpck、main.c、create_vitis_workspace.tcl 及双击版「一键生成Vitis工程.bat」。",
-                bg="#F8FAFD",
+                text="无需本机安装 Vitis：包含 src/dpck、示例 main.c、Tcl 与双击建工脚本。",
+                bg=self.BG_SUBTLE,
                 fg=self.TEXT_MUTED,
                 font=(self.font_family, 8),
-                wraplength=760,
+                wraplength=390,
                 justify="left",
                 anchor="w",
             ).grid(row=0, column=0, columnspan=3, sticky="w")
@@ -932,35 +1513,23 @@ class DPCKStudioApp:
         elif kind == "stm32_cmake":
             ttk.Checkbutton(
                 self.dynamic_frame,
-                text="导出后自动调用本机 arm-none-eabi-gcc + CMake 交叉试编译验证 libdpck.a",
+                text="导出后用 arm-none-eabi-gcc 交叉试编译验证",
                 variable=self.var_stm32_verify,
-            ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 4))
-
-            tk.Label(self.dynamic_frame, text="arm-none-eabi-gcc：", bg="#F8FAFD", fg=self.TEXT_PRIMARY).grid(
+                style="Subtle.TCheckbutton",
+            ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 3))
+            tk.Label(self.dynamic_frame, text="GCC：", bg=self.BG_SUBTLE, fg=self.TEXT_PRIMARY, font=(self.font_family, 8)).grid(
                 row=1, column=0, sticky="w"
             )
-            ttk.Entry(self.dynamic_frame, textvariable=self.var_arm_gcc).grid(
-                row=1, column=1, sticky="ew", padx=(6, 6)
-            )
-            self._make_secondary_button(self.dynamic_frame, "浏览...", self._on_browse_arm_gcc).grid(
-                row=1, column=2, sticky="e"
-            )
-            hint = (
-                "已自动检测到 arm-none-eabi-gcc（含 STM32CubeIDE 内置工具链），可直接勾选交叉验证。"
-                if self.var_arm_gcc.get()
-                else "未自动检测到 arm-none-eabi-gcc，不影响导出工程包（含 CubeIDE UTF-8 配置、CMake、Keil/IAR 清单）。"
-            )
-            tk.Label(self.dynamic_frame, text=hint, bg="#F8FAFD", fg=self.TEXT_MUTED, font=(self.font_family, 8)).grid(
-                row=2, column=1, columnspan=2, sticky="w", padx=(6, 0), pady=(3, 0)
-            )
+            ttk.Entry(self.dynamic_frame, textvariable=self.var_arm_gcc).grid(row=1, column=1, sticky="ew", padx=(4, 4))
+            self._make_secondary_button(self.dynamic_frame, "浏览", self._on_browse_arm_gcc).grid(row=1, column=2, sticky="e")
 
         elif kind == "host_cmake":
             cmake_found = detect_cmake() is not None
             ttk.Checkbutton(
                 self.dynamic_frame,
-                text="导出后自动使用本机 CMake 试编译并运行验证"
-                + ("（已检测到 CMake）" if cmake_found else "（未检测到 CMake）"),
+                text="导出后自动 CMake 试编译并运行验证" + ("（已检测到 CMake）" if cmake_found else "（未检测到 CMake）"),
                 variable=self.var_host_verify,
+                style="Subtle.TCheckbutton",
             ).grid(row=0, column=0, columnspan=3, sticky="w")
 
     def _compute_export_dest(self, parent_str: str, proj_name: str, kind: str) -> Path:
@@ -974,32 +1543,42 @@ class DPCKStudioApp:
         name = self.var_project_name.get().strip() or "<工程名>"
         kind = self._current_export_kind()
         preview = str(self._compute_export_dest(parent, name, kind))
-        if kind == "vitis_ws":
-            self.var_final_path_preview.set(f"最终 Vitis 工作空间路径：{preview}（打开 Vitis 请选此目录，而非内部子目录）")
-        else:
-            self.var_final_path_preview.set(f"最终导出路径：{preview}")
+        self.var_final_path_preview.set(f"输出目录：{preview}")
+
+    # ---------------- Busy State & Logging ----------------
 
     def _set_busy(self, busy: bool, status_msg: str) -> None:
         self.busy = busy
         state = "disabled" if busy else "normal"
-        readonly_state = "disabled" if busy else "readonly"
+        ro = "disabled" if busy else "readonly"
 
         for btn in self.platform_buttons.values():
-            btn.configure(state=state)
-        self.combo_preset.configure(state=readonly_state)
-        self.combo_format.configure(state=readonly_state)
+            btn.configure(state="disabled" if busy else "normal")
+        if not busy:
+            self._style_platform_buttons(self.var_platform.get())
+
+        self.combo_format.configure(state=ro)
         for widget in (
+            self.btn_mode_create,
+            self.btn_mode_update,
+            self.btn_clear_cfg,
             self.btn_import_cfg,
             self.btn_guiconfig,
             self.btn_save_def,
-            self.btn_reset_tpl,
-            self.btn_view_mods,
             self.btn_browse_out,
-            self.btn_export,
+            self.btn_browse_upd,
+            self.btn_load_existing,
+            self.btn_primary_action,
             self.entry_project_name,
             self.entry_export_parent,
+            self.entry_update_dir,
         ):
             widget.configure(state=state)
+        if busy:
+            self.btn_clean_apply_deps.configure(state="disabled")
+            self.btn_autofill_deps.configure(state="disabled")
+        else:
+            self._refresh_example_detail()
 
         self.var_status.set(status_msg)
         if busy:
@@ -1013,50 +1592,92 @@ class DPCKStudioApp:
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
-    def _toggle_log_panel(self, force_show: bool | None = None) -> None:
-        want_show = (not self._log_visible) if force_show is None else force_show
-        if want_show == self._log_visible:
-            return
-        self._log_visible = want_show
-        if want_show:
-            self.log_container.pack(fill="both", expand=True)
-            self.btn_toggle_log.configure(text="▾ 隐藏详细日志")
-        else:
-            self.log_container.pack_forget()
-            self.btn_toggle_log.configure(text="▸ 展开详细日志")
+    def _on_clear_log(self) -> None:
+        self.log_text.configure(state="normal")
+        self.log_text.delete("1.0", "end")
+        self.log_text.configure(state="disabled")
 
     # ---------------- Event Handlers ----------------
 
     def _on_platform_click(self, platform: str) -> None:
         if self.busy:
             return
+        if self.mode == "update" and self.loaded_existing is not None:
+            return
         self._select_platform(platform, load_default=True)
-        self.var_status.set(f"已切换到 {platform} 推荐模板，可直接导出或打开 guiconfig 精细裁剪。")
+        self.var_status.set(f"已切换目标平台：{platform}（已重置为干净基线，请选右侧示例或打开 guiconfig 配置）。")
 
-    def _on_preset_selected(self, _event=None) -> None:
+    def _on_clear_config(self) -> None:
         if self.busy:
             return
-        label = self.var_preset.get()
-        for preset in self.current_presets:
-            if preset.display_label == label:
-                self.var_preset_desc.set(preset.description)
-                self._load_config_into_session(preset.path)
-                self.var_status.set(f"已加载预设：{preset.name}")
-                return
+        platform = self.var_platform.get()
+        summary = self.session.reset_to_clean_platform(platform, preserve_platform_opts=True)
+        self._apply_summary(summary)
+        self._append_log(f"已清空配置：保留平台 {summary.platform_label}，全部算法模块已清零（SHA256={summary.config_hash[:12]}）")
+        self.var_status.set("已清空全部已选算法模块（0 模块）。现在可在右侧选示例或打开 guiconfig 重新勾选。")
+
+    def _on_select_category(self, category: str) -> None:
+        self.var_ex_category.set(category)
+        self._style_category_buttons()
+        self._populate_example_tree()
+
+    def _on_example_tree_select(self, _event=None) -> None:
+        if self._syncing_example_list:
+            return
+        sel = self.ex_tree.selection()
+        if not sel:
+            return
+        self.selected_example_id = sel[0]
+        if self.var_pure_lib_only.get():
+            self.var_pure_lib_only.set(False)
+        self._refresh_example_detail()
+
+    def _on_pure_lib_toggled(self) -> None:
+        self._refresh_example_detail()
+
+    def _on_clean_apply_example_deps(self) -> None:
+        if self.busy:
+            return
+        example = self._selected_example()
+        if example is None:
+            return
+        platform = self.var_platform.get()
+        try:
+            summary = self.session.apply_clean_example_config(platform, example.required_symbols)
+        except Exception as exc:
+            messagebox.showerror("应用示例配置失败", str(exc))
+            return
+        self._apply_summary(summary)
+        self._append_log(
+            f"已按示例「{example.id}」生成纯净配置：L3:{summary.layer_counts.get('L3', 0)} "
+            f"L2:{summary.layer_counts.get('L2', 0)} L1:{summary.layer_counts.get('L1', 0)} "
+            f"({len(summary.cpu_sources)} 个 .c)"
+        )
+        self.var_status.set(f"已清空冗余并仅启用「{example.name}」所需全层依赖！可继续打开 guiconfig 增删或直接导出。")
+
+    def _on_autofill_example_deps(self) -> None:
+        if self.busy:
+            return
+        example = self._selected_example()
+        if example is None:
+            return
+        self._apply_quick_override(
+            compute_dependency_overrides(example),
+            f"已补齐示例「{example.id}」缺失的全层依赖模块（已保留您原有模块）。",
+        )
 
     def _on_project_name_typed(self, _event=None) -> None:
         self._custom_project_name = True
 
     def _on_project_name_changed(self) -> None:
         self._update_final_path_preview()
-        raw = self.var_project_name.get()
         try:
-            sanitize_project_name(raw)
-            self.var_project_name_hint.set("✓ 名称有效")
+            sanitize_project_name(self.var_project_name.get())
+            self.var_project_name_hint.set("✓ 有效")
             if hasattr(self, "lbl_project_name_hint"):
                 self.lbl_project_name_hint.configure(fg=self.SUCCESS)
-        except ValueError as exc:
-            self.var_project_name_hint.set(f"✕ {exc}")
+        except ValueError:
+            self.var_project_name_hint.set("✕ 仅限英文/数字/_/-")
             if hasattr(self, "lbl_project_name_hint"):
                 self.lbl_project_name_hint.configure(fg=self.DANGER)
 
@@ -1070,10 +1691,8 @@ class DPCKStudioApp:
         )
         if not chosen:
             return
-        path = Path(chosen)
-        self._load_config_into_session(path)
-        self.var_preset_desc.set(f"当前已导入外部配置：{path}")
-        self.var_status.set(f"已导入外部配置：{path.name}")
+        self._load_config_into_session(Path(chosen))
+        self.var_status.set(f"已导入外部配置：{Path(chosen).name}")
 
     def _on_save_defconfig(self) -> None:
         if self.busy:
@@ -1093,16 +1712,10 @@ class DPCKStudioApp:
         except Exception as exc:
             messagebox.showerror("保存失败", str(exc))
 
-    def _on_reset_preset(self) -> None:
-        if self.busy or self.session.seed_path is None:
-            return
-        self._load_config_into_session(self.session.seed_path)
-        self.var_status.set(f"已重置为模板：{self.session.seed_path.name}")
-
     def _on_launch_guiconfig(self) -> None:
         if self.busy:
             return
-        self._set_busy(True, "已弹出图形化配置窗口 (guiconfig)，请勾选完成后点 Save 并关闭窗口...")
+        self._set_busy(True, "已弹出 Kconfig guiconfig 窗口，勾选保存并关闭后本工作台将自动同步...")
         self._append_log("正在启动官方 Kconfig guiconfig 窗口...")
 
         def worker() -> None:
@@ -1120,6 +1733,61 @@ class DPCKStudioApp:
         if chosen:
             self.var_export_parent.set(chosen)
 
+    def _on_browse_update_dir(self) -> None:
+        initial = self.var_update_dir.get().strip() or self.var_export_parent.get().strip() or str(ROOT / "build")
+        chosen = filedialog.askdirectory(title="选择之前通过 DPCK Studio 导出的工程根目录", initialdir=initial)
+        if chosen:
+            self.var_update_dir.set(chosen)
+            self._try_inspect_update_dir(auto_load=True)
+
+    def _on_load_existing_project(self) -> None:
+        self._try_inspect_update_dir(auto_load=True, show_error=True)
+
+    def _try_inspect_update_dir(self, *, auto_load: bool, show_error: bool = False) -> None:
+        raw = self.var_update_dir.get().strip()
+        if not raw:
+            if show_error:
+                messagebox.showwarning("请选择目录", "请先选择需要更新的已有 DPCK 工程目录。")
+            return
+        try:
+            info = inspect_existing_project(Path(raw))
+        except Exception as exc:
+            self.loaded_existing = None
+            self.lbl_plat_lock.pack_forget()
+            self.upd_info_box.configure(
+                text=f"⚠ 未识别为 DPCK 导出工程：\n{exc}",
+                bg=self.WARN_SOFT,
+                highlightbackground="#F5D08A",
+            )
+            if show_error:
+                messagebox.showerror("无法识别已有工程", str(exc))
+            return
+
+        self.loaded_existing = info
+        if auto_load:
+            self._load_config_into_session(info.dotconfig_path)
+        self._style_platform_buttons(info.platform)
+        self.lbl_plat_lock.configure(text=f"🔒 已锁定为已有工程平台 ({info.platform})，防止跨芯片误覆盖")
+        self.lbl_plat_lock.pack(fill="x", pady=(0, 6))
+
+        preserved_txt = (
+            ", ".join(info.preserved_user_files[:4])
+            + (f" 等 {len(info.preserved_user_files)} 个文件" if len(info.preserved_user_files) > 4 else "")
+            if info.preserved_user_files
+            else "无独立 src/ 文件（纯库模式）"
+        )
+        self.upd_info_box.configure(
+            text=(
+                f"✓ 已识别工程：{info.project_name}  ({EXPORT_LABEL_BY_KIND.get(info.export_kind, info.export_kind)})\n"
+                f"• 原配置哈希：{info.config_hash[:12] or '旧版导出（更新后自动写入元数据）'}\n"
+                f"• 保护区（绝不覆盖）：{preserved_txt}\n"
+                f"→ 现在可在上方打开 guiconfig 修改模块，然后点击右下角「无损更新工程」。"
+            ),
+            bg=self.SUCCESS_SOFT,
+            highlightbackground="#B7E4C7",
+        )
+        self.var_status.set(f"已加载已有工程「{info.project_name}」原配置，修改模块后点击「无损更新工程」。")
+
     def _on_browse_xsa(self) -> None:
         initial = str(Path(self.var_xsa_path.get()).parent) if self.var_xsa_path.get().strip() else str(ROOT)
         chosen = filedialog.askopenfilename(
@@ -1133,7 +1801,7 @@ class DPCKStudioApp:
     def _on_browse_xsct(self) -> None:
         initial = str(Path(self.var_xsct_path.get()).parent) if self.var_xsct_path.get().strip() else "D:\\Xilinx"
         chosen = filedialog.askopenfilename(
-            title="选择 Vitis 的 xsct.bat（通常在 Vitis/<版本>/bin/xsct.bat）",
+            title="选择 Vitis 的 xsct.bat",
             initialdir=initial,
             filetypes=[("XSCT 脚本工具", "xsct.bat xsct"), ("所有文件", "*.*")],
         )
@@ -1142,10 +1810,7 @@ class DPCKStudioApp:
 
     def _on_browse_ti_cgt(self) -> None:
         initial = self.var_ti_cgt.get().strip() or "C:\\ti"
-        chosen = filedialog.askdirectory(
-            title="选择 TI C2000 编译器根目录（含 bin/cl2000.exe）",
-            initialdir=initial,
-        )
+        chosen = filedialog.askdirectory(title="选择 TI C2000 编译器根目录（含 bin/cl2000.exe）", initialdir=initial)
         if chosen:
             self.var_ti_cgt.set(chosen)
 
@@ -1159,27 +1824,76 @@ class DPCKStudioApp:
         if chosen:
             self.var_arm_gcc.set(chosen)
 
-    def _on_export_click(self) -> None:
+    def _on_copy_includes(self) -> None:
+        summary = self.session.summary
+        if summary is None:
+            return
+        incs = [f'#include "{m.header}"' for m in summary.enabled_modules if m.header]
+        text = '#include "dpck.h"\n\n/* 或者按需单独包含以下已选头文件： */\n' + "\n".join(incs) + "\n"
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.var_status.set(f"已复制 {len(incs)} 个已选模块头文件 #include 清单到剪贴板。")
+
+    def _on_copy_autoconf(self) -> None:
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.session.read_autoconf_text())
+        self.var_status.set("已复制 dpc_autoconf.h 全部内容到剪贴板。")
+
+    # ---------------- Primary Action (Create Export / Lossless Update) ----------------
+
+    def _on_primary_action_click(self) -> None:
         if self.busy:
             return
+        if self.mode == "update":
+            self._execute_update_project()
+        else:
+            self._execute_create_export()
+
+    def _execute_create_export(self) -> None:
         parent_str = self.var_export_parent.get().strip()
         proj_name = self.var_project_name.get().strip()
         if not parent_str:
             messagebox.showwarning("请填写保存位置", "请先选择一个工程保存位置。")
             return
         if not proj_name:
-            messagebox.showwarning("请填写工程名称", "请先填写工程名称（例如 dpck_f28377s_app）。")
+            messagebox.showwarning("请填写工程名称", "请先填写工程名称。")
             return
 
         kind = self._current_export_kind()
+        selected_example = self._selected_example()
+        example_id = selected_example.id if selected_example is not None else NO_STARTER_ID
+        if selected_example is not None and self.session.summary is not None:
+            missing = missing_symbols(selected_example, self.session.summary)
+            if missing:
+                confirm_deps = messagebox.askyesno(
+                    "自动补齐示例依赖模块",
+                    f"所选示例「{selected_example.name}」依赖以下尚未启用的模块：\n"
+                    f"  {', '.join(missing)}\n\n"
+                    "是否自动勾选这些模块并继续导出工程？",
+                )
+                if not confirm_deps:
+                    return
+                self._apply_quick_override(
+                    compute_dependency_overrides(selected_example),
+                    f"已自动勾选示例「{selected_example.id}」所需依赖模块。",
+                )
+
         dest = self._compute_export_dest(parent_str, proj_name, kind)
         overwrite = self.var_overwrite.get()
         if dest.exists() and not overwrite:
-            confirm = messagebox.askyesno(
-                "目标目录已存在",
-                f"目录已存在：\n{dest}\n\n是否清空并覆盖该目录？",
+            # Smart hint: if dest is an existing DPCK project, remind user about Lossless Update!
+            try:
+                inspect_existing_project(dest)
+                is_dpck_proj = True
+            except Exception:
+                is_dpck_proj = False
+            extra_hint = (
+                "\n\n提示：检测到这是一个已有 DPCK 工程！如需保留您改过的 src/ 业务代码，"
+                "建议点「否」并切换到顶部「🔄 无损更新已有工程」模式。"
+                if is_dpck_proj
+                else ""
             )
-            if not confirm:
+            if not messagebox.askyesno("目标目录已存在", f"目录已存在：\n{dest}\n\n是否清空并覆盖该目录？{extra_hint}"):
                 return
             overwrite = True
 
@@ -1197,7 +1911,8 @@ class DPCKStudioApp:
             export_kind=kind,
             project_name=proj_name,
             output_dir=dest,
-            include_starter=self.var_include_starter.get(),
+            include_starter=(selected_example is not None),
+            example_id=example_id,
             overwrite=overwrite,
             verify_build=verify_build,
             xsa_path=Path(self.var_xsa_path.get().strip()) if self.var_xsa_path.get().strip() else None,
@@ -1208,20 +1923,50 @@ class DPCKStudioApp:
         )
 
         self._persist_preferences()
-        if kind == "vitis_ws" or verify_build:
-            self._toggle_log_panel(force_show=True)
-
+        self.notebook.select(self.tab_log)
         self._set_busy(True, f"正在导出工程「{proj_name}」，请稍候...")
-        self._append_log("------------------------------------------------------------")
+        self._append_log("============================================================")
 
         def worker() -> None:
             try:
-                res = export_project(
+                res = export_project(self.session, request, log=lambda line: self.events.put(("log", line)))
+                self.events.put(("export_ok", res))
+            except Exception as exc:
+                self.events.put(("export_err", str(exc)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _execute_update_project(self) -> None:
+        raw_dir = self.var_update_dir.get().strip()
+        if not raw_dir:
+            messagebox.showwarning("请选择工程目录", "请先选择需要无损更新的已有 DPCK 工程目录。")
+            return
+        if self.loaded_existing is None:
+            self._try_inspect_update_dir(auto_load=False, show_error=True)
+            if self.loaded_existing is None:
+                return
+
+        proj_dir = Path(raw_dir).resolve()
+        verify = self.var_update_verify.get()
+        cgt = Path(self.var_ti_cgt.get().strip()) if self.var_ti_cgt.get().strip() else None
+        arm_gcc = Path(self.var_arm_gcc.get().strip()) if self.var_arm_gcc.get().strip() else None
+
+        self._persist_preferences()
+        self.notebook.select(self.tab_log)
+        self._set_busy(True, f"正在无损更新工程「{self.loaded_existing.project_name}」...")
+        self._append_log("============================================================")
+
+        def worker() -> None:
+            try:
+                res = update_existing_project(
                     self.session,
-                    request,
+                    proj_dir,
+                    verify_build=verify,
+                    ti_cgt_root=cgt,
+                    arm_gcc_path=arm_gcc,
                     log=lambda line: self.events.put(("log", line)),
                 )
-                self.events.put(("export_ok", res))
+                self.events.put(("update_ok", res))
             except Exception as exc:
                 self.events.put(("export_err", str(exc)))
 
@@ -1235,94 +1980,35 @@ class DPCKStudioApp:
                     self._append_log(payload)
                 elif kind == "guiconfig_ok":
                     self._apply_summary(payload)
-                    self._set_busy(False, "配置已同步更新！现在可以点击「一键导出工程」。")
+                    self._set_busy(False, "Kconfig 配置已同步！右侧模块清单与 autoconf.h 已实时更新。")
                     self._append_log(f"guiconfig 配置已回读：哈希 {payload.config_hash[:12]}")
                 elif kind == "guiconfig_err":
                     self._set_busy(False, "图形化配置窗口异常退出，请查看日志。")
-                    self._toggle_log_panel(force_show=True)
+                    self.notebook.select(self.tab_log)
                     self._append_log(payload)
                     messagebox.showerror("配置窗口异常", payload)
                 elif kind == "export_ok":
                     self.last_export_dir = payload.output_dir
+                    self.var_update_dir.set(str(payload.output_dir))
                     self._persist_preferences()
                     self._set_busy(False, f"导出成功：{payload.output_dir}")
                     self._show_export_success_dialog(payload)
+                elif kind == "update_ok":
+                    self.last_export_dir = payload.project_dir
+                    self._persist_preferences()
+                    self._try_inspect_update_dir(auto_load=False)
+                    self._set_busy(False, f"无损更新成功：{payload.project_dir}")
+                    self._show_update_success_dialog(payload)
                 elif kind == "export_err":
-                    self._set_busy(False, "导出未完成，请查看错误提示。")
-                    self._toggle_log_panel(force_show=True)
+                    self._set_busy(False, "操作未完成，请查看构建日志。")
+                    self.notebook.select(self.tab_log)
                     self._append_log("ERROR: " + payload)
-                    messagebox.showerror("导出失败", payload)
+                    messagebox.showerror("操作失败", payload)
         except queue.Empty:
             pass
         self.root.after(80, self._poll_events)
 
     # ---------------- Helper Dialogs ----------------
-
-    def _on_show_modules_dialog(self) -> None:
-        summary = self.session.summary
-        if summary is None:
-            return
-        dlg = tk.Toplevel(self.root)
-        dlg.title(f"已选模块清单（共 {len(summary.enabled_modules)} 项）")
-        dlg.geometry("760x480")
-        dlg.configure(bg=self.BG_MAIN)
-        dlg.transient(self.root)
-
-        top = tk.Frame(dlg, bg=self.BG_MAIN, padx=12, pady=10)
-        top.pack(fill="x")
-        tk.Label(top, text="搜索过滤：", bg=self.BG_MAIN).pack(side="left")
-        search_var = tk.StringVar()
-        ttk.Entry(top, textvariable=search_var, width=32).pack(side="left", padx=(4, 12))
-
-        layer_var = tk.StringVar(value="全部")
-        for lyr in ("全部", "L1", "L2", "L3", "CLA"):
-            ttk.Radiobutton(top, text=lyr, value=lyr, variable=layer_var).pack(side="left", padx=4)
-
-        def copy_includes() -> None:
-            incs = [f'#include "{m.header}"' for m in summary.enabled_modules if m.header]
-            text = '#include "dpck.h"\n\n/* 或者按需单独包含以下已选头文件： */\n' + "\n".join(incs) + "\n"
-            dlg.clipboard_clear()
-            dlg.clipboard_append(text)
-            messagebox.showinfo("已复制", f"已复制 {len(incs)} 个模块头文件 #include 清单到剪贴板。", parent=dlg)
-
-        self._make_secondary_button(top, "📋 复制 #include", copy_includes).pack(side="right")
-
-        frame = tk.Frame(dlg, bg=self.BG_MAIN, padx=12, pady=(0, 12))
-        frame.pack(fill="both", expand=True)
-
-        cols = ("layer", "symbol", "dtype", "header", "brief")
-        tree = ttk.Treeview(frame, columns=cols, show="headings")
-        tree.heading("layer", text="层级")
-        tree.heading("symbol", text="Kconfig 符号")
-        tree.heading("dtype", text="精度")
-        tree.heading("header", text="头文件")
-        tree.heading("brief", text="功能说明")
-        tree.column("layer", width=55, anchor="center")
-        tree.column("symbol", width=165)
-        tree.column("dtype", width=65, anchor="center")
-        tree.column("header", width=215)
-        tree.column("brief", width=230)
-
-        ysb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
-        tree.configure(yscrollcommand=ysb.set)
-        tree.pack(side="left", fill="both", expand=True)
-        ysb.pack(side="right", fill="y")
-
-        def refresh(*_) -> None:
-            q = search_var.get().strip().lower()
-            lyr_filter = layer_var.get()
-            tree.delete(*tree.get_children())
-            for mod in summary.enabled_modules:
-                if lyr_filter != "全部" and mod.layer != lyr_filter:
-                    continue
-                hay = f"{mod.symbol} {mod.header} {mod.brief} {mod.category}".lower()
-                if q and q not in hay:
-                    continue
-                tree.insert("", "end", values=(mod.layer, mod.symbol, mod.dtype, mod.header, mod.brief))
-
-        search_var.trace_add("write", refresh)
-        layer_var.trace_add("write", refresh)
-        refresh()
 
     def _show_export_success_dialog(self, result: ExportResult) -> None:
         dlg = tk.Toplevel(self.root)
@@ -1336,19 +2022,14 @@ class DPCKStudioApp:
         wrap.pack(fill="both", expand=True)
 
         tk.Label(
-            wrap,
-            text="✓  工程导出成功！",
-            bg=self.BG_CARD,
-            fg=self.SUCCESS,
-            font=(self.font_family, 13, "bold"),
-            anchor="w",
+            wrap, text="✓  工程导出成功！", bg=self.BG_CARD, fg=self.SUCCESS, font=(self.font_family, 13, "bold"), anchor="w"
         ).pack(fill="x")
 
         info_lines = [
             f"工程名称：{result.project_name}",
             f"导出目录：{result.output_dir}",
-            f"包含文件：{result.cpu_source_count} 个 CPU 源文件，{result.cla_source_count} 个 CLA 源文件，{result.header_count} 个头文件",
-            "已自动在导出目录内生成《如何打开本工程.txt》。",
+            f"包含文件：{result.cpu_source_count} CPU 源文件，{result.cla_source_count} CLA 源文件，{result.header_count} 头文件",
+            "后续如修改 Kconfig 配置，可直接切到「🔄 无损更新已有工程」保留业务代码原地更新。",
         ]
         if result.verify_detail:
             info_lines.append(f"验证结果：{result.verify_detail}")
@@ -1356,7 +2037,7 @@ class DPCKStudioApp:
         tk.Label(
             wrap,
             text="\n".join(info_lines),
-            bg="#F5F9F6",
+            bg=self.SUCCESS_SOFT,
             fg=self.TEXT_PRIMARY,
             font=(self.font_family, 9),
             justify="left",
@@ -1368,136 +2049,98 @@ class DPCKStudioApp:
 
         btn_row = tk.Frame(wrap, bg=self.BG_CARD)
         btn_row.pack(fill="x", side="bottom")
+        self._make_primary_button(btn_row, "📂 打开导出文件夹", lambda: _open_in_file_manager(result.output_dir), pady=6).pack(
+            side="left", padx=(0, 8)
+        )
+        self._make_secondary_button(btn_row, "📖 打开导入说明", lambda: _open_in_file_manager(result.guide_path), pady=6).pack(
+            side="left", padx=(0, 8)
+        )
+        self._make_secondary_button(btn_row, "完成", dlg.destroy, pady=6).pack(side="right")
 
-        if result.export_kind == "vitis_ws" and result.vitis_exe is not None:
-            def _launch_vitis() -> None:
-                if sys.platform == "win32":
-                    subprocess.Popen(
-                        ["cmd", "/c", "call", str(result.vitis_exe), "-workspace", str(result.output_dir)],
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                    )
-                else:
-                    subprocess.Popen([str(result.vitis_exe), "-workspace", str(result.output_dir)])
-
-            self._make_primary_button(
-                btn_row,
-                "🚀  直接在 Vitis 中打开",
-                _launch_vitis,
-                font_size=9,
-                pady=7,
-            ).pack(side="left", padx=(0, 8))
-            self._make_secondary_button(
-                btn_row,
-                "📂  打开目录",
-                lambda: _open_in_file_manager(result.output_dir),
-            ).pack(side="left", padx=(0, 8))
-        else:
-            self._make_primary_button(
-                btn_row,
-                "📂  打开导出文件夹",
-                lambda: _open_in_file_manager(result.output_dir),
-                font_size=9,
-                pady=7,
-            ).pack(side="left", padx=(0, 8))
-
-        self._make_secondary_button(
-            btn_row,
-            "📖  查看如何导入 IDE",
-            lambda: self._show_guide_viewer(result.guide_text),
-        ).pack(side="left", padx=(0, 8))
-
-        self._make_secondary_button(btn_row, "完成", dlg.destroy).pack(side="right")
-
-    def _show_guide_viewer(self, guide_text: str) -> None:
+    def _show_update_success_dialog(self, result: UpdateResult) -> None:
         dlg = tk.Toplevel(self.root)
-        dlg.title("如何打开与导入本工程")
-        dlg.geometry("680x440")
+        dlg.title("工程无损更新成功")
+        dlg.geometry("620x380")
+        dlg.configure(bg=self.BG_CARD)
         dlg.transient(self.root)
-        txt = scrolledtext.ScrolledText(dlg, font=(self.font_family, 9), padx=12, pady=10, wrap="word")
-        txt.pack(fill="both", expand=True)
-        txt.insert("1.0", guide_text)
+        dlg.grab_set()
+
+        wrap = tk.Frame(dlg, bg=self.BG_CARD, padx=20, pady=16)
+        wrap.pack(fill="both", expand=True)
+
+        tk.Label(
+            wrap,
+            text="✓  工程无损更新完成（用户业务代码 0 改动）",
+            bg=self.BG_CARD,
+            fg=self.SUCCESS,
+            font=(self.font_family, 12, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+
+        diff_lines = [
+            f"工程目录：{result.project_dir}",
+            f"配置哈希：{result.old_config_hash[:12] or '-'}  →  {result.new_config_hash[:12]}",
+            f"源文件变更：+{len(result.added_sources)} 新增  /  -{len(result.removed_sources)} 移除"
+            f"（当前共 {result.cpu_source_count} CPU + {result.cla_source_count} CLA 源文件）",
+            f"已更新文件：{', '.join(result.updated_files)}",
+            f"已完整保留用户文件（{len(result.preserved_user_files)} 个）："
+            + (", ".join(result.preserved_user_files[:6]) if result.preserved_user_files else "无"),
+        ]
+        if result.added_sources:
+            diff_lines.append("新增：" + ", ".join(Path(s).name for s in result.added_sources[:8]))
+        if result.removed_sources:
+            diff_lines.append("移除：" + ", ".join(Path(s).name for s in result.removed_sources[:8]))
+        if result.verify_detail:
+            diff_lines.append(f"试编译验证：{result.verify_detail}")
+
+        txt = scrolledtext.ScrolledText(wrap, height=11, font=("Consolas", 9), bg=self.SUCCESS_SOFT, relief="solid", bd=1)
+        txt.pack(fill="both", expand=True, pady=(10, 12))
+        txt.insert("1.0", "\n".join(diff_lines))
         txt.configure(state="disabled")
 
+        btn_row = tk.Frame(wrap, bg=self.BG_CARD)
+        btn_row.pack(fill="x", side="bottom")
+        self._make_primary_button(
+            btn_row, "📂 打开工程目录", lambda: _open_in_file_manager(result.project_dir), bg=self.SUCCESS, hover=self.SUCCESS_HOVER, pady=6
+        ).pack(side="left", padx=(0, 8))
+        self._make_secondary_button(btn_row, "完成", dlg.destroy, pady=6).pack(side="right")
+
     def _on_show_toolchain_dialog(self) -> None:
-        rows = detect_environment_report()
         dlg = tk.Toplevel(self.root)
-        dlg.title("本机工具链检测")
-        dlg.geometry("680x280")
+        dlg.title("本机工具链自动检测")
+        dlg.geometry("680x270")
         dlg.configure(bg=self.BG_CARD)
         dlg.transient(self.root)
 
         wrap = tk.Frame(dlg, bg=self.BG_CARD, padx=16, pady=14)
         wrap.pack(fill="both", expand=True)
         tk.Label(
-            wrap,
-            text="本机编译器与 IDE 工具链自动扫描结果（未检测到不影响源码包导出）",
-            bg=self.BG_CARD,
-            fg=self.TEXT_PRIMARY,
-            font=(self.font_family, 10, "bold"),
-            anchor="w",
+            wrap, text="DPCK Studio 本机工具链环境检测", bg=self.BG_CARD, fg=self.TEXT_PRIMARY, font=(self.font_family, 11, "bold"), anchor="w"
         ).pack(fill="x", pady=(0, 10))
 
-        for name, detail, ok in rows:
-            row = tk.Frame(wrap, bg="#F8FAFD", highlightbackground="#E1E8F2", highlightthickness=1, padx=10, pady=6)
-            row.pack(fill="x", pady=(0, 6))
+        for name, detail, ok in detect_environment_report():
+            row = tk.Frame(wrap, bg=self.BG_SUBTLE, padx=10, pady=7)
+            row.pack(fill="x", pady=3)
             tk.Label(
-                row,
-                text="● 已就绪" if ok else "○ 未发现",
-                bg="#F8FAFD",
-                fg=self.SUCCESS if ok else self.TEXT_MUTED,
-                font=(self.font_family, 8, "bold"),
-                width=9,
-                anchor="w",
+                row, text="✓" if ok else "○", bg=self.BG_SUBTLE, fg=self.SUCCESS if ok else self.TEXT_MUTED, font=(self.font_family, 10, "bold"), width=2
             ).pack(side="left")
-            tk.Label(
-                row,
-                text=name,
-                bg="#F8FAFD",
-                fg=self.TEXT_PRIMARY,
-                font=(self.font_family, 9, "bold"),
-                width=26,
-                anchor="w",
-            ).pack(side="left")
-            tk.Label(
-                row,
-                text=detail,
-                bg="#F8FAFD",
-                fg=self.TEXT_MUTED,
-                font=("Consolas" if ok else self.font_family, 8),
-                anchor="w",
-            ).pack(side="left", fill="x", expand=True)
+            tk.Label(row, text=name, bg=self.BG_SUBTLE, fg=self.TEXT_PRIMARY, font=(self.font_family, 9, "bold"), width=30, anchor="w").pack(
+                side="left"
+            )
+            tk.Label(row, text=detail, bg=self.BG_SUBTLE, fg=self.TEXT_MUTED, font=(self.font_family, 8), anchor="w").pack(
+                side="left", fill="x", expand=True
+            )
 
-    def _on_show_autoconf_dialog(self) -> None:
-        text = self.session.read_autoconf_text()
-        dlg = tk.Toplevel(self.root)
-        dlg.title("当前生成的 L0/core/dpc_autoconf.h 预览")
-        dlg.geometry("720x500")
-        dlg.transient(self.root)
-
-        top = tk.Frame(dlg, bg=self.BG_MAIN, padx=10, pady=6)
-        top.pack(fill="x")
-        tk.Label(top, text="以下内容将在导出工程时自动写入 dpck/include/L0/core/dpc_autoconf.h", bg=self.BG_MAIN, fg=self.TEXT_MUTED).pack(side="left")
-
-        def copy_all() -> None:
-            dlg.clipboard_clear()
-            dlg.clipboard_append(text)
-            messagebox.showinfo("已复制", "已复制 dpc_autoconf.h 全文到剪贴板。", parent=dlg)
-
-        self._make_secondary_button(top, "📋 复制全文", copy_all).pack(side="right")
-
-        box = scrolledtext.ScrolledText(dlg, font=("Consolas", 9), padx=10, pady=8, wrap="none")
-        box.pack(fill="both", expand=True)
-        box.insert("1.0", text)
-        box.configure(state="disabled")
+        self._make_secondary_button(wrap, "关闭", dlg.destroy).pack(side="right", pady=(10, 0))
 
     def _on_open_last_export(self) -> None:
-        if self.last_export_dir is not None and self.last_export_dir.exists():
-            _open_in_file_manager(self.last_export_dir)
-        else:
-            messagebox.showinfo("暂无记录", "尚未导出过工程，或上次导出目录已不存在。")
+        if self.last_export_dir is None or not self.last_export_dir.exists():
+            messagebox.showinfo("暂无记录", "当前还没有导出记录，请先导出一个工程。")
+            return
+        _open_in_file_manager(self.last_export_dir)
 
     def _persist_preferences(self) -> None:
-        self.prefs.update(
+        save_preferences(
             {
                 "last_platform": self.var_platform.get(),
                 "export_parent_dir": self.var_export_parent.get().strip(),
@@ -1508,16 +2151,16 @@ class DPCKStudioApp:
                 "last_export_dir": str(self.last_export_dir) if self.last_export_dir else "",
             }
         )
-        save_preferences(self.prefs)
 
     def _on_close(self) -> None:
+        if self.busy and not messagebox.askyesno("任务仍在运行", "当前有配置或导出任务正在运行，确认强制关闭？"):
+            return
         self._persist_preferences()
         self.session.cleanup()
         self.root.destroy()
 
 
 def run_studio() -> int:
-    """Launch the DPCK Studio desktop application."""
     _enable_hidpi()
     root = tk.Tk()
     DPCKStudioApp(root)

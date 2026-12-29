@@ -8,6 +8,29 @@
 
 int main(void)
 {
+    /* 两段等长直流信号的均值和总体方差可直接解析计算。 */
+    dpc_stat_compensated_f32_t dc;
+    if (dpc_stat_compensated_init_f32(&dc) != DPC_OK)
+    {
+        return 5;
+    }
+    for (uint32_t i = 0u; i < DPC_STAT_MAX_COUNT_F32; ++i)
+    {
+        const dpc_f32_t x = (i < DPC_STAT_MAX_COUNT_F32 / 2u) ? 799999.75f : 800000.25f;
+        if (dpc_stat_compensated_update_f32(&dc, x) != DPC_OK)
+        {
+            return 6;
+        }
+    }
+    dpc_f32_t ripple = 0.0f;
+    const dpc_f32_t offset = (dc.stats.mean - 800000.0f) + dc.mean_tail;
+    if ((dpc_stat_compensated_update_f32(&dc, 0.0f) != DPC_ERR_RANGE) ||
+        (dc.stats.count != DPC_STAT_MAX_COUNT_F32) ||
+        (dpc_stat_variance_f32(&dc.stats, &ripple) != DPC_OK) ||
+        !((offset >= -1.0e-5f) && (offset <= 1.0e-5f) && (ripple >= 0.062499f) && (ripple <= 0.062501f)))
+    {
+        return 7;
+    }
     const uint32_t batches = 100u;
     const uint32_t samples = DPC_STAT_MAX_COUNT_F32;
     for (uint32_t block = 0u; block < batches; ++block)

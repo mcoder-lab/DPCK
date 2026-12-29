@@ -59,7 +59,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dpck-b5-integrated-") as temporary:
         directory = Path(temporary)
         kconf = module.new_config()
-        for name in ("PLATFORM_HOST", "M3", "HOST_BUILD_TESTS", "ENABLE_F64", *B2, *B3, *B4, *B5):
+        for name in ("PLATFORM_HOST", "APP_BUCK", "APP_MC_FOC", "APP_BOOST_PFC", "APP_MC_HALL", "APP_MC_SMO", "APP_DAB_SPS", "APP_DAB_EPS", "APP_LLC", "APP_TOTEM_PFC", "APP_GRID_TIE", "APP_MOTOR_ID", "MOD_INTERP1D", "MOD_BIQUAD", "MOD_3P3Z", "MOD_ADC_CAL", "MOD_THRESH", "MOD_SOGI_PLL", "MOD_RMS", "MOD_POWER", "MOD_ZCD", "MOD_PR", "MOD_NOTCH", "MOD_ATO", "MOD_PHASE_SHIFT_EPS", "MOD_FRA", "MOD_PFM", "MOD_BURST", "MOD_INTERLEAVE", "MOD_FLUX", "HOST_BUILD_TESTS", "ENABLE_F64", *B2, *B3, *B4, *B5):
             kconf.syms[name].set_value("y")
         module.generate(kconf, directory)
         kconf.write_config(str(directory / ".config"), save_old=False)

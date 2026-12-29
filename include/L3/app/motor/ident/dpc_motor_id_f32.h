@@ -55,6 +55,7 @@ typedef struct
 typedef struct
 {
     dpc_motor_id_result_f32_t result;         /**< 验收合格的电机参数。 */
+    dpc_f32_t                 ts;             /**< 采样周期 [s]，用于尺度归一化回归。 */
     dpc_f32_t                 inv_ts;         /**< 1/Ts [Hz]，初始化预计算。 */
     dpc_f32_t                 min_current;    /**< Rs 资格门限。 */
     dpc_f32_t                 min_di;         /**< 电感辨识激励门限。 */
@@ -64,8 +65,10 @@ typedef struct
     dpc_f32_t                 rs_max;         /**< 最大电阻。 */
     dpc_f32_t                 inductance_max; /**< 最大电感。 */
     dpc_f32_t                 flux_max;       /**< 最大磁链。 */
-    dpc_f32_t                 sum_xy;         /**< 有效采样回归 Σ x*y。 */
-    dpc_f32_t                 sum_xx;         /**< 激励平方回归 Σ x²。 */
+    dpc_f32_t                 sum_xy;         /**< 有效采样回归 Σ x*y（Kahan 补偿累加主和）。 */
+    dpc_f32_t                 comp_xy;        /**< Σ x*y Kahan 舍入误差补偿项。 */
+    dpc_f32_t                 sum_xx;         /**< 激励平方回归 Σ x²（Kahan 补偿累加主和）。 */
+    dpc_f32_t                 comp_xx;        /**< Σ x² Kahan 舍入误差补偿项。 */
     dpc_f32_t                 prev_id;        /**< 上次 d 轴电流。 */
     dpc_f32_t                 prev_iq;        /**< 上次 q 轴电流。 */
     uint32_t                  samples;        /**< 当前阶段有效样本计数。 */

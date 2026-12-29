@@ -551,11 +551,17 @@
 #if DPC_CFG_APP_VSG_PCS
 #include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
 #endif
+#if DPC_CFG_APP_BOOST
+#include "L3/app/power/dcdc/dpc_boost_f32.h"
+#endif
 #if DPC_CFG_APP_BUCK
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
 #endif
 #if DPC_CFG_APP_BUCK_IL
 #include "L3/app/power/dcdc/dpc_buck_il_f32.h"
+#endif
+#if DPC_CFG_APP_CLLC
+#include "L3/app/power/dcdc/dpc_cllc_f32.h"
 #endif
 #if DPC_CFG_APP_DAB_EPS
 #include "L3/app/power/dcdc/dpc_dab_eps_f32.h"
@@ -569,6 +575,9 @@
 #if DPC_CFG_APP_LLC
 #include "L3/app/power/dcdc/dpc_llc_f32.h"
 #endif
+#if DPC_CFG_APP_LLC_FB
+#include "L3/app/power/dcdc/dpc_llc_fb_f32.h"
+#endif
 #if DPC_CFG_APP_PSFB
 #include "L3/app/power/dcdc/dpc_psfb_f32.h"
 #endif
@@ -580,6 +589,9 @@
 #endif
 #if DPC_CFG_APP_MPPT
 #include "L3/app/power/energy/dpc_mppt_f32.h"
+#endif
+#if DPC_CFG_APP_AFE_3PH
+#include "L3/app/power/pfc/dpc_afe_3ph_f32.h"
 #endif
 #if DPC_CFG_APP_BOOST_PFC
 #include "L3/app/power/pfc/dpc_boost_pfc_f32.h"

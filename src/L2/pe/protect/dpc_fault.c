@@ -40,6 +40,10 @@ void dpc_fault_policy_set(dpc_fault_policy_t *policy, uint32_t mask)
 uint32_t dpc_fault_policy_primary(const dpc_fault_policy_t *policy)
 {
     const uint32_t mask = policy->bits.active;
+    if ((mask & DPC_FAULT_HW_TRIP) != 0u)
+    {
+        return DPC_FAULT_HW_TRIP;
+    }
     if ((mask & DPC_FAULT_OVERCURRENT) != 0u)
     {
         return DPC_FAULT_OVERCURRENT;
@@ -48,6 +52,14 @@ uint32_t dpc_fault_policy_primary(const dpc_fault_policy_t *policy)
     {
         return DPC_FAULT_OVERVOLTAGE;
     }
+    if ((mask & DPC_FAULT_OVERSPEED) != 0u)
+    {
+        return DPC_FAULT_OVERSPEED;
+    }
+    if ((mask & DPC_FAULT_OVERTEMP) != 0u)
+    {
+        return DPC_FAULT_OVERTEMP;
+    }
     if ((mask & DPC_FAULT_NUMERIC) != 0u)
     {
         return DPC_FAULT_NUMERIC;
@@ -55,6 +67,10 @@ uint32_t dpc_fault_policy_primary(const dpc_fault_policy_t *policy)
     if ((mask & DPC_FAULT_BUS) != 0u)
     {
         return DPC_FAULT_BUS;
+    }
+    if ((mask & DPC_FAULT_GRID_SYNC) != 0u)
+    {
+        return DPC_FAULT_GRID_SYNC;
     }
     if ((mask & DPC_FAULT_ENCODER) != 0u)
     {
@@ -68,7 +84,7 @@ uint32_t dpc_fault_policy_primary(const dpc_fault_policy_t *policy)
     {
         return DPC_FAULT_INPUT;
     }
-    return mask & (0u-mask);
+    return mask & (0u - mask);
 }
 
 uint16_t dpc_fault_policy_can_retry(const dpc_fault_policy_t *policy)

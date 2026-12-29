@@ -1,17 +1,35 @@
 # 5. 端到端示例工程与在线调试工具
 
-从 `v1.1.0` 起，DPCK 提供 **4 套开箱即用的完整示例工程**（覆盖 **Xilinx Vitis 2021.1**、**TI Code Composer Studio 12.8.0** 和 **PC CMake 主机仿真**）以及配套的 **轻量调试帧协议 + Python 示波/扫频/调参上位机工具**（`dpck_tools.debug`）。
+从 `v2.0.0` 起，DPCK 提供 **9 套开箱即用的完整示例工程**（覆盖 **Xilinx Vitis 2021.1**、**TI Code Composer Studio 12.8.0** 和 **7 套 PC Host CMake 端到端闭环仿真工程，实现全部 33 个 L3 公共框架与控制应用 100% 可编译可运行覆盖**）以及配套的 **轻量调试帧协议 + Python 示波/扫频/调参上位机工具**（`dpck_tools.debug`）。
 
 ---
 
-## 5.1 四大示例工程一览（`examples/`）
+## 5.1 示例工程全览（`examples/`，共 9 套）
 
-| 示例目录 | 目标 IDE / 平台 | 演示内容 |
+| 示例目录 | 目标 IDE / 平台 | 演示内容与覆盖模块 |
 |---|---|---|
 | `examples/vitis_zynq7020/` | **Xilinx Vitis**（Zynq-7000，配合您的 `.xsa`） | 一键生成原生 Vitis 平台与 UTF-8 工作空间；20 kHz `XScuTimer` 中断 + Buck 闭环 + FSM/RateDiv/ParamShadow/Scope + XSCT 录波导出 |
 | `examples/ccs_f28377s/` | **TI CCS 12.8.0**（`TMS320F28377S` C28x + CLA1） | 零外部 SDK 依赖的官方 `.projectspec` 工程；C28x Buck + L3 框架 + `Cla1Task1`（CLA PI & FOC 电流环）+ Memory Browser 录波导出 |
 | `examples/host_buck_sim/` | **Host CMake**（`find_package(dpck)`） | 48V→12V 同步 Buck 闭环、3 通道触发录波、8 频点同步 FRA 开环扫频与 Type II 自动综合闭环 |
 | `examples/host_foc_dual_loop/` | **Host CMake**（`find_package(dpck)`） | 编码器 PMSM FOC 20 kHz / 2 kHz 双环 + FSM 状态机 + `dpc_param_shadow` 在线无锁提速 + 录波导出 |
+| `examples/host_common_framework/` | **Host CMake**（`find_package(dpck)`） | **全部 6 个 L3 公共运行框架串联示范**：`dpc_ratediv` 错峰分频 + `dpc_seq` 启停与故障自动恢复 + `dpc_app_common` 预充禁发波门控 + `dpc_fsm` 表驱动模式切换 + `dpc_param_shadow` 热改电压参考 + `dpc_scope_f32` 触发录波与强制触发/中止 |
+| `examples/host_dcdc_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 7 个 L3 DC-DC 拓扑闭环套件**：`APP_BUCK`（含预偏置软启）、`APP_BUCK_IL`（多相均流与动态切相）、`APP_FSBB`（三区平滑过渡）、`APP_PSFB`（移相全桥+轻载 Burst）、`APP_DAB_SPS`、`APP_DAB_EPS`、`APP_LLC`（PFM+Burst） |
+| `examples/host_pfc_dcac_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 6 个 L3 PFC / DC-AC 拓扑闭环套件**：`APP_BOOST_PFC`、`APP_TOTEM_PFC`（过零换向封波）、`APP_VIENNA_PFC`（分裂母线中点平衡）、`APP_GRID_TIE`（LVRT 无功穿越）、`APP_INV_1PH`（离网 PR 逆变）、`APP_VSG_PCS`（构网下垂） |
+| `examples/host_energy_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 3 个 L3 新能源与储能拓扑套件**：`APP_MPPT`（INC 寻峰+限功率回退）、`APP_CHARGER`（TRICKLE→CC→CV→FLOAT 全流程）、`APP_BIDIR_DCDC`（充放电无扰过零） |
+| `examples/host_motor_suite/` | **Host CMake**（`find_package(dpck)`） | **全部 11 个 L3 电机/传感/伺服/辨识模块套件**：`MOD_ENC_INC`、`MOD_HALL`（停转超时无锁死重启）、`MOD_FOC_CURRENT`、`APP_MC_FOC`、`APP_MC_HALL`、`APP_MC_SMO`（ALIGN→I/f→CLOSED）、`APP_MC_MTPA_FW`、`APP_MC_HFI`、`APP_MC_SERVO`、`APP_MC_BLDC`、`APP_MOTOR_ID` |
+
+> **统一 C99 示例源码框架与 8 套准上板电源实战工程（DPCK Studio & CLI）**：
+> - 所有示例 C 源码均统一沉淀在 `examples/` 目录下（零 Python 拼接 C 字符串）：
+>   - `examples/apps/`（30 套全平台单拓扑应用，遵循 `examples/common/dpc_app_iface.h`）+ `examples/launchers/{host,stm32,f28377s,zynq7000}/` 薄启动壳；
+>   - **4 套 TI F28377S 准上板电源工程**：`board_f28377s_llc_fb`（全桥 LLC）、`board_f28377s_totem_pfc`（图腾柱 PFC）、`board_f28377s_cllc`（双向 CLLC）、`board_f28377s_buck_il`（三相交错 Buck）；
+>   - **4 套 Xilinx Zynq-7000 准上板电源工程**：`board_zynq7000_vienna_pfc`（三相三电平 Vienna）、`board_zynq7000_afe_3ph`（三相双向 AFE）、`board_zynq7000_vsg_pcs`（构网 VSG PCS）、`board_zynq7000_dab_eps`（双向 DAB EPS）；
+>   - 8 套准上板工程全部集成 `dpc_adc_cal + dpc_seq + dpc_app_common + dpc_ratediv + dpc_param_shadow + dpc_scope`，默认 `DPC_BOARD_USE_SIM_PLANT=1` 开箱闭环自检，置 `0` 按 `bsp_board.c` 钩子直接接入实板外设。
+> - 在 **DPCK Studio** 右侧「工程示例」按分类筛选（含置顶「上板实战」分类）并查看 **L3→L2→L1 全层依赖树**一键导出或无损更新；命令行同样支持：
+> ```sh
+> PYTHONPATH=tools python -m dpck_tools.studio --list-examples
+> PYTHONPATH=tools python -m dpck_tools.studio --export -c configs/f2837xs_defconfig -k ccs -n my_llc_fb -o build/my_llc_fb -e board_f28377s_llc_fb --auto-deps
+> PYTHONPATH=tools python -m dpck_tools.studio --update build/my_llc_fb -c configs/f2837xs_all_defconfig
+> ```
 
 ---
 

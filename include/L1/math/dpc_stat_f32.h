@@ -19,12 +19,31 @@ extern "C" {
 /** Welford 统计实例，单写者更新。 */
 typedef struct
 {
-    uint32_t  count; /**< 有效样本数 [个]，0 至 1e6。 */
-    dpc_f32_t mean;  /**< 在线均值，原输入单位。 */
-    dpc_f32_t m2;    /**< 中心离差平方和，原单位平方。 */
-    dpc_f32_t min;   /**< 历史最小值，原单位。 */
-    dpc_f32_t max;   /**< 历史最大值，原单位。 */
+    uint32_t  count;          /**< 有效样本数 [个]，0 至 1e6。 */
+    dpc_f32_t mean;           /**< 在线均值，原输入单位。 */
+    dpc_f32_t m2;             /**< 中心离差平方和，原单位平方。 */
+    dpc_f32_t min;            /**< 历史最小值，原单位。 */
+    dpc_f32_t max;            /**< 历史最大值，原单位。 */
 } dpc_stat_f32_t;
+
+/** 可选补偿统计，保留原实例布局。均值的低位可用于扣除已知直流偏置。 */
+typedef struct
+{
+    dpc_stat_f32_t stats;     /**< 计数、均值、中心离差平方和及极值。 */
+    dpc_f32_t      mean_tail; /**< 真实均值估计为 stats.mean + mean_tail。 */
+    dpc_f32_t      m2_tail;   /**< 平方和的舍入残差。 */
+} dpc_stat_compensated_f32_t;
+
+/** @brief 清零补偿统计及全部残差。空指针返回 DPC_ERR_PARAM。 */
+dpc_status_t dpc_stat_compensated_init_f32(dpc_stat_compensated_f32_t *stat);
+
+/** @brief 大直流偏置与小纹波的补偿 Welford 更新。
+ *  @param[in,out] stat 已初始化的补偿统计实例，失败时保持原状。
+ *  @param[in] sample 有限样本，幅值和样本数限制与普通统计相同。
+ *  @return DPC_OK、DPC_ERR_PARAM 或 DPC_ERR_RANGE。
+ *  @note 后台路径，无循环，含一次除法。用 dpc_stat_variance_f32(&stat->stats, &v) 读取总体方差。
+ */
+dpc_status_t dpc_stat_compensated_update_f32(dpc_stat_compensated_f32_t *stat, dpc_f32_t sample);
 
 /** @brief 清零统计实例。
  *  @param[out] stat 实例，不得为 NULL。

@@ -134,6 +134,16 @@ static void test_interp1d_golden(void)
     dpc_f32_t inverses[3] = {0};
     dpc_interp1d_irregular_f32_t table;
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, ys, inverses, 4u));
+    uint32_t segment = UINT32_MAX;
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[2], dpc_interp1d_irregular_cached_f32(&table, xs[2], &segment));
+    TEST_ASSERT_EQUAL_UINT32(2u, segment);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[1], dpc_interp1d_irregular_cached_f32(&table, xs[1], &segment));
+    TEST_ASSERT_EQUAL_UINT32(1u, segment);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, DPC_TEST_NAN_F32, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, DPC_TEST_INF_F32, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[3], dpc_interp1d_irregular_cached_f32(&table, 5.0f, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_cached_f32(&table, -1.0f, &segment));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[2], dpc_interp1d_irregular_cached_f32(&table, xs[2], NULL));
     const size_t count = sizeof(dpc_b2_irregular_f32) / sizeof(dpc_b2_irregular_f32[0]);
     for (size_t i = 0u; i < count; ++i)
     {
@@ -141,6 +151,24 @@ static void test_interp1d_golden(void)
                                   dpc_interp1d_irregular_run_f32(&table, dpc_b2_irregular_f32[i].x));
     }
     TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, ys[0], dpc_interp1d_irregular_run_f32(&table, DPC_TEST_NAN_F32));
+}
+
+static void test_irregular_near_right_knot(void)
+{
+    const dpc_f32_t xs[] = {-1.0f, 0.0f, 3.0f};
+    const dpc_f32_t ys[] = {1048576.0f, 0.0f, -3.0f};
+    dpc_f32_t inv[2];
+    dpc_interp1d_irregular_f32_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, ys, inv, 3u));
+    /* 左段解析解为 -2^20 x，右节点附近从左端计算距离会舍入成 1。 */
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.015625f, dpc_interp1d_irregular_run_f32(&table, -FLT_EPSILON / 8.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_interp1d_irregular_run_f32(&table, 0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -1.5f, dpc_interp1d_irregular_run_f32(&table, 1.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, ys[0], dpc_interp1d_irregular_run_f32(&table, DPC_TEST_INF_F32));
+    const dpc_f32_t limits[] = {-0.5f * FLT_MAX, 0.5f * FLT_MAX, 0.0f};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f32(&table, xs, limits, inv, 3u));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_interp1d_irregular_run_f32(&table, -0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, limits[1], dpc_interp1d_irregular_run_f32(&table, -FLT_EPSILON / 8.0f));
 }
 
 static void test_interp1d_invalid(void)
@@ -166,6 +194,21 @@ static void test_interp2d_plane(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, 3.5f, dpc_interp2d_run_f32(&table, 10.0f, -1.0f));
     TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, -6.0f, dpc_interp2d_run_f32(&table, -10.0f, 10.0f));
     TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, 2.0f, dpc_interp2d_run_f32(&table, DPC_TEST_NAN_F32, 0.0f));
+}
+
+static void test_interp2d_clamped_edges_preserve_small_values(void)
+{
+    const dpc_f32_t small = 1.0f / 64.0f;
+    const dpc_f32_t values[] = {1.0e6f, small, -1.0e6f, 3.0f * small};
+    dpc_interp2d_f32_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f32(&table, values, 2u, 2u, 0.0f, 1.0f, 0.0f, 1.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, small, dpc_interp2d_run_f32(&table, 1.0f, 0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 2.0f * small, dpc_interp2d_run_f32(&table, 2.0f, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 3.0f * small, dpc_interp2d_run_f32(&table, 1.0f, 1.0f));
+    const dpc_f32_t transposed[] = {1.0e6f, -1.0e6f, small, 3.0f * small};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f32(&table, transposed, 2u, 2u, 0.0f, 1.0f, 0.0f, 1.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, small, dpc_interp2d_run_f32(&table, DPC_TEST_NAN_F32, 2.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 3.0f * small, dpc_interp2d_run_f32(&table, 2.0f, 2.0f));
 }
 
 static void test_interp2d_invalid(void)
@@ -272,6 +315,54 @@ static void test_statistics_bounds(void)
     stat.count = DPC_STAT_MAX_COUNT_F32;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_stat_update_f32(&stat, 1.0f));
 }
+
+static void test_compensated_statistics(void)
+{
+    dpc_stat_compensated_f32_t s;
+    dpc_f32_t variance = 0.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_init_f32(NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(NULL, 1.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f32(&s));
+    /* 四个样本中仅一个高出 1 ULP，解析方差为 3/4096。 */
+    for (uint32_t i = 0u; i < 4096u; ++i)
+    {
+        const dpc_f32_t x = ((i & 3u) == 0u) ? 800000.0625f : 800000.0f;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, x));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(&s, DPC_TEST_NAN_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_stat_compensated_update_f32(&s, DPC_TEST_INF_F32));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_stat_compensated_update_f32(&s, -1000001.0f));
+    TEST_ASSERT_EQUAL_UINT32(4096u, s.stats.count);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 800000.0f, s.stats.min);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 800000.0625f, s.stats.max);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-7f, 0.015625f, (s.stats.mean - 800000.0f) + s.mean_tail);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f32(&s.stats, &variance));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-9f, 3.0f / 4096.0f, variance);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f32(&s));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, s.mean_tail);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, s.m2_tail);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, -1000000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f32(&s, 1000000.0f));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f32(&s.stats, &variance));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e5f, 1.0e12f, variance);
+}
+
+#if DPC_CFG_ENABLE_F64
+static void test_compensated_statistics_f64(void)
+{
+    dpc_stat_compensated_f64_t s;
+    dpc_f64_t variance = 0.0;
+    const dpc_f64_t step = 1.0 / 8589934592.0;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_init_f64(&s));
+    for (uint32_t i = 0u; i < 4096u; ++i)
+    {
+        const dpc_f64_t x = ((i & 3u) == 0u) ? 800000.0 + step : 800000.0;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_compensated_update_f64(&s, x));
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f64(&s.stats, &variance));
+    TEST_ASSERT_DOUBLE_WITHIN(1.0e-34, 0.1875 * step * step, variance);
+}
+#endif
 
 static void test_statistics_long_run(void)
 {
@@ -551,6 +642,17 @@ static void test_precision_f64_matrix_stat(void)
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_stat_variance_f64(&stat, &variance));
     TEST_ASSERT_DOUBLE_WITHIN(1.0e-13, 1.0, variance);
 }
+static void test_irregular_near_right_knot_f64(void)
+{
+    const dpc_f64_t xs[] = {-1.0, 0.0, 3.0};
+    const dpc_f64_t ys[] = {-1048576.0, 0.0, 3.0};
+    dpc_f64_t inv[2];
+    dpc_interp1d_irregular_f64_t table;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp1d_irregular_init_f64(&table, xs, ys, inv, 3u));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, -131072.0 * DBL_EPSILON,
+                              dpc_interp1d_irregular_run_f64(&table, -DBL_EPSILON / 8.0));
+}
+
 static void test_precision_f64_trig_hypot_and_interp2d(void)
 {
     const size_t sin_count = sizeof(dpc_b2_sin_f64) / sizeof(dpc_b2_sin_f64[0]);
@@ -579,6 +681,11 @@ static void test_precision_f64_trig_hypot_and_interp2d(void)
     TEST_ASSERT_EQUAL_INT(DPC_OK,
                           dpc_interp2d_init_f64(&table, values, 2u, 2u, 0.0, 1.0, 0.0, 1.0));
     TEST_ASSERT_DOUBLE_WITHIN(1.0e-12, 1.5, dpc_interp2d_run_f64(&table, 0.5, 0.5));
+    const dpc_f64_t small = 1.0 / 68719476736.0;
+    const dpc_f64_t edge[] = {1.0e6, small, -1.0e6, 3.0 * small};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_interp2d_init_f64(&table, edge, 2u, 2u, 0.0, 1.0, 0.0, 1.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, small, dpc_interp2d_run_f64(&table, 1.0, 0.0));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, 2.0 * small, dpc_interp2d_run_f64(&table, 2.0, 0.5));
 }
 
 #endif
@@ -597,8 +704,10 @@ int main(void)
     RUN_TEST(test_fastmath_golden);
     RUN_TEST(test_fastmath_invalid);
     RUN_TEST(test_interp1d_golden);
+    RUN_TEST(test_irregular_near_right_knot);
     RUN_TEST(test_interp1d_invalid);
     RUN_TEST(test_interp2d_plane);
+    RUN_TEST(test_interp2d_clamped_edges_preserve_small_values);
     RUN_TEST(test_interp2d_invalid);
     RUN_TEST(test_poly_golden);
     RUN_TEST(test_poly_invalid);
@@ -616,10 +725,13 @@ int main(void)
     RUN_TEST(test_extra_stat_bad_and_reset);
     RUN_TEST(test_b2_remaining_validated_boundaries);
     RUN_TEST(test_statistics_long_run);
+    RUN_TEST(test_compensated_statistics);
 #if DPC_CFG_ENABLE_F64
     RUN_TEST(test_precision_f64);
     RUN_TEST(test_precision_f64_matrix_stat);
     RUN_TEST(test_precision_f64_trig_hypot_and_interp2d);
+    RUN_TEST(test_compensated_statistics_f64);
+    RUN_TEST(test_irregular_near_right_knot_f64);
 #endif
     return UNITY_END();
 }

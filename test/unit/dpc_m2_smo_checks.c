@@ -114,13 +114,13 @@ static uint32_t dpc_m2_smo_matrix(void)
     DPC_SMO_CFG_BAD(if_accel, 0.0f);
     DPC_SMO_CFG_BAD(if_accel, 10001.0f);
     DPC_SMO_CFG_BAD(if_omega_max, 0.0f);
-    DPC_SMO_CFG_BAD(if_omega_max, 1001.0f);
+    DPC_SMO_CFG_BAD(if_omega_max, 10001.0f);
     DPC_SMO_CFG_BAD(speed_limit, 0.0f);
-    DPC_SMO_CFG_BAD(speed_limit, 1001.0f);
+    DPC_SMO_CFG_BAD(speed_limit, 10001.0f);
     DPC_SMO_CFG_BAD(transfer_angle, 0.0f);
     DPC_SMO_CFG_BAD(transfer_angle, 1.01f);
     DPC_SMO_CFG_BAD(transfer_speed, 0.0f);
-    DPC_SMO_CFG_BAD(transfer_speed, 1001.0f);
+    DPC_SMO_CFG_BAD(transfer_speed, 10001.0f);
     DPC_SMO_CFG_BAD(pole_pairs, 0u);
     DPC_SMO_CFG_BAD(pole_pairs, 129u);
     DPC_SMO_CFG_BAD(align_ticks, 99u);
@@ -165,7 +165,7 @@ static uint32_t dpc_m2_smo_matrix(void)
     DPC_SMO_CHECK(dpc_mc_smo_init_f32(&motor, &cfg) == DPC_OK);
     dpc_mc_smo_fast_step_f32(&motor, NULL, &out);
     DPC_SMO_CHECK(out.pwm_enable == 0u && (out.faults & DPC_FAULT_INPUT) != 0u);
-    DPC_SMO_CHECK(dpc_mc_smo_clear_f32(NULL) == DPC_ERR_STATE);
+    DPC_SMO_CHECK(dpc_mc_smo_clear_f32(NULL) == DPC_ERR_PARAM);
     DPC_SMO_CHECK(dpc_mc_smo_init_f32(&motor, &cfg) == DPC_OK);
     dpc_mc_smo_fast_step_f32(&motor, &valid, NULL);
     dpc_mc_smo_slow_step_f32(&motor, DPC_TEST_NAN_F32);

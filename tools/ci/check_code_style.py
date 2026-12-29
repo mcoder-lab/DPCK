@@ -21,6 +21,67 @@ LINE_LIMIT = 120
 # Golden vectors and L1/L2 f64 mirrors are generated independently.
 GENERATED_DIRS = {("test", "golden")}
 MEMBER = re.compile(r"^(?P<declaration> +\S.*?;)[ \t]+(?P<comment>/\*\*<.*\*/)$")
+L3_FUNC_SIG = re.compile(
+    r"^(?P<static>static\s+)?(?:const\s+)?[A-Za-z_]\w*(?:\s*\*+\s*|\s+)(?P<name>dpc_[A-Za-z0-9_]+)\s*\("
+)
+
+
+def _find_comment_block(lines, end_idx):
+    """Return (start_idx, block_text) for a /* ... */ comment ending at end_idx, or None."""
+    if end_idx < 0 or not lines[end_idx].rstrip().endswith("*/"):
+        return None
+    idx = end_idx
+    while idx >= 0:
+        if "/*" in lines[idx]:
+            return idx, "\n".join(lines[idx : end_idx + 1])
+        idx -= 1
+    return None
+
+
+def l3_comment_errors(file, lines):
+    """Enforce tight Doxygen comments on L3 public functions and no comment-to-signature blank lines."""
+    rel = file.relative_to(ROOT).parts
+    if len(rel) < 2 or rel[1] != "L3" or rel[0] not in ("src", "include"):
+        return []
+    is_src = rel[0] == "src" and file.suffix == ".c"
+    errors = []
+    for idx, line in enumerate(lines):
+        match = L3_FUNC_SIG.match(line)
+        if not match:
+            continue
+        is_static = bool(match.group("static"))
+        func_name = match.group("name")
+
+        # Locate the closest non-blank line before the signature.
+        prev = idx - 1
+        while prev >= 0 and lines[prev].strip() == "":
+            prev -= 1
+
+        if prev >= 0 and prev < idx - 1:
+            block = _find_comment_block(lines, prev)
+            if block is not None:
+                _, text = block
+                is_banner = "====" in text or "@file" in text or "SPDX-License-Identifier" in text
+                if not is_banner:
+                    errors.append(
+                        f"line {idx + 1}: blank line between comment and function '{func_name}'"
+                    )
+
+        if is_src and not is_static:
+            block = _find_comment_block(lines, idx - 1)
+            if block is None:
+                errors.append(
+                    f"line {idx + 1}: public L3 function '{func_name}' must have a tight /** ... */ Doxygen block"
+                )
+            else:
+                start_idx, text = block
+                is_doxygen = lines[start_idx].lstrip().startswith("/**")
+                is_banner = "====" in text or "@file" in text
+                if not is_doxygen or is_banner:
+                    errors.append(
+                        f"line {idx + 1}: public L3 function '{func_name}' must have a tight /** ... */ Doxygen block"
+                    )
+    return errors
 
 
 def source_files():
@@ -72,13 +133,16 @@ def style_errors(file, content):
         errors.append("missing final newline")
     if "\r" in content:
         errors.append("CR line endings")
-    for number, line in enumerate(content.splitlines(), 1):
+    lines = content.splitlines()
+    for number, line in enumerate(lines, 1):
         if "\t" in line:
             errors.append(f"line {number}: tab character")
         if line.rstrip(" ") != line:
             errors.append(f"line {number}: trailing spaces")
         if display_width(line) > LINE_LIMIT:
             errors.append(f"line {number}: exceeds {LINE_LIMIT} display columns")
+
+    errors.extend(l3_comment_errors(file, lines))
 
     if align_member_comments(content) != content:
         errors.append("member /**< comments use different columns; run --fix")

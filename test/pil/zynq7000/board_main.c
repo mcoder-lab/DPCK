@@ -3,9 +3,10 @@
  *  @brief 目标板 PI 验证与 PMU 计时，结果留在 DDR 供调试器读取。
  */
 #include "dpc_pi_checks.h"
+#include "dpc_test_suites.h"
 #include "L2/ctrl/controller/dpc_pi_f32.h"
 
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
 #include "dpc_m1_checks.h"
 #include "dpc_m1_sil.h"
 #include "dpc_m1_fixture.h"
@@ -25,7 +26,7 @@ typedef struct
     uint32_t rounds;
     uint32_t steps_per_round;
     uint32_t completed;
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
     uint32_t m1_components;
     uint32_t m1_limits;
     uint32_t m1_buck_voltage;
@@ -71,7 +72,7 @@ static DPC_RAMFUNC __attribute__((noinline)) uint32_t dpc_bench_cycles(dpc_pi_f3
     return dpc_pmu_count() - start;
 }
 
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
 #define DPC_FOC_BENCH_STEPS 128u
 static volatile dpc_f32_t dpc_foc_bench_observation;
 
@@ -145,7 +146,7 @@ int main(void)
     }
     dpc_zynq_pil_result.rounds          = DPC_BENCH_ROUNDS;
     dpc_zynq_pil_result.steps_per_round = DPC_BENCH_STEPS;
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
     dpc_zynq_pil_result.m1_components   = dpc_test_m1_components();
     dpc_zynq_pil_result.m1_limits       = dpc_test_m1_app_limits();
     dpc_zynq_pil_result.m1_buck_voltage = dpc_test_m1_buck_sil(DPC_BUCK_VOLTAGE_MODE);

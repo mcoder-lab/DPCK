@@ -3,36 +3,37 @@
  *  @brief Cortex-A9 裸机 PI 验证，使用 ARM semihosting 返回测试状态。
  */
 #include "dpc_pi_checks.h"
+#include "dpc_test_suites.h"
 #include "L0/core/dpc_types.h"
 
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
 #include "dpc_m1_checks.h"
 #include "dpc_m1_sil.h"
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
 #endif
 
-#if DPC_CFG_M2_GRID
+#if DPC_TEST_HAS_M2_GRID_SUITE
 #include "dpc_m2_grid_checks.h"
 #endif
 
-#if DPC_CFG_M2_ALGORITHMS
+#if DPC_TEST_HAS_M2_CTRL_SUITE
 #include "dpc_m2_control_checks.h"
 #endif
 
-#if DPC_CFG_M2_PFC
+#if DPC_TEST_HAS_M2_PFC_SUITE
 #include "dpc_m2_pfc_checks.h"
 #endif
 
-#if DPC_CFG_M2_HALL
+#if DPC_TEST_HAS_M2_HALL_SUITE
 #include "dpc_m2_hall_checks.h"
 #endif
 
-#if DPC_CFG_M2
+#if DPC_TEST_HAS_M2_SMO_SUITE
 #include "dpc_m2_smo_checks.h"
 #include "dpc_m2_validation_checks.h"
 #endif
 
-#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+#if DPC_TEST_HAS_M2_F64_SUITE
 #include "dpc_m2_f64_checks.h"
 #endif
 
@@ -40,7 +41,7 @@
 #include "dpc_m3_dab_checks.h"
 #endif
 
-#if DPC_CFG_M3
+#if DPC_TEST_HAS_M3_FULL_SUITE
 #include "dpc_m3_full_checks.h"
 #endif
 
@@ -71,7 +72,7 @@ static void dpc_report(const char *label, uint32_t code)
     dpc_print_result(status, code);
 }
 
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
 static uint32_t dpc_report_m1(void)
 {
     const uint32_t components = dpc_test_m1_components();
@@ -90,7 +91,7 @@ static uint32_t dpc_report_m1(void)
 }
 #endif
 
-#if DPC_CFG_M2_GRID
+#if DPC_TEST_HAS_M2_GRID_SUITE
 static uint32_t dpc_report_m2(void)
 {
     const uint32_t golden    = dpc_test_m2_grid_golden();
@@ -105,7 +106,7 @@ static uint32_t dpc_report_m2(void)
 }
 #endif
 
-#if DPC_CFG_M2_ALGORITHMS
+#if DPC_TEST_HAS_M2_CTRL_SUITE
 static uint32_t dpc_report_m2_control(void)
 {
     const uint32_t contracts = dpc_test_m2_control_contracts();
@@ -118,7 +119,7 @@ static uint32_t dpc_report_m2_control(void)
 }
 #endif
 
-#if DPC_CFG_M2_PFC
+#if DPC_TEST_HAS_M2_PFC_SUITE
 static uint32_t dpc_report_m2_pfc(void)
 {
     const uint32_t contracts   = dpc_test_m2_pfc_contracts();
@@ -129,7 +130,7 @@ static uint32_t dpc_report_m2_pfc(void)
 }
 #endif
 
-#if DPC_CFG_M2_HALL
+#if DPC_TEST_HAS_M2_HALL_SUITE
 static uint32_t dpc_report_m2_hall(void)
 {
     const uint32_t contracts   = dpc_test_m2_hall_contracts();
@@ -140,7 +141,7 @@ static uint32_t dpc_report_m2_hall(void)
 }
 #endif
 
-#if DPC_CFG_M2
+#if DPC_TEST_HAS_M2_SMO_SUITE
 static uint32_t dpc_report_m2_smo(void)
 {
     const uint32_t contracts   = dpc_test_m2_smo_contracts();
@@ -153,7 +154,7 @@ static uint32_t dpc_report_m2_smo(void)
 }
 #endif
 
-#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+#if DPC_TEST_HAS_M2_F64_SUITE
 static uint32_t dpc_report_m2_f64(void)
 {
     const uint32_t numeric   = dpc_test_m2_f64_numeric();
@@ -179,7 +180,7 @@ static uint32_t dpc_report_m3_dab(void)
 }
 #endif
 
-#if DPC_CFG_M3
+#if DPC_TEST_HAS_M3_FULL_SUITE
 static uint32_t dpc_report_m3_full(void)
 {
     const uint32_t eps   = dpc_test_m3_eps();
@@ -209,51 +210,51 @@ int main(void)
     dpc_report("DPCK ZYNQ PI contracts: 0x", contracts);
     dpc_report("DPCK ZYNQ PI long-run: 0x", long_run);
     dpc_report("DPCK ZYNQ L0 port: 0x", port);
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
     failed |= dpc_report_m1();
 #endif
-#if DPC_CFG_M2_GRID
+#if DPC_TEST_HAS_M2_GRID_SUITE
     failed |= dpc_report_m2();
 #endif
-#if DPC_CFG_M2_ALGORITHMS
+#if DPC_TEST_HAS_M2_CTRL_SUITE
     failed |= dpc_report_m2_control();
 #endif
-#if DPC_CFG_M2_PFC
+#if DPC_TEST_HAS_M2_PFC_SUITE
     failed |= dpc_report_m2_pfc();
 #endif
-#if DPC_CFG_M2_HALL
+#if DPC_TEST_HAS_M2_HALL_SUITE
     failed |= dpc_report_m2_hall();
 #endif
-#if DPC_CFG_M2
+#if DPC_TEST_HAS_M2_SMO_SUITE
     failed |= dpc_report_m2_smo();
 #endif
-#if DPC_CFG_M2 && DPC_CFG_ENABLE_F64
+#if DPC_TEST_HAS_M2_F64_SUITE
     failed |= dpc_report_m2_f64();
 #endif
 #if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
     failed |= dpc_report_m3_dab();
 #endif
-#if DPC_CFG_M3
+#if DPC_TEST_HAS_M3_FULL_SUITE
     failed |= dpc_report_m3_full();
 #endif
     const uint32_t exit_args[2] = {0x20026u, (failed == 0u) ? 0u : 1u};
     if (exit_args[1] == 0u)
     {
         (void)dpc_semihost(0x04u, "DPCK ZYNQ PI PASS\n");
-#if DPC_CFG_M1
+#if DPC_TEST_HAS_M1_SUITE
         (void)dpc_semihost(0x04u, "DPCK M1 PASS\n");
 #endif
-#if DPC_CFG_M2_GRID
+#if DPC_TEST_HAS_M2_GRID_SUITE
         (void)dpc_semihost(0x04u, "DPCK M2 GRID PASS\n");
 #endif
-#if DPC_CFG_M2
+#if DPC_TEST_HAS_M2_SMO_SUITE
         (void)dpc_semihost(0x04u, "DPCK M2 FULL PASS\n");
 #endif
 #if DPC_CFG_APP_DAB_SPS && DPC_CFG_MOD_FRA && DPC_CFG_MOD_PFM && DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST &&        \
     DPC_CFG_MOD_INTERLEAVE && DPC_CFG_MOD_BURST
         (void)dpc_semihost(0x04u, "DPCK M3 DAB SPS PASS\n");
 #endif
-#if DPC_CFG_M3
+#if DPC_TEST_HAS_M3_FULL_SUITE
         (void)dpc_semihost(0x04u, "DPCK M3 FULL PASS\n");
 #endif
     }

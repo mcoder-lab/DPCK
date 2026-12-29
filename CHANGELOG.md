@@ -4,6 +4,93 @@
 
 ---
 
+## [未发布]
+
+- 双向电能分计增加可选的乘积补偿接口，适用于正反向电量接近的场景，复用现有状态和读取接口。
+
+- 主机数值报告新增双向分计的有理数参考，分项报告周期量化、单拍乘法、累加和净电量读取误差。
+
+- `MOD_RMS` 新增单、双精度交流 RMS 接口。以首样本为基准计算块均值偏移，保留大直流偏置下的微小纹波。
+
+- `MOD_RMS` 新增滑窗峰值因数读取接口，覆盖单、双精度，复用已有平方值环形缓冲，保留原有快环和状态布局。
+
+- `MOD_ENERGY` 新增单、双精度正反向分计接口。两侧独立补偿和限幅，支持补偿净电量读取，保留原有有符号积分接口和状态布局。
+
+- 修复滑窗 RMS 在强脉冲移出后低估弱信号的问题。更新仍为常数时间，慢环读取改为汇总当前窗口的 1 至 64 个平方值并除以窗长。状态布局不变。
+
+- 非等距一维插值新增可选的区间缓存接口。连续采样命中同一段时省去二分查找，原有表结构和查询接口不变。
+- 增加跨段插值解析误差与缓存一致性检查，基准程序可对比连续扫描和跳段查询。
+
+- 新增可选的补偿在线统计接口，改善大直流偏置下的微小纹波方差估计。原统计接口和状态布局保持不变。
+- 修复正反向功率抵消时电能余量丢失的问题，累计值越界不足一个浮点间距时也会置位饱和标志。
+- 数值报告新增十进制间距插值、中点单调性、微小纹波和双向电能检查。
+
+- 修复非等距一维插值接近右节点时的小信号丢失，以及二维表末行、末列因浮点抵消返回错误值的问题。
+- 新增主机端 `check_numerics` 目标，生成单、双精度 JSON 报告并在 CI 汇总。详见[数值精度回归](docs/verification/numerics.md)。
+
+## [2.0.0] - 2026-11-26
+
+重大架构清理与 L3 应用层全面治理版本：彻底移除历史阶段 Kconfig 配置兼容（`M1 / M2 / M3`）并精简重构配置预设体系；一次性修复 L3 深度审计暴露的全部 7 项 P1 + 6 项 P2 缺陷并统一全线 L2/L3 故障语义与安全契约；对全部 34 个 L3 源码与头文件完成结构分区与中文工程注释重构；新增 5 套可编译可运行的端到端 Host 示例套件，首次实现全部 33 个 L3 模块（含 6 大公共运行框架）100% 闭环示范覆盖。
+
+### 破坏性变更（Breaking Changes）
+
+- **移除 Kconfig 历史阶段兼容预设（`M1 / M2 / M3`）**：
+  - 删除 `src/L3/app/Kconfig` 中的“旧配置兼容（M1/M2/M3 阶段预设）”菜单及 `DPC_CFG_M1 / M2 / M3` 符号；CMake、PIL（Zynq / F2837xS）与 CI 全面切换为基于实际功能符号（`MOD_*` / `APP_*`）与 `test/support/dpc_test_suites.h` 判定；
+  - 清理 `configs/` 中 27 份历史 `*_m1/m2/m3_*_defconfig`，精简重构为按语义命名的规范预设（`host_all_defconfig`、`host_poly_defconfig`、`host_dab_only_defconfig`、`cortex_m4f_all_defconfig`、`cortex_m7f_all_defconfig`、`zynq7000_cpu0_all_defconfig`、`zynq7000_cpu1_all_defconfig`、`f2837xs_all_defconfig` 等）。
+- **统一全线 L2/L3 故障位与 `clear_f32(NULL)` 契约**：
+  - `include/L2/pe/protect/dpc_fault.h` 新增标准故障位 `DPC_FAULT_OVERTEMP (0x80)`、`DPC_FAULT_OVERSPEED (0x100)`、`DPC_FAULT_GRID_SYNC (0x200)`、`DPC_FAULT_HW_TRIP (0x400)`，并与 `dpc_app_common.h` 全位严格对齐；电机过速统一上报 `DPC_FAULT_OVERSPEED`；
+  - 全线 23 个 L3 `*_clear_f32(NULL)` 统一返回 `DPC_ERR_PARAM`（修复历史部分模块返回 `DPC_ERR_STATE` 的不一致）。
+- **`dpc_app_pwm_permitted()` 白名单收紧**：
+  - 仅在 `SOFTSTART / RUN / STOPPING` 三个明确许可态返回 `1`，`INIT` 预充/校准态与非法状态值严格返回 `0` 禁止发 PWM。
+
+### 新增（Added）
+
+- **4 个高价值 L3 数字电源新拓扑（总模块数扩展至 121 个，L3 达 37 个）**：
+  - `APP_LLC_FB`（`dpc_llc_fb_f32.h/.c`）：全桥 LLC 谐振变换器，集成高频移相软启动、归一化电压 PI 连续映射 PFM+PSM 混合调制、可选宽降压全/半桥滞回切模、轻载 Burst 门控与副边同步整流（SR）滞回使能；
+  - `APP_BOOST`（`dpc_boost_f32.h/.c`）：同步升压 DC-DC，电压/电感电流双环 + `1 - Vin/Vout` 解析占空比前馈 + 预偏置软启动 + RHPZ 安全占空比上限（`<= 0.92`）；
+  - `APP_CLLC`（`dpc_cllc_f32.h/.c`）：双向 CLLC 谐振变换器，正反向 PFM+PSM 调制、换向消磁全封波死区驻留（`DEAD_DWELL`）与原/副边主从桥互斥 SR 门控；
+  - `APP_AFE_3PH`（`dpc_afe_3ph_f32.h/.c`）：三相两电平双向 PWM 整流器 / 有源前端（AFE），SRF-PLL + 双向母线外环 + dq 解耦电流内环 + L2 SVPWM 四象限能量回馈电网。
+- **统一纯 C99 示例框架与 8 套面向 TI F28377S & Xilinx Zynq-7000 的准上板电源实战工程**：
+  - 彻底移除 Python 内嵌 C 代码模板（删除 `example_templates.py`），全部 30 个单拓扑应用迁移至 `examples/apps/`，平台薄启动壳迁移至 `examples/launchers/{host,stm32,f28377s,zynq7000}/`，零外部 SDK 依赖；
+  - 新增 **8 套准上板电源工程**（TI F28377S：全桥 LLC / 图腾柱 PFC / 双向 CLLC / 三相交错 Buck；Xilinx Zynq-7000：三相三电平 Vienna / 三相双向 AFE / 构网型 VSG PCS / 隔离双向 DAB EPS），均集成 `dpc_adc_cal + dpc_seq + dpc_app_common + dpc_ratediv + dpc_param_shadow + dpc_scope` 与 `DPC_BOARD_USE_SIM_PLANT` 仿真/实板一键切换开关；
+  - `examples/catalog.json` 升级至 schema v2（共 42 套示例），纳入 `check_docs_sync.py` 与 `gcc -Werror` 自动化验证。
+- **DPCK Studio 工作台重塑与 SEC-001 安全加固**：
+  - 取消预设下拉框，默认 0 模块干净起步，新增「🧹 清空配置」；分类列统一左对齐并置顶高亮「上板实战」；右侧升级为可展开的 **L3→L2→L1 全层递归依赖树**（支持「仅按此示例纯净配置」与「保留已选补齐缺失依赖」），底部栏实时预览精确待导出内容；
+  - 修复 SEC-001（`updater.py` / `exporters.py`）：对 `.dpck_project.json` 中的 `dpck_subdir` 与 `project_name` 实施严格白名单、防 `..` 路径穿越、防绝对路径及防符号链接/目录联接越界校验，并增补专项安全回归单测。
+- **5 套 L3 端到端 Host 示例套件（覆盖 100% L3 模块，接入 `tools/ci/check_examples.py` 自动验证）**：
+  - `examples/host_common_framework/`：串联全部 6 个 L3 公共运行框架（`dpc_ratediv` + `dpc_seq` + `dpc_app_common` + `dpc_fsm` + `dpc_param_shadow` + `dpc_scope_f32`）与同步 Buck 闭环，覆盖预充禁发波、在线热改电压、瞬态故障自动恢复及 `.dpck` 录波导出；
+  - `examples/host_dcdc_suite/`：覆盖全部 7 个 DC-DC 拓扑（含 Buck 预偏置软启、多相交错切相、FSBB 三区过渡、PSFB 轻载 Burst、DAB SPS/EPS、LLC PFM）；
+  - `examples/host_pfc_dcac_suite/`：覆盖全部 6 个 PFC 与 DC-AC 拓扑（Boost PFC、Totem PFC、Vienna 中点平衡、Grid-Tie LVRT、Inv-1ph 离网 PR、VSG PCS 构网）；
+  - `examples/host_energy_suite/`：覆盖全部 3 个新能源/储能拓扑（MPPT INC+限功率、多段充电器全流程、双向 DC-DC 过零切模）；
+  - `examples/host_motor_suite/`：覆盖全部 11 个电机/传感/伺服/辨识模块（Enc/Hall/FOC/SMO/MTPA+FW/HFI/Servo/BLDC/Motor-ID）。
+- **新增通用控制与调试能力接口**：
+  - `dpc_hall_reset_f32()`、`dpc_enc_inc_reset_f32()` 状态复位接口；
+  - `dpc_hall_cfg_f32_t` 与 `dpc_mc_bldc_cfg_f32_t` 新增可选 `hall_map[8]` 自定义霍尔码表（全零沿用默认 120° 码表）；
+  - `dpc_scope_force_trigger_f32()` 手动强制触发与 `dpc_scope_abort_f32()` 安全中止接口。
+
+### 修复（Fixed）
+
+- **L3 安全停机确认与传感鲁棒性（L3-01 / L3-02 / L3-03）**：
+  - `dpc_buck` / `dpc_mc_foc` / `dpc_mc_hall` / `dpc_mc_smo` 在 `in == NULL` 或 `enable > 1` 时保持 `armed = 1` 并复位内部状态，堵住绕过停机确认清故障的漏洞；
+  - `dpc_hall_f32` 停转超时后归零转速并自然重同步（返回 `DPC_OK`，不再锁死重启），补齐空指针/未就绪防护并放宽高速 `omega_max` 上限至 `100000 rad/s`；
+  - `dpc_enc_inc_f32` 补齐 `NULL / ready` 检查及 `count >= period` 模运算防无符号下溢。
+- **L3 PFC / 并网控制环路加固（L3-05 / L3-06 / L3-10）**：
+  - `dpc_boost_pfc` 外环抗饱和改在“前馈 + 反馈”总占空比限幅后判定，补齐 SOGI-PLL 有限性保护并放宽高压/大电流参数范围；`dpc_totem_pfc` 过零换向封波期冻结电压外环 PI 与软启动；
+  - `dpc_vienna_pfc` 与 `dpc_grid_tie` 补齐 PLL 失锁防抖迟滞；Vienna 补齐电压圆方向抗饱和与 `<2%` 轻载中点 PI 冻结；Grid-Tie 改用欧氏电流圆 $\sqrt{I_{\lim}^2 - I_q^2}$ 分配 LVRT/HVRT 有功电流。
+- **L3 电机无感/霍尔/参数辨识与 DC-DC 预偏置启动（L3-07 / L3-08 / L3-09 / L3-11 / L3-12）**：
+  - `dpc_mc_hall` 补齐速度 PI 增益上限、转速一阶低通滤波与 `1.5×` 过速保护；`dpc_mc_smo` 优先检查 `transfer` 切闭环条件于 `if_timeout` 之前、切入闭环执行无扰积分接管并补齐 `CLOSED` 态过速保护；
+  - `dpc_seq` 稳态 `RUN` 持续 `recovery_delay` 拍后自动清零 `retries_used`，并增加 `STOP → INIT` `disarm_req` 联锁；
+  - `dpc_scope_f32` 在校验采样有限性后再清零抽取计数器，并在 `COMPLETE` 发布/读取两侧插入 `DPC_MEM_BARRIER()`；
+  - `dpc_buck` / `dpc_fsbb` / `dpc_buck_il` / `dpc_psfb` 补齐预偏置输出电容软启播种（以 `dpc_softstart_reset_f32` 钳位 `vout ∈ [0, reference]` 起步，防止预充电容倒灌）；
+  - `dpc_motor_id_f32` 电感回归改为物理缩尺 `di` 与 `(v - Rs*i)*Ts` 并采用 Kahan 补偿单精度累加（避免无硬双精度 MCU 引入软双精度库膨胀），电阻辨识增加 `vd > 0` 防护。
+
+### 优化与变更（Changed）
+
+- **L3 全层源码结构与中文工程注释标准化**：统一 34 个 L3 头文件与源文件的分区横幅、文件级 `@details` 架构说明、控制公式、状态转移条件与跨率并发契约注释，全仓通过 `check_code_style.py --check`。
+- 版本号升级至 `2.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`、`STUDIO_VERSION`；`dpc_version_get() == 0x00020000`），同步更新中文手册与离线 CHM（`dpck_v2.0.0_manual.chm`）。
+
+---
+
 ## [1.6.0] - 2026-11-25
 
 全面代码深度审计与工程加固版本：综合外部两轮审计清单与本轮独立全量源码审查，一次性修复 L1/L2 核心控制器、L3 电源/新能源/电机扩展应用及 Python 调试/导出/发版工具中的全部 P0–P3 缺陷，严格按语义化版本（SemVer）完成含结构体布局更新的次版本升级，并沉淀模块扩展审查清单防止同类问题复发。

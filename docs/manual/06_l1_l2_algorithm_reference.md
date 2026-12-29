@@ -22,7 +22,32 @@
 
 - **1D/2D 查表**：用于磁链饱和曲线 `Ld(id, iq)`、效率图、NTC 温度非线性修正与死区电流映射。要求节点数组严格单调递增，初始化时校验边界，越界自动钳位在端点，绝不越界读内存。
 - **Horner 多项式与小维矩阵**：`MOD_POLY` 采用霍纳法则降低乘加次数并抑制舍入误差；`MOD_MATRIX` 提供定长 2×2 / 3×3 / 4×4 矩阵乘法与求逆（零堆内存，供 EKF / 状态观测器使用）。
-- **Welford 在线统计（`MOD_STAT`）**：单遍流式计算均值与方差，避免 `E[X²] - E[X]²` 在大直流偏置下的灾难性相消，已通过 10⁸ 拍长跑不漂移验证。
+- **Welford 在线统计（`MOD_STAT`）**：普通接口单遍计算均值和总体方差。若直流偏置远大于纹波，
+  普通更新的均值增量可能小于一个浮点间隔。此时可用补偿接口保留均值和平方和的舍入残差。
+
+### 连续采样的非等距查表
+
+温度、转速等缓变信号常在同一段内连续采样。对已初始化的非等距表，每个采样流保留一个独立的
+`uint32_t segment = 0u;`，每拍调用 `dpc_interp1d_irregular_cached_f32(&table, x, &segment)`。
+段下标应跨采样周期保存。双精度接口为 `dpc_interp1d_irregular_cached_f64`。
+
+命中时只需确认查询点位于左闭右开区间。未命中时先检查端点，再执行最多 16 次二分比较。
+缓存与表数据分开存放，不能在并发采样流之间共享可写下标。若每拍大幅跳段，
+可直接调用 `dpc_interp1d_irregular_run_f32`，避免每次检查缓存。实时预算须覆盖未命中路径。
+
+### 大直流偏置下的纹波统计
+
+使用 `dpc_stat_compensated_init_f32(&s)` 初始化 `dpc_stat_compensated_f32_t`，逐点调用
+`dpc_stat_compensated_update_f32(&s, sample)`。通过 `dpc_stat_variance_f32(&s.stats, &variance)`
+读取总体方差。扣除已知偏置时按 `(s.stats.mean - bias) + s.mean_tail` 的顺序计算，避免低位再次丢失。
+每次调用都应检查状态码，累计到一百万点后须读取结果并重新初始化。普通接口和补偿接口不能混用更新同一实例。
+
+百万点测试的前半段为 799999.75，后半段为 800000.25。解析总体方差为 0.0625。
+本机 GCC 8.1 单精度实测，普通接口返回 0.125，补偿接口返回约 0.062499985。
+复测命令为 `python tools/ci/check_b2_longrun.py --generator Ninja`。
+
+补偿实例比普通实例多两个同精度浮点数。每步仍只需一次除法，但增加了加减法，适用于后台测量。
+它无法恢复采样时已被量化掉的信号。双精度接口使用相同的 `_f64` 后缀约定。
 
 ---
 
@@ -39,7 +64,14 @@
 
 - **`MOD_LPF1`**：支持后向欧拉（`α = Ts / (τ + Ts)`，支持 CLA）与双线性 Tustin（`dpc_lpf1_tustin_*`，高频衰减更陡）。时间常数 `τ = 1 / (2π·fc)`。
 - **`MOD_BIQUAD`**：Direct Form II Transposed（DF2T）结构，内部执行次正规数冲零与 Jury 稳定性校验，极点全部严格位于单位圆内；是 `MOD_PR` 与 `MOD_NOTCH` 的底层内核。
-- **`MOD_MEDIAN` 与 `MOD_MAVG`**：3/5 点中值滤波用于剔除 ADC 开关毛刺而不拖慢阶跃边沿；滑动平均器采用增量和加周期重校准策略，避免长跑浮点漂移。
+- **`MOD_MEDIAN`** 使用 3/5 点中值滤波剔除 ADC 开关毛刺。
+- **`MOD_MAVG`** 支持 1 至 64 点窗口。窗口未满时，分母为实际采样数。每次更新用 TwoSum
+  保留新旧样本之差的舍入残差，再按操作数的绝对值选择 FastTwoSum 的顺序，补偿窗口求和及归一化
+  的舍入误差。这样可以在大脉冲移出后恢复小信号。
+  例如，单点窗口依次输入 `1000000` 和 `0.015625`，第二次输出应为 `0.015625`。
+  更新保持 O(1)，补偿会增加浮点运算量。请保留严格浮点运算顺序，并在目标平台复测快环耗时。
+  如需定期重算窗口和，可在慢速维护路径调用 `dpc_mavg_rebase_f32` 或 `dpc_mavg_rebase_f64`。
+  运行 `python tools/ci/check_b3_longrun.py --generator Ninja` 可复测混合幅值输入和一亿步长程漂移。
 
 ### 微分、积分与频域分析（`MOD_DIFF` / `MOD_INTEGRATOR` / `MOD_KALMAN1` / `MOD_GOERTZEL` / `MOD_SDFT` / `MOD_SYMCOMP`）
 
@@ -118,8 +150,25 @@
 
 - **测量分析（7 个）**：
   - `MOD_ADC_CAL`：`phys = gain · (raw - offset)`，支持运行中零点校准；
-  - `MOD_RMS` / `MOD_POWER`：快环仅做乘累加，开方延迟到慢环读取，保证快环确定性；
-  - `MOD_ENERGY`：采用 **Kahan 补偿求和**，在高频采样（如 20 kHz）下连续累加数月电度仍保持单精度有效位不丢失；
+  - `MOD_RMS` / `MOD_POWER` 的快环更新不执行开方。固定滑窗 RMS 每次更新为常数时间。
+    慢环调用 `dpc_rms_window_read_f32` 或 `dpc_rms_window_read_f64` 时重新汇总当前窗口的平方值，
+    再除以窗长并开方。读取耗时随窗长变化，最多读取 64 项。调用方须保证读取期间没有并发更新。
+    在完整窗口上调用 `dpc_rms_window_crest_f32` 或 `dpc_rms_window_crest_f64` 可读取含直流分量的峰值因数。
+    此慢环操作不修改状态，最多两遍扫描 64 项。窗口未满返回 `DPC_ERR_STATE`，全部平方值为零时返回
+    `DPC_ERR_RANGE`。详见[峰值因数示例](../verification/numerics.md#window-crest-factor)。
+    若要测量去掉直流后的纹波，用 `dpc_rms_ac_block_f32` 或 `dpc_rms_ac_block_f64` 处理 1 至 64 个有符号原始样本。
+    该接口在后台两遍扫描样本，输入块在调用期间应保持不变，输出不得与输入重叠。
+    现有 RMS 环只保留平方值，无法恢复原始符号。见[交流 RMS 示例](../verification/numerics.md#ac-rms)。
+    `square_sum` 是滚动估计，可能因强脉冲抵消丢失低位，不能代替读取接口。
+  - `MOD_ENERGY`：按幅值排序，用 FastTwoSum 分别保存单拍累加与补偿归并的舍入残差。扩展值为 `joule - compensation`，无法消除输入采样或乘法本身的误差。恰好达到 ±10⁹ J 不报警，超过边界即钳位并返回 `DPC_ERR_RANGE`。反向功率可使累计值离开边界，`saturated` 保持置位直到复位。单拍更新无循环、无除法；
+    需要保留两个方向的总量时，使用 `dpc_energy_split_f32_t` 或 `dpc_energy_split_f64_t`。
+    每个方向各占一个原计量实例。正功率计入 `forward`，负功率的绝对值计入 `reverse`，正负零不改变状态。
+    两侧单独限幅到 10⁹ J。任一侧超限后应检查该侧的 `saturated`，另一侧仍可累计。
+    只关心有符号净电能且两个方向的总量可能超过单侧上限时，继续使用原接口。
+    若净电量远小于两个方向的累计量，可用 `dpc_energy_split_precise_f32` 或 `dpc_energy_split_precise_f64`
+    替代普通更新。它分解功率和采样周期的高低位，将乘积残差并入累加器，要求严格浮点运算。
+    该接口不能修复此前丢失的精度，建议从初始化开始使用同一更新方式。
+    见[分计示例与测试](../verification/numerics.md#energy-split)。
   - `MOD_THD`：整周期 Goertzel 计算基波与 2–8 次谐波总畸变率；
   - `MOD_NTC`：5 点单调分段线性查表并内置开路/短路异常判定；
   - `MOD_ZCD`：带滞回窗口的交流过零点脉冲检测。

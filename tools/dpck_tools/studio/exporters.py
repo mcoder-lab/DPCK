@@ -13,26 +13,29 @@ import tempfile
 from typing import Callable
 import xml.etree.ElementTree as ET
 
+from dpck_tools.studio.catalog import (
+    ExampleEntry,
+    NO_STARTER_ID,
+    compute_dependency_overrides,
+    get_example,
+    missing_symbols,
+)
 from dpck_tools.studio.session import ConfigSummary, ROOT, StudioSession
+from dpck_tools.studio.updater import write_project_metadata
 from dpck_tools.studio.templates import (
     ECLIPSE_UTF8_PROJECT_PREFS,
     ECLIPSE_UTF8_WORKSPACE_PREFS,
     render_ccs_cla_shared_h,
     render_ccs_cla_tasks_cla,
-    render_ccs_main_c,
     render_ccs_projectspec,
     render_host_cmakelists,
-    render_host_main_c,
     render_open_guide_zh,
     render_open_vitis_bat,
-    render_stm32_app_c,
-    render_stm32_app_h,
     render_stm32_build_bat,
     render_stm32_cmakelists,
     render_stm32_keil_iar_guide,
     render_stm32_sources_cmake,
     render_stm32_toolchain_cmake,
-    render_vitis_main_c,
     render_vitis_portable_bat,
     render_vitis_tcl,
     sanitize_project_name,
@@ -46,12 +49,14 @@ CCS_CCXML_TEMPLATE = ROOT / "examples" / "ccs_f28377s" / "targetConfigs" / "TMS3
 
 @dataclass(frozen=True)
 class ExportRequest:
-    """User export parameters collected from the Studio UI."""
+    """User export parameters collected from the Studio UI or CLI."""
 
     export_kind: str  # "ccs" | "vitis_ws" | "vitis_portable" | "stm32_cmake" | "host_cmake" | "generic"
     project_name: str
     output_dir: Path
     include_starter: bool = True
+    example_id: str = "minimal"
+    auto_enable_deps: bool = False
     overwrite: bool = False
     verify_build: bool = False
     # Zynq Vitis options
@@ -254,8 +259,28 @@ def _prepare_output_dir(dest: Path, overwrite: bool) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
 
 
-def _commit_staged_dir(stage: Path, dest: Path, overwrite: bool) -> None:
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junc = getattr(os.path, "isjunction", None)
+    return bool(is_junc is not None and is_junc(path))
+
+
+def _commit_staged_dir(
+    stage: Path,
+    dest: Path,
+    overwrite: bool,
+    *,
+    allowed_root: Path | None = None,
+) -> None:
     """Atomically swap a fully generated staging directory into dest, restoring backup on failure."""
+    if _is_link_or_junction(dest):
+        raise ValueError(f"安全拦截：拒绝覆盖符号链接或目录联接：{dest}")
+    if allowed_root is not None:
+        root_res = allowed_root.resolve()
+        dest_res = dest.resolve()
+        if dest_res == root_res or not dest_res.is_relative_to(root_res):
+            raise ValueError(f"安全拦截：目标路径越界：{dest} 不在 {root_res} 内")
     backup: Path | None = None
     if dest.exists():
         if not overwrite:
@@ -569,6 +594,106 @@ def _verify_host_cmake_build(project_dir: Path, project_name: str, *, include_st
         return "CMake 静态库编译验证通过（0 错误）"
 
 
+def _resolve_export_example(
+    session: StudioSession,
+    summary: ConfigSummary,
+    request: ExportRequest,
+    log: LogFn,
+) -> tuple[ConfigSummary, ExampleEntry | None]:
+    """Validate selected framework example against platform & Kconfig dependencies."""
+    if request.export_kind == "generic" or not request.include_starter or request.example_id == NO_STARTER_ID:
+        return summary, None
+
+    try:
+        example = get_example(request.example_id)
+    except KeyError as exc:
+        raise ValueError(str(exc)) from exc
+
+    if not example.supports_platform(summary.platform):
+        raise ValueError(
+            f"所选示例「{example.name}」仅支持平台 {', '.join(example.platforms)}，"
+            f"当前目标平台为「{summary.platform_label}」。"
+        )
+
+    missing = missing_symbols(example, summary)
+    if missing:
+        if request.auto_enable_deps:
+            log(f"自动补齐示例「{example.id}」所需 Kconfig 模块：{', '.join(missing)}")
+            summary = session.apply_symbol_overrides(compute_dependency_overrides(example))
+        else:
+            raise ValueError(
+                f"当前 Kconfig 配置缺少示例「{example.name}」所需的模块：{', '.join(missing)}。\n"
+                "请在界面点击「一键补齐依赖」，或在 CLI 导出时追加 --auto-deps。"
+            )
+    return summary, example
+
+
+_LAUNCHER_DIRS = {
+    "host": ROOT / "examples" / "launchers" / "host",
+    "cortex_m": ROOT / "examples" / "launchers" / "stm32",
+    "f2837xs": ROOT / "examples" / "launchers" / "f28377s",
+    "zynq7000": ROOT / "examples" / "launchers" / "zynq7000",
+}
+
+
+def _stage_example_sources(
+    example: ExampleEntry,
+    platform: str,
+    src_dir: Path,
+    stage_root: Path,
+    *,
+    rel_prefix: str = "src",
+) -> list[str]:
+    """Copy real C99 example/board/launcher source files from examples/ into src_dir.
+
+    Returns sorted relative POSIX paths (e.g. ["src/bsp_board.c", "src/dpc_board_bsp.h", "src/main.c"]).
+    Zero C source code is embedded in Python strings.
+    """
+    src_dir.mkdir(parents=True, exist_ok=True)
+    copied: list[str] = []
+
+    def _copy_in(src: Path, dst_name: str | None = None) -> None:
+        name = dst_name or src.name
+        _copy_file(src, src_dir / name)
+        rel = f"{rel_prefix}/{name}" if rel_prefix else name
+        if rel not in copied:
+            copied.append(rel)
+
+    if example.board_source:
+        bdir = (ROOT / example.board_source).resolve()
+        _copy_in(ROOT / "examples" / "common" / "dpc_board_bsp.h")
+        for f in sorted(bdir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        if (bdir / "README.md").is_file():
+            _copy_file(bdir / "README.md", stage_root / "EXAMPLE_README.md")
+    elif platform == "host" and example.host_source:
+        hdir = (ROOT / example.host_source).resolve()
+        for f in sorted(hdir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        if example.needs_dbg_proto:
+            _copy_in(ROOT / "examples" / "common" / "dpc_dbg_proto.h")
+        if (hdir / "README.md").is_file():
+            _copy_file(hdir / "README.md", stage_root / "EXAMPLE_README.md")
+    elif example.app_source:
+        adir = (ROOT / example.app_source).resolve()
+        ldir = _LAUNCHER_DIRS.get(platform)
+        if ldir is None or not ldir.is_dir():
+            raise ValueError(f"未找到平台 {platform!r} 对应的启动壳目录")
+        _copy_in(ROOT / "examples" / "common" / "dpc_app_iface.h")
+        for f in sorted(adir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+        for f in sorted(ldir.iterdir()):
+            if f.is_file() and f.suffix in (".c", ".h"):
+                _copy_in(f)
+    else:
+        raise ValueError(f"示例「{example.id}」未声明可用的 C 源码目录")
+
+    return sorted(copied)
+
+
 def export_project(
     session: StudioSession,
     request: ExportRequest,
@@ -602,16 +727,18 @@ def export_project(
             "不能直接导出 PC Host CMake 工程。\n请先在步骤 1 切换到 PC 主机平台。"
         )
 
+    summary, example = _resolve_export_example(session, summary, request, emit)
+
     if kind == "ccs":
-        return _export_ccs(session, summary, project_name, dest, request, emit)
+        return _export_ccs(session, summary, project_name, dest, request, example, emit)
     if kind == "vitis_ws":
-        return _export_vitis_workspace(session, summary, project_name, dest, request, emit)
+        return _export_vitis_workspace(session, summary, project_name, dest, request, example, emit)
     if kind == "vitis_portable":
-        return _export_vitis_portable(session, summary, project_name, dest, request, emit)
+        return _export_vitis_portable(session, summary, project_name, dest, request, example, emit)
     if kind == "stm32_cmake":
-        return _export_stm32_cmake(session, summary, project_name, dest, request, emit)
+        return _export_stm32_cmake(session, summary, project_name, dest, request, example, emit)
     if kind == "host_cmake":
-        return _export_host_cmake(session, summary, project_name, dest, request, emit)
+        return _export_host_cmake(session, summary, project_name, dest, request, example, emit)
     if kind == "generic":
         return _export_generic(session, summary, project_name, dest, request, emit)
     raise ValueError(f"不支持的导出格式：{kind}")
@@ -623,9 +750,11 @@ def _export_ccs(
     project_name: str,
     dest: Path,
     request: ExportRequest,
+    example: ExampleEntry | None,
     log: LogFn,
 ) -> ExportResult:
     _prepare_output_dir(dest, request.overwrite)
+    has_starter = example is not None
     log(f"正在导出 TI CCS 12.x 自包含工程「{project_name}」到：{dest}")
 
     with tempfile.TemporaryDirectory(prefix=".dpck-ccs-", dir=dest.parent) as tmp:
@@ -635,8 +764,10 @@ def _export_ccs(
         _copy_file(CCS_CMD_TEMPLATE, stage / "cmd" / "dpck_f28377s_ram.cmd")
         _copy_file(CCS_CCXML_TEMPLATE, stage / "targetConfigs" / "TMS320F28377S.ccxml")
 
-        if request.include_starter:
-            _write_utf8(stage / "src" / "main.c", render_ccs_main_c(project_name, summary))
+        starter_files: list[str] = []
+        if has_starter:
+            assert example is not None
+            starter_files = _stage_example_sources(example, "f2837xs", stage / "src", stage)
             if summary.enable_cla:
                 _write_utf8(stage / "src" / "dpck_cla_shared.h", render_ccs_cla_shared_h(summary))
                 _write_utf8(stage / "src" / "dpck_cla_tasks.cla", render_ccs_cla_tasks_cla(summary))
@@ -646,8 +777,9 @@ def _export_ccs(
             summary.cpu_sources,
             summary.cla_sources,
             headers,
-            include_starter=request.include_starter,
+            include_starter=has_starter,
             enable_cla=summary.enable_cla,
+            starter_files=starter_files,
         )
         spec_path = stage / f"{project_name}.projectspec"
         _write_utf8(spec_path, spec_content)
@@ -665,14 +797,30 @@ def _export_ccs(
                 cgt,
                 spec_path,
                 enable_cla=summary.enable_cla,
-                include_starter=request.include_starter,
+                include_starter=has_starter,
                 log=log,
             )
             verified = True
             extra = verify_detail
 
-        guide_text = render_open_guide_zh("ccs", project_name, summary, dest, extra)
+        guide_text = render_open_guide_zh(
+            "ccs",
+            project_name,
+            summary,
+            dest,
+            extra,
+            example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
+        )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="ccs",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")
@@ -696,6 +844,7 @@ def _export_vitis_workspace(
     project_name: str,
     dest: Path,
     request: ExportRequest,
+    example: ExampleEntry | None,
     log: LogFn,
 ) -> ExportResult:
     if request.xsa_path is None or not request.xsa_path.is_file():
@@ -710,6 +859,7 @@ def _export_vitis_workspace(
             "或改选「Xilinx Vitis 便携源码包（无 XSA）」。"
         )
 
+    has_starter = example is not None
     _prepare_output_dir(dest, request.overwrite)
     backup: Path | None = None
     if dest.exists():
@@ -725,10 +875,11 @@ def _export_vitis_workspace(
             tmp_path = Path(tmp)
             stage_src = tmp_path / "src"
             headers = _copy_dpck_subset(session, summary, stage_src / "dpck")
-            if request.include_starter:
-                _write_utf8(stage_src / "main.c", render_vitis_main_c(project_name, summary))
+            if has_starter:
+                assert example is not None
+                _stage_example_sources(example, "zynq7000", stage_src, dest)
 
-            auto_build = bool(request.vitis_auto_build and request.include_starter)
+            auto_build = bool(request.vitis_auto_build and has_starter)
             tcl_path = tmp_path / "create_vitis_workspace.tcl"
             _write_utf8(
                 tcl_path,
@@ -761,8 +912,24 @@ def _export_vitis_workspace(
         )
         _write_utf8(dest / "open_in_vitis.bat", render_open_vitis_bat(vitis_exe), newline="\r\n")
 
-        guide_text = render_open_guide_zh("vitis_ws", project_name, summary, dest, verify_detail)
+        guide_text = render_open_guide_zh(
+            "vitis_ws",
+            project_name,
+            summary,
+            dest,
+            verify_detail,
+            example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
+        )
         _write_utf8(dest / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            dest,
+            export_kind="vitis_ws",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir=f"{project_name}/src/dpck",
+        )
         log(verify_detail)
     except Exception:
         if dest.exists():
@@ -795,27 +962,45 @@ def _export_vitis_portable(
     project_name: str,
     dest: Path,
     request: ExportRequest,
+    example: ExampleEntry | None,
     log: LogFn,
 ) -> ExportResult:
     _prepare_output_dir(dest, request.overwrite)
+    has_starter = example is not None
     log(f"正在导出 Zynq-7000 Vitis 便携源码包「{project_name}」到：{dest}")
 
     with tempfile.TemporaryDirectory(prefix=".dpck-vitis-port-", dir=dest.parent) as tmp:
         stage = Path(tmp) / "pkg"
         headers = _copy_dpck_subset(session, summary, stage / "src" / "dpck")
-        if request.include_starter:
-            _write_utf8(stage / "src" / "main.c", render_vitis_main_c(project_name, summary))
+        if has_starter:
+            assert example is not None
+            _stage_example_sources(example, "zynq7000", stage / "src", stage)
         _write_utf8(
             stage / "create_vitis_workspace.tcl",
-            render_vitis_tcl(project_name, summary.zynq_core, auto_build=request.include_starter),
+            render_vitis_tcl(project_name, summary.zynq_core, auto_build=has_starter),
         )
         _write_utf8(
             stage / "一键生成Vitis工程.bat",
             render_vitis_portable_bat(project_name),
             newline="\r\n",
         )
-        guide_text = render_open_guide_zh("vitis_portable", project_name, summary, dest)
+        guide_text = render_open_guide_zh(
+            "vitis_portable",
+            project_name,
+            summary,
+            dest,
+            example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
+        )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="vitis_portable",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="src/dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -837,9 +1022,11 @@ def _export_stm32_cmake(
     project_name: str,
     dest: Path,
     request: ExportRequest,
+    example: ExampleEntry | None,
     log: LogFn,
 ) -> ExportResult:
     _prepare_output_dir(dest, request.overwrite)
+    has_starter = example is not None
     log(f"正在导出 ARM Cortex-M / STM32 工程「{project_name}」到：{dest}")
 
     arm_gcc = request.arm_gcc_path or detect_arm_gcc()
@@ -856,18 +1043,22 @@ def _export_stm32_cmake(
             stage / "dpck" / "dpck_sources.cmake",
             render_stm32_sources_cmake(summary.cpu_sources),
         )
+        starter_c_files: list[str] = []
+        if has_starter:
+            assert example is not None
+            staged = _stage_example_sources(example, "cortex_m", stage / "src", stage)
+            starter_c_files = [p for p in staged if p.endswith(".c")]
+
         _write_utf8(
             stage / "CMakeLists.txt",
             render_stm32_cmakelists(
                 project_name,
                 summary.cpu_sources,
                 summary.cortex_m_core,
-                include_starter=request.include_starter,
+                include_starter=has_starter,
+                starter_c_files=starter_c_files,
             ),
         )
-        if request.include_starter:
-            _write_utf8(stage / "src" / "dpck_stm32_app.h", render_stm32_app_h(project_name, summary))
-            _write_utf8(stage / "src" / "dpck_stm32_app.c", render_stm32_app_c(project_name, summary))
 
         _write_utf8(
             stage / "keil_iar" / "dpck_keil_iar_filelist.txt",
@@ -890,13 +1081,29 @@ def _export_stm32_cmake(
                 stage,
                 project_name,
                 arm_gcc,
-                include_starter=request.include_starter,
+                include_starter=has_starter,
                 log=log,
             )
             verified = True
 
-        guide_text = render_open_guide_zh("stm32_cmake", project_name, summary, dest, verify_detail)
+        guide_text = render_open_guide_zh(
+            "stm32_cmake",
+            project_name,
+            summary,
+            dest,
+            verify_detail,
+            example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
+        )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="stm32_cmake",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -920,31 +1127,58 @@ def _export_host_cmake(
     project_name: str,
     dest: Path,
     request: ExportRequest,
+    example: ExampleEntry | None,
     log: LogFn,
 ) -> ExportResult:
     _prepare_output_dir(dest, request.overwrite)
+    has_starter = example is not None
     log(f"正在导出 PC Host 独立 CMake 工程「{project_name}」到：{dest}")
 
     with tempfile.TemporaryDirectory(prefix=".dpck-host-", dir=dest.parent) as tmp:
         stage = Path(tmp) / "proj"
         headers = _copy_dpck_subset(session, summary, stage / "dpck")
+        starter_c_files: list[str] = []
+        if has_starter:
+            assert example is not None
+            staged = _stage_example_sources(example, "host", stage / "src", stage)
+            starter_c_files = [p for p in staged if p.endswith(".c")]
+
         _write_utf8(
             stage / "CMakeLists.txt",
-            render_host_cmakelists(project_name, summary.cpu_sources, include_starter=request.include_starter),
+            render_host_cmakelists(
+                project_name,
+                summary.cpu_sources,
+                include_starter=has_starter,
+                starter_c_files=starter_c_files,
+            ),
         )
-        if request.include_starter:
-            _write_utf8(stage / "src" / "main.c", render_host_main_c(project_name, summary))
 
         verified = False
         verify_detail = ""
         if request.verify_build:
             verify_detail = _verify_host_cmake_build(
-                stage, project_name, include_starter=request.include_starter, log=log
+                stage, project_name, include_starter=has_starter, log=log
             )
             verified = True
 
-        guide_text = render_open_guide_zh("host_cmake", project_name, summary, dest, verify_detail)
+        guide_text = render_open_guide_zh(
+            "host_cmake",
+            project_name,
+            summary,
+            dest,
+            verify_detail,
+            example_label=example.display_label if example else "仅裁剪算法库（无示例主程序）",
+        )
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="host_cmake",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=example.id if example else NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir="dpck",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个源文件，{len(headers) + 1} 个头文件）")
@@ -978,6 +1212,15 @@ def _export_generic(
         headers = _copy_dpck_subset(session, summary, stage)
         guide_text = render_open_guide_zh("generic", project_name, summary, dest)
         _write_utf8(stage / "如何打开本工程.txt", guide_text)
+        write_project_metadata(
+            stage,
+            export_kind="generic",
+            project_name=project_name,
+            platform=summary.platform,
+            example_id=NO_STARTER_ID,
+            config_hash=summary.config_hash,
+            dpck_subdir=".",
+        )
         _commit_staged_dir(stage, dest, request.overwrite)
 
     log(f"导出成功：{dest}（{len(summary.cpu_sources)} 个 CPU 源文件，{len(summary.cla_sources)} 个 CLA 源文件，{len(headers) + 1} 个头文件）")

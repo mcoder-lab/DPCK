@@ -99,9 +99,6 @@ class KconfigNavigationTests(unittest.TestCase):
     def test_modules_have_correct_navigation_categories(self):
         _, paths = menus_and_symbols(self.cli.new_config())
         cases = {
-            "M1": ("L3 控制应用", "旧配置兼容"),
-            "M2_PFC": ("L3 控制应用", "旧配置兼容"),
-            "M3": ("L3 控制应用", "旧配置兼容"),
             "MOD_LPF1": ("L1 基础算法", "DSP"),
             "MOD_TRANSFORM": ("L1 基础算法", "DSP"),
             "MOD_TRIG": ("L1 基础算法", "基础数学"),
@@ -173,12 +170,17 @@ class KconfigNavigationTests(unittest.TestCase):
             if symbol.startswith(("MOD_", "APP_", "HOST_", "CLA_MOD_")):
                 self.assertGreaterEqual(len(ancestry), 2, symbol)
 
-    def test_standalone_app_does_not_select_cumulative_preset(self):
+    def test_legacy_milestone_presets_are_removed(self):
+        kconf = self.cli.new_config()
+        for legacy in ("M1", "M2_GRID", "M2_ALGORITHMS", "M2_PFC", "M2_HALL", "M2", "M3"):
+            self.assertNotIn(legacy, kconf.syms)
+
+    def test_standalone_app_does_not_pull_in_other_applications(self):
         kconf = self.cli.new_config()
         kconf.syms["APP_BOOST_PFC"].set_value("y")
         self.cli.verify(kconf)
         self.assertEqual(kconf.syms["APP_BOOST_PFC"].str_value, "y")
-        for other in ("APP_BUCK", "APP_MC_FOC", "M1", "M2_PFC"):
+        for other in ("APP_BUCK", "APP_MC_FOC", "APP_GRID_TIE"):
             self.assertEqual(kconf.syms[other].str_value, "n", other)
         self.assertEqual(kconf.syms["MOD_SOGI_PLL"].str_value, "y")
 
@@ -192,34 +194,18 @@ class KconfigNavigationTests(unittest.TestCase):
                        "MOD_SOFTSTART", "MOD_FAULT", "MOD_FRA",
                        "MOD_PFM", "MOD_INTERLEAVE", "MOD_BURST"):
             self.assertEqual(kconf.syms[symbol].str_value, "y", symbol)
-        for symbol in ("M1", "M2", "M2_PFC", "APP_BUCK",
-                       "APP_MC_FOC", "APP_MC_SMO", "APP_BOOST_PFC"):
+        for symbol in ("APP_BUCK", "APP_MC_FOC", "APP_MC_SMO", "APP_BOOST_PFC"):
             self.assertEqual(kconf.syms[symbol].str_value, "n", symbol)
 
-    def test_m3_standalone_apps_and_full_cumulative_preset(self):
+    def test_standalone_dab_eps_pulls_only_its_dependencies(self):
         kconf = self.cli.new_config()
         kconf.syms["APP_DAB_EPS"].set_value("y")
         self.cli.verify(kconf)
         for name in ("APP_DAB_SPS", "APP_DAB_EPS", "MOD_PHASE_SHIFT_EPS",
                      "MOD_PI", "MOD_FAULT"):
             self.assertEqual(kconf.syms[name].str_value, "y", name)
-        for name in ("M1", "M2", "M3", "APP_MC_FOC", "APP_GRID_TIE"):
+        for name in ("APP_MC_FOC", "APP_GRID_TIE", "APP_LLC"):
             self.assertEqual(kconf.syms[name].str_value, "n", name)
-        full = self.cli.new_config()
-        full.syms["M3"].set_value("y")
-        self.cli.verify(full)
-        for name in ("M1", "M2", "M3", "APP_DAB_EPS", "APP_LLC",
-                     "APP_TOTEM_PFC", "APP_GRID_TIE", "APP_MOTOR_ID",
-                     "MOD_FLUX", "MOD_FRA"):
-            self.assertEqual(full.syms[name].str_value, "y", name)
-
-    def test_m2_pfc_preset_remains_cumulative(self):
-        kconf = self.cli.new_config()
-        kconf.syms["M2_PFC"].set_value("y")
-        self.cli.verify(kconf)
-        for symbol in ("M1", "M2_GRID", "M2_ALGORITHMS", "APP_BUCK",
-                       "APP_MC_FOC", "APP_BOOST_PFC"):
-            self.assertEqual(kconf.syms[symbol].str_value, "y", symbol)
 
     def test_l1_l2_module_discovery_excludes_l3_sensor_mods(self):
         names = self.cli.l0_l2_modules(self.cli.new_config())
@@ -256,7 +242,7 @@ class KconfigNavigationTests(unittest.TestCase):
         self.cli.verify(kconf)
         for name in ("MOD_FRA", "HOST_BUILD_TESTS", "MOD_TRIG"):
             self.assertEqual(kconf.syms[name].str_value, "y", name)
-        for name in ("MOD_PI", "M1", "M2", "M3", "APP_DAB_SPS"):
+        for name in ("MOD_PI", "APP_DAB_SPS", "APP_BUCK", "APP_MC_FOC"):
             self.assertEqual(kconf.syms[name].str_value, "n", name)
 
     def test_l0_denormal_default_and_assert_level_range(self):
@@ -274,7 +260,7 @@ class KconfigNavigationTests(unittest.TestCase):
                 self.assertEqual(selected.syms["DEBUG_ASSERT_LEVEL"].str_value, level)
 
     def test_export_order_independent_of_ui_menu_position(self):
-        minimal = ("DPC_CFG_M2=y\n"
+        minimal = ("DPC_CFG_APP_BUCK=y\n"
                    "DPC_CFG_HOST_BUILD_TESTS=y\n"
                    "DPC_CFG_BACKEND_TRIG_POLY=y\n"
                    "# DPC_CFG_ENABLE_F64 is not set\n"
@@ -282,8 +268,8 @@ class KconfigNavigationTests(unittest.TestCase):
         expected = ("DPC_CFG_PLATFORM_ZYNQ7000=y\n"
                     "DPC_CFG_BACKEND_TRIG_POLY=y\n"
                     "# DPC_CFG_ENABLE_F64 is not set\n"
-                    "DPC_CFG_HOST_BUILD_TESTS=y\n"
-                    "DPC_CFG_M2=y\n")
+                    "DPC_CFG_APP_BUCK=y\n"
+                    "DPC_CFG_HOST_BUILD_TESTS=y\n")
         result = self.cli.stable_defconfig_order(minimal)
         self.assertEqual(result, expected)
         self.assertEqual(self.cli.stable_defconfig_order(result), result)

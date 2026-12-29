@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_buck_il_f32.c
  *  @brief 多相交错并联 Buck 公共电压环、独立均流与动态切相实现。
+ *  @details
+ *    控制框图：v_ref(预偏置软启动) - vout -> 公共电压 PI -> i_total_ref / N ->
+ *    各相独立电流 PI(i_phase_ref - i_k) -> duty[k]，叠加 360°/N 交错相位偏移。
+ *    切相逻辑：软启动完成后，按单相均流低于切相阈值滞回减相、高于切回阈值无扰加相。
  */
 #include "L3/app/power/dcdc/dpc_buck_il_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/* 内部辅助：校验交错 Buck 配置中的浮点参数均为有限值。 */
 static uint32_t dpc_priv_il_finite(const dpc_buck_il_cfg_f32_t *cfg)
 {
     return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->slew) && dpc_isfinite_f32(cfg->v_in_min) &&
@@ -27,6 +32,13 @@ static void dpc_priv_il_reset(dpc_buck_il_f32_t *b)
     (void)dpc_interleave_set_count_f32(&b->interleave, b->phase_count);
 }
 
+/** @brief 初始化多相交错并联 Buck 控制器（支持 2~4 相均流与动态切相）。
+ *  @details 初始化公共电压外环、各相独立电流内环、软启动及交错相位发生器；失败自动清零实例。
+ *  @param[out] il_buck 交错 Buck 实例指针（不可为 NULL）。
+ *  @param[in]  cfg     配置结构体（含相数、最小相数、切相滞回门限、驻留拍数与双环 PI）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；各相共享同一内环参数配置，但独立维持各自积分状态以消除 DCR 偏差。
+ */
 dpc_status_t dpc_buck_il_init_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_cfg_f32_t *cfg)
 {
     if (il_buck == NULL)
@@ -137,6 +149,17 @@ static void dpc_priv_il_update_shed(dpc_buck_il_f32_t *b, dpc_f32_t i_per_phase,
     }
 }
 
+/** @brief 多相交错 Buck 快环单拍执行（含预偏置软启、公共外环、动态切相与各相独立均流）。
+ *  @details
+ *    阶段 1：安全封波初始化并校验输入/母线/各相过流故障，异常保持 armed=1 锁存；
+ *    阶段 2：使能上升沿以 clamp(vout, 0, reference) 预置软启起点，避免预充电容倒灌；
+ *    阶段 3：电压外环输出总电流指令；软启完成后按单相均流执行防抖减相或零延迟无扰加相；
+ *    阶段 4：将总电流均分给 active_phases 个激活相，分别运行独立电流 PI 与 360°/N 相移。
+ *  @param[in,out] il_buck 已初始化的交错 Buck 实例（单写者）。
+ *  @param[in]     in      本拍输入/输出电压、各相电感电流、给定电压及使能信号。
+ *  @param[out]    out     完全覆写的各相占空比、相移、相使能掩码、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；非激活相占空比与 phase_enable 严格归零。
+ */
 void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_f32_t *in,
                                dpc_buck_il_out_f32_t *out)
 {
@@ -167,6 +190,7 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
         return;
     }
 
+    const uint32_t was_armed    = il_buck->armed;
     il_buck->armed              = 1u;
     const uint32_t sample_fault = dpc_priv_il_check(il_buck, in);
     if (sample_fault != 0u)
@@ -181,6 +205,16 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
         return;
     }
 
+    if (was_armed == 0u)
+    {
+        /* 预偏置软启动：以实测输出电压钳位至 [0, reference] 起坡，防止多相倒灌。 */
+        dpc_f32_t seed = (in->vout > 0.0f) ? in->vout : 0.0f;
+        if (seed > in->reference)
+        {
+            seed = in->reference;
+        }
+        dpc_softstart_reset_f32(&il_buck->start, seed);
+    }
     const dpc_f32_t v_ref       = dpc_softstart_run_f32(&il_buck->start, in->reference, 1u);
     const dpc_f32_t i_total_ref = dpc_pi_run_f32(&il_buck->outer, v_ref - in->vout);
 
@@ -221,6 +255,11 @@ void dpc_buck_il_fast_step_f32(dpc_buck_il_f32_t *il_buck, const dpc_buck_il_in_
     out->faults            = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除多相交错 Buck 故障锁存并恢复全相初始状态。
+ *  @param[in,out] il_buck 已初始化的交错 Buck 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须在外部观测到 enable==0 后显式调用。
+ */
 dpc_status_t dpc_buck_il_clear_f32(dpc_buck_il_f32_t *il_buck)
 {
     if (il_buck == NULL)

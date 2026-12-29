@@ -6,8 +6,9 @@
 #define DPC_F2837XS_MAILBOX_H
 
 #include "L2/ctrl/controller/dpc_pi_f32.h"
+#include "dpc_test_suites.h"
 
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
 #include "L3/app/motor/foc/dpc_foc_current_f32.h"
 #endif
 
@@ -47,7 +48,7 @@ extern volatile dpc_cla_output_t dpc_cla_output;
 
 void dpc_cla_task(void);
 
-#if DPC_CFG_M1 && DPC_CFG_CLA_MOD_FOC_CURRENT
+#if DPC_TEST_HAS_M1_SUITE && DPC_CFG_CLA_MOD_FOC_CURRENT
 #define DPC_TIMING_FOC_STEPS 128u
 
 typedef struct

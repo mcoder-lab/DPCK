@@ -1,11 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_grid_tie_f32.c
- *  @brief 三相并网 PLL 运行许可、电流 PI 解耦、无功优先及 SVPWM。
+ *  @brief 三相 LCL 并网逆变器控制实现：SRF-PLL、LVRT/HVRT 无功优先、有源阻尼与 SVPWM。
+ *  @details
+ *    控制框图：
+ *      1. SRF-PLL 锁相（含失锁滞回防抖，保障 LVRT 瞬间相角跳变不误脱网）；
+ *      2. 故障穿越无功优先：电网跌落（<0.9Un）/骤升（>1.1Un）优先注入无功 iq，
+ *         有功电流容量按欧氏圆 Id_max = sqrt(I_lim^2 - Iq^2) 动态分配；
+ *      3. dq 解耦电流内环：v_dq = vg_dq + PI(i_ref - i) ∓ ωL*i_qd - R_damp*i_cap_dq，
+ *         超电压圆按轴同向抗饱和，归一化后送 SVPWM 输出三相占空比。
  */
 #include "L3/app/power/dcac/dpc_grid_tie_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/* 内部辅助：校验三相并网逆变器全部浮点配置参数有限性。 */
 static uint32_t dpc_priv_grid_finite(const dpc_grid_tie_cfg_f32_t *cfg)
 {
     return (uint32_t)(dpc_isfinite_f32(cfg->ts) && dpc_isfinite_f32(cfg->grid_nominal) &&
@@ -17,6 +25,13 @@ static uint32_t dpc_priv_grid_finite(const dpc_grid_tie_cfg_f32_t *cfg)
                       dpc_isfinite_f32(cfg->duty_guard) && dpc_isfinite_f32(cfg->lock_tol));
 }
 
+/** @brief 初始化三相 LCL 并网逆变器（SRF-PLL、dq 电流 PI、LVRT/HVRT 穿越与有源阻尼）。
+ *  @details 预计算 1/grid_nominal 与每拍参考步进 ref_step；校验母线满足 >=1.8*Un；失败清零实例。
+ *  @param[out] grid 三相并网逆变器实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（含额定网压峰值、过流/阻尼/无功穿越系数、PLL 与 dq PI）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用。
+ */
 dpc_status_t dpc_grid_tie_init_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_cfg_f32_t *cfg)
 {
     if (grid == NULL)
@@ -68,9 +83,11 @@ dpc_status_t dpc_grid_tie_init_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_
 
 static void dpc_priv_grid_reset(dpc_grid_tie_f32_t *grid)
 {
-    grid->lock_count = 0u;
-    grid->d_ref      = 0.0f;
-    grid->q_ref      = 0.0f;
+    grid->lock_count   = 0u;
+    grid->unlock_count = 0u;
+    grid->was_locked   = 0u;
+    grid->d_ref        = 0.0f;
+    grid->q_ref        = 0.0f;
     dpc_pi_reset_f32(&grid->d, 0.0f);
     dpc_pi_reset_f32(&grid->q, 0.0f);
     dpc_pi_reset_f32(&grid->pll.loop, 0.0f);
@@ -78,6 +95,7 @@ static void dpc_priv_grid_reset(dpc_grid_tie_f32_t *grid)
     grid->pll.omega = grid->pll.omega_nom;
 }
 
+/* 内部辅助：校验采样/互锁/电网有效及相电压、并网电流、LCL 电容电流与直流母线边界。 */
 static uint32_t dpc_priv_grid_sample(const dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->grid_valid != 1u) || (in->interlock_ok != 1u) ||
@@ -140,27 +158,60 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     const dpc_ab_f32_t normalized = {vg->alpha * grid->inv_grid, vg->beta * grid->inv_grid};
     out->theta                    = dpc_srf_pll_run_f32(&grid->pll, &normalized);
     out->omega                    = grid->pll.omega;
+    /* PLL 锁相滞回防抖：锁定后放宽失锁门限至 1.5*lock_tol 并要求连续多拍超限，
+     * 防止低电压穿越（LVRT）瞬间相角跳变导致单拍误脱网并清空电流环积分器。
+     */
     const dpc_f32_t q_error       = grid->pll.q_error;
-    if ((q_error < grid->lock_tol) && (q_error > -grid->lock_tol) && (grid->pll.d_axis > 0.4f))
+    const uint32_t  unlock_thresh = (grid->lock_samples >= 4u) ? (grid->lock_samples / 2u) : 2u;
+    if (grid->was_locked == 0u)
     {
-        if (grid->lock_count < grid->lock_samples)
+        if ((q_error < grid->lock_tol) && (q_error > -grid->lock_tol) && (grid->pll.d_axis > 0.4f))
         {
-            ++grid->lock_count;
+            if (grid->lock_count < grid->lock_samples)
+            {
+                ++grid->lock_count;
+            }
         }
+        else
+        {
+            grid->lock_count = 0u;
+        }
+        out->locked = (grid->lock_count >= grid->lock_samples) ? 1u : 0u;
     }
     else
     {
-        grid->lock_count = 0u;
+        const dpc_f32_t unlock_tol = 1.5f * grid->lock_tol;
+        if ((q_error < unlock_tol) && (q_error > -unlock_tol) && (grid->pll.d_axis > 0.25f))
+        {
+            grid->unlock_count = 0u;
+            out->locked        = 1u;
+        }
+        else
+        {
+            ++grid->unlock_count;
+            if (grid->unlock_count >= unlock_thresh)
+            {
+                grid->lock_count   = 0u;
+                grid->unlock_count = 0u;
+                out->locked        = 0u;
+            }
+            else
+            {
+                out->locked = 1u;
+            }
+        }
     }
-    out->locked = (grid->lock_count >= grid->lock_samples) ? 1u : 0u;
     if (out->locked == 0u)
     {
         dpc_pi_reset_f32(&grid->d, 0.0f);
         dpc_pi_reset_f32(&grid->q, 0.0f);
-        grid->d_ref = 0.0f;
-        grid->q_ref = 0.0f;
+        grid->d_ref        = 0.0f;
+        grid->q_ref        = 0.0f;
+        grid->was_locked   = 0u;
+        grid->unlock_count = 0u;
         return;
     }
+    grid->was_locked = 1u;
 
     dpc_sincos_f32_t trig;
     dpc_ab_f32_t     measured;
@@ -192,8 +243,9 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     {
         q_request = -grid->current_limit;
     }
-    const dpc_f32_t abs_q      = (q_request < 0.0f) ? -q_request : q_request;
-    const dpc_f32_t d_capacity = grid->current_limit - abs_q;
+    /* 无功优先下的有功电流欧氏圆余量：Id_max = sqrt(I_lim^2 - Iq^2)，较菱形范数提升至多 29.3% 有功输出能力。 */
+    const dpc_f32_t rem_sq     = grid->current_limit * grid->current_limit - q_request * q_request;
+    const dpc_f32_t d_capacity = (rem_sq > 0.0f) ? (rem_sq * dpc_port_rsqrt_f32(rem_sq)) : 0.0f;
     dpc_f32_t       d_request  = in->id_ref;
     if (d_request > d_capacity)
     {
@@ -249,6 +301,17 @@ static void dpc_priv_grid_run(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f3
     }
 }
 
+/** @brief 三相 LCL 并网逆变器快环单拍执行（电网幅值监测 + SRF-PLL + LVRT/HVRT + SVPWM）。
+ *  @details
+ *    阶段 1：安全封波初始化、校验输入/母线/相电流/电容电流及网压幅值窗 [grid_min, grid_max]；
+ *    阶段 2：运行 SRF-PLL 与失锁滞回防抖（避免 LVRT 相角跳变误脱网）；未锁定期间清内环封波；
+ *    阶段 3：电网跌落(<0.9Un)/骤升(>1.1Un) 无功优先，按欧氏圆 sqrt(I_lim^2 - Iq^2) 分配有功；
+ *    阶段 4：执行 dq 解耦 + 电容电流有源阻尼 + 电压圆方向抗饱和 + SVPWM，并输出瞬时 P/Q。
+ *  @param[in,out] grid 已初始化的并网逆变器实例（单写者）。
+ *  @param[in]     in   本拍三相网压、并网电流、LCL 电容电流、母线电压与 dq 电流指令。
+ *  @param[out]    out  完全覆写的三相占空比、锁相状态、穿越模式、P/Q 功率、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；并网继电器合闸与孤岛检测须由外部并网保护模块配合。
+ */
 void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_f32_t *in, dpc_grid_tie_out_f32_t *out)
 {
     if (out == NULL)
@@ -304,9 +367,18 @@ void dpc_grid_tie_fast_step_f32(dpc_grid_tie_f32_t *grid, const dpc_grid_tie_in_
     out->faults = grid->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除并网逆变器故障锁存并复位 PLL 与 dq 内环。
+ *  @param[in,out] grid 已初始化的并网逆变器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_grid_tie_clear_f32(dpc_grid_tie_f32_t *grid)
 {
-    if ((grid == NULL) || (grid->ready == 0u) || (grid->armed != 0u))
+    if (grid == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((grid->ready == 0u) || (grid->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

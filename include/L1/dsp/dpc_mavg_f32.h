@@ -17,7 +17,7 @@ typedef struct
 {
     dpc_f32_t ring[DPC_MAVG_MAX_TAPS]; /**< 样本历史，未用元素为零。 */
     dpc_f32_t sum;                     /**< 滑动总和。 */
-    dpc_f32_t compensation;            /**< Kahan 误差补偿。 */
+    dpc_f32_t compensation;            /**< TwoSum 舍入补偿，扩展总和为 sum - compensation。 */
     uint16_t  window;                  /**< 窗长 1..64。 */
     uint16_t  index;                   /**< 下一写入索引。 */
     uint16_t  filled;                  /**< 已写入样本数。 */
@@ -39,7 +39,7 @@ dpc_status_t dpc_mavg_init_f32(dpc_mavg_f32_t *filter, uint16_t window);
  */
 dpc_status_t dpc_mavg_run_f32(dpc_mavg_f32_t *filter, dpc_f32_t input, dpc_f32_t *value);
 
-/** @brief 低频重新汇总窗口并归零补偿，用于长期抑制数值漂移。
+/** @brief 低频重新汇总窗口并重建补偿，用于长期抑制数值漂移。
  *  @param[in,out] filter 已初始化实例。
  *  @return DPC_OK 或 DPC_ERR_PARAM。
  *  @note CPU 维护路径，最多 64 次累加，不属于快环。

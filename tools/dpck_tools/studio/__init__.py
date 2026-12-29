@@ -3,4 +3,4 @@
 
 __all__ = ["STUDIO_VERSION"]
 
-STUDIO_VERSION = "1.6.0"
+STUDIO_VERSION = "2.0.0"

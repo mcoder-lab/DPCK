@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_energy_f32.h
- *  @brief 有功功率按拍累积有符号电能，Kahan 补偿。
+ *  @brief 有功功率按拍累积有符号电能，按幅值排序补偿舍入误差。
  */
 #ifndef DPC_ENERGY_F32_H
 #define DPC_ENERGY_F32_H
@@ -10,10 +10,10 @@ extern "C" {
 #endif
 typedef struct
 {
-    dpc_f32_t ts;           /**< 采样周期 [s]。 */
-    dpc_f32_t joule;        /**< 累计电能 [J]，正/负功率可相互抵消。 */
-    dpc_f32_t compensation; /**< Kahan 数值补偿 [J]。 */
-    uint16_t  saturated;    /**< 计量限幅事件锁存。 */
+    dpc_f32_t ts;             /**< 采样周期 [s]。 */
+    dpc_f32_t joule;          /**< 累计电能 [J]，正/负功率可相互抵消。 */
+    dpc_f32_t compensation;   /**< 舍入补偿 [J]，扩展值为 joule - compensation。 */
+    uint16_t  saturated;      /**< 计量限幅事件锁存。 */
 } dpc_energy_f32_t;
 
 /** @brief 初始化电能积分，失败清零。
@@ -27,7 +27,7 @@ dpc_status_t dpc_energy_init_f32(dpc_energy_f32_t *energy, dpc_f32_t ts);
  *  @param[in,out] energy 运行状态。
  *  @param[in] power 有限有功功率 [W]。
  *  @return DPC_OK / DPC_ERR_RANGE / DPC_ERR_STATE；限幅后置 saturated。
- *  @note 无循环、无除法，CPU 快路径；达到计量上限不绕回。
+ *  @note 无循环、无除法。恰好达到边界不置位，越界后允许反向积分，锁存由 reset 清除。
  */
 dpc_status_t dpc_energy_run_f32(dpc_energy_f32_t *energy, dpc_f32_t power);
 
@@ -41,6 +41,42 @@ dpc_f32_t dpc_energy_wh_f32(const dpc_energy_f32_t *energy);
  *  @param[in,out] energy 有效实例。
  */
 void dpc_energy_reset_f32(dpc_energy_f32_t *energy);
+
+/** 双向分计。两侧均保存非负电量，可分别用 dpc_energy_wh_f32 读取。 */
+typedef struct
+{
+    dpc_energy_f32_t forward; /**< 正功率累计量。 */
+    dpc_energy_f32_t reverse; /**< 负功率绝对值累计量。 */
+} dpc_energy_split_f32_t;
+
+/** @brief 同时初始化两个方向，ts 单位为秒，范围及状态码同 dpc_energy_init_f32。 */
+dpc_status_t dpc_energy_split_init_f32(dpc_energy_split_f32_t *meter, dpc_f32_t ts);
+
+/** @brief 更新有符号有功功率 [W]。正负零均不计量。
+ *  @param[in,out] meter 已初始化的独占实例。
+ *  @param[in] power 有限功率，绝对值不超过 1e6 W。
+ *  @return DPC_OK、DPC_ERR_STATE 或 DPC_ERR_RANGE。非法输入不写状态。
+ *  @note 单拍最多一次积分，无循环、无除法。单侧超过 1e9 J 时钳位并锁存，另一侧仍可用。
+ */
+dpc_status_t dpc_energy_split_run_f32(dpc_energy_split_f32_t *meter, dpc_f32_t power);
+
+/** @brief 双向分计的乘积补偿更新，保留单拍功率乘采样周期的舍入残差。
+ *  @param[in,out] meter 已初始化的独占实例。
+ *  @param[in] power 有限有功功率 [W]，绝对值不超过 1e6。
+ *  @return 同 dpc_energy_split_run_f32，限幅判定包含乘积残差。
+ *  @note 无循环、无除法。需要严格浮点运算，不能修正采样周期量化或下溢。
+ */
+dpc_status_t dpc_energy_split_precise_f32(dpc_energy_split_f32_t *meter, dpc_f32_t power);
+
+/** @brief 读取正向减反向的补偿净电量 [J]。任一侧饱和后仅代表已记录的差额。
+ *  @param[in] meter 有效且由调用方同步的实例。
+ *  @return 有符号净电量。
+ */
+dpc_f32_t dpc_energy_split_net_f32(const dpc_energy_split_f32_t *meter);
+
+/** @brief 同时清零两侧电量、补偿和饱和标志，保留采样周期。传入有效实例。 */
+void dpc_energy_split_reset_f32(dpc_energy_split_f32_t *meter);
+
 #ifdef __cplusplus
 }
 #endif

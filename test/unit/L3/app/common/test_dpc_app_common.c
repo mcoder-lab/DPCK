@@ -336,6 +336,85 @@ static void test_scope_trigger_wrap_and_decimation(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-5f, 1.5f, val);
 }
 
+static void test_v200_seq_and_scope_regressions(void)
+{
+    /* L3-08: RUN 稳态满 recovery_delay 清零 retries_used；
+     * STOP->INIT 若 enable 仍高则要求先拉低再拉高。
+     */
+    dpc_seq_t           seq;
+    const dpc_seq_cfg_t scfg = {2u, 10u, 10u, 3u, 4u, 2u, 0u};
+    dpc_seq_in_t        sin  = {0};
+    dpc_seq_out_t       sout;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_init(&seq, &scfg));
+
+    sin.enable_cmd        = 1u;
+    sin.self_test_ok      = 1u;
+    sin.precharge_ok      = 1u;
+    sin.softstart_done    = 1u;
+    sin.fault_recoverable = 1u;
+    for (uint32_t k = 0u; k < 8u; ++k)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    }
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_RUN, sout.state);
+
+    sin.fault_active = 1u;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_FAULT, sout.state);
+    sin.fault_active = 0u;
+    for (uint32_t k = 0u; k < 12u; ++k)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+        if (sout.state == DPC_SEQ_RUN)
+        {
+            break;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_RUN, sout.state);
+    TEST_ASSERT_EQUAL_UINT16(1u, sout.retries_used);
+    for (uint32_t k = 0u; k < scfg.recovery_delay; ++k)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    }
+    TEST_ASSERT_EQUAL_UINT16(0u, sout.retries_used);
+
+    sin.enable_cmd = 0u;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_STOP, sout.state);
+    sin.enable_cmd = 1u;
+    for (uint32_t k = 0u; k < scfg.stop_ticks; ++k)
+    {
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    }
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_INIT, sout.state);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_INIT, sout.state);
+    sin.enable_cmd = 0u;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    sin.enable_cmd = 1u;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_seq_step(&seq, &sin, &sout));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SEQ_SELF_TEST, sout.state);
+
+    /* L3-09: NaN 样本不破坏抽取相位；支持 force_trigger 与 abort */
+    dpc_scope_f32_t           sc;
+    const dpc_scope_cfg_f32_t cfg = {50.0f, 8u, 2u, 2u, 1u, 0u, DPC_SCOPE_TRIG_RISING, 0u};
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_init_f32(&sc, &cfg));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_arm_f32(&sc));
+    dpc_f32_t v = 1.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_push_f32(&sc, &v));
+    const dpc_f32_t bad = DPC_TEST_NAN_F32;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_scope_push_f32(&sc, &bad));
+    TEST_ASSERT_EQUAL_UINT32(1u, sc.decim_counter);
+    v = 2.0f;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_push_f32(&sc, &v));
+    TEST_ASSERT_EQUAL_UINT32(1u, sc.filled);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_force_trigger_f32(&sc));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SCOPE_TRIGGERED, sc.state);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_scope_abort_f32(&sc));
+    TEST_ASSERT_EQUAL_UINT16(DPC_SCOPE_IDLE, sc.state);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_STATE, dpc_scope_force_trigger_f32(&sc));
+}
+
 int main(void)
 {
     if (dpc_test_enable_fp_traps() != 0)
@@ -348,5 +427,6 @@ int main(void)
     RUN_TEST(test_param_shadow_lockfree_protocol);
     RUN_TEST(test_seq_lifecycle_timeouts_and_recovery);
     RUN_TEST(test_scope_trigger_wrap_and_decimation);
+    RUN_TEST(test_v200_seq_and_scope_regressions);
     return UNITY_END();
 }

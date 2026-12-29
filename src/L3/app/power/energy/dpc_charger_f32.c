@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_charger_f32.c
  *  @brief 多段电池充电器状态机、温度电压补偿、热降额及 Wh/Ah 累计实现。
+ *  @details
+ *    充电阶段机：IDLE -> PRECHARGE(低倍率涓流唤醒深度放电电芯) -> CC(恒流快充) ->
+ *    CV(恒压吸收，电流降至截止阈值后转浮充或充满) -> FLOAT(浮充维持) / DONE。
+ *    热管理与双环：根据电芯温度做 NTC 电压温补与功率热降额，电压环与电流环取最小值竞争输出。
  */
 #include "L3/app/power/energy/dpc_charger_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/* 内部辅助：浮点区间钳位 [lo, hi]。 */
 static dpc_f32_t dpc_priv_chg_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
     if (val < lo)
@@ -67,6 +72,13 @@ static void dpc_priv_chg_reset(dpc_charger_f32_t *chg)
     chg->alarms        = 0u;
 }
 
+/** @brief 初始化多段电池充电器管理状态机、温补曲线、热降额与 64 位节拍超时门限。
+ *  @details 将秒级超时换算为 uint64_t 拍数消除高频浮点累积停滞，并初始化能量计与降额器；失败清零。
+ *  @param[out] chg 充电器实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（电压单调序 v_min < v_pre < v_cv < v_trip，温度与超时参数）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数或阈值顺序不合法。
+ *  @note 初始化阶段调用；本模块输出目标 (v_ref, i_ref) 供下游功率级闭环跟踪。
+ */
 dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_f32_t *cfg)
 {
     static const dpc_charger_f32_t empty = {0};
@@ -127,6 +139,7 @@ dpc_status_t dpc_charger_init_f32(dpc_charger_f32_t *chg, const dpc_charger_cfg_
     return DPC_OK;
 }
 
+/* 内部辅助：校验采样/BMS 互锁、电池过压/欠压、过流及高低温保护门限。 */
 static uint32_t dpc_priv_chg_check(dpc_charger_f32_t *chg, const dpc_charger_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || !dpc_isfinite_f32(in->v_bat) ||
@@ -201,6 +214,17 @@ static void dpc_priv_chg_accumulate(dpc_charger_f32_t *chg, dpc_f32_t v_bat, dpc
     }
 }
 
+/** @brief 多段电池充电器单拍步进（温补 + 热降额 + 阶段迁移 + Wh/Ah 补偿计量 + 64 位超时）。
+ *  @details
+ *    阶段 1：安全清零输出、检查输入/互锁/电芯过压过流与高低温保护并锁存故障；
+ *    阶段 2：按实测温度计算热降额系数 df 及温补后的 v_cv_t / v_fl_t / v_rechg_t（防高温振荡）；
+ *    阶段 3：推进 IDLE -> TRICKLE -> CC -> CV -> FLOAT/COMPLETE 状态机（CV 尾电流要求 i_bat>=0）；
+ *    阶段 4：累计充入 Wh/Ah 并检核总充电超时，输出下游功率级电压/电流指令及告警掩码。
+ *  @param[in,out] chg 已初始化的充电器实例（单写者）。
+ *  @param[in]     in  本拍电池端电压、充电电流、电芯温度、采样有效与 BMS 互锁使能。
+ *  @param[out]    out 完全覆写的目标电压/电流、当前充电阶段、能量电量累计、告警与故障位。
+ *  @note 推荐在 100 Hz ~ 10 kHz 管理节拍调用，配合下游 DC-DC 功率级闭环执行。
+ */
 void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_t *in, dpc_charger_out_f32_t *out)
 {
     static const dpc_charger_out_f32_t off = {0};
@@ -400,9 +424,18 @@ void dpc_charger_fast_step_f32(dpc_charger_f32_t *chg, const dpc_charger_in_f32_
     out->faults        = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除充电器故障锁存并复位计量与阶段状态。
+ *  @param[in,out] chg 已初始化的充电器实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 后再显式调用。
+ */
 dpc_status_t dpc_charger_clear_f32(dpc_charger_f32_t *chg)
 {
-    if ((chg == NULL) || (chg->ready == 0u) || (chg->armed != 0u))
+    if (chg == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((chg->ready == 0u) || (chg->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

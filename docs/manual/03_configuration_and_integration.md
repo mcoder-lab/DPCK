@@ -2,7 +2,7 @@
 
 DPCK 只需要 **Python 3.10+** 即可完成配置生成与源码导出；使用 CMake 构建还需要 **CMake 3.20+**。无论您使用 **DPCK Studio 桌面工具**、TI CCS、Xilinx Vitis、STM32CubeIDE / Keil / IAR 还是 CMake，配置流程都完全一致：**选预设或勾选模块 → 生成配置头与源码清单 → 编译链接。**
 
-> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`），3 步即可完成芯片选择、可视化裁剪与一键导出自包含工程（CCS / Vitis / STM32 Cortex-M / Host CMake），默认采用 UTF-8 工程编码，无需敲任何命令。
+> **最简单上手方式**：Windows 用户直接双击仓库根目录的 **`DPCK_Studio.bat`**（或在终端运行 `PYTHONPATH=tools python -m dpck_tools.studio`）。工作台默认以**干净 0 模块基线**起步（支持「🧹 清空配置」、导入 `.config` 或打开 `guiconfig` 自由增删模块）；右侧整合 `examples/catalog.json` 中全部 **42 套纯 C99 示例**（含 **8 套 TI F28377S & Xilinx Zynq-7000 准上板电源实战工程** + 30 套全平台单拓扑应用 + 4 套 Host 仿真套件），选中任意示例自动展开 **L3 → L2 → L1 全层递归依赖树**并支持「仅按此示例纯净配置」或「保留已选补齐缺失依赖」。后续增删 Kconfig 模块时，切换至顶部 **「🔄 无损更新已有工程」** 模式（或执行 CLI `python -m dpck_tools.studio --update <工程目录>`），只刷新 `dpck/` 与构建清单，**100% 保留您已修改的 `src/` 业务代码**。
 
 ---
 
@@ -27,10 +27,10 @@ DPCK 以 Kconfig 为**唯一配置源**，会自动生成 `generated/L0/core/dpc
 ```text
 ├── 平台与硬件后端       # 目标平台（Host / Zynq-7000 / F28377S / ARM Cortex-M）、核心选择、数学后端、CLA、RAMFUNC
 ├── L0 核心             # 双精度开关（ENABLE_F64）、次正规数冲零（SAFE_DENORMAL）、调试断言级别
-├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块
-├── L2 控制与观测       # 12 个控制器 + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
-├── L2 电力电子基础     # 13 个调制器 + 7 个测量模块 + 5 个软件保护模块
-├── L3 控制应用         # 5 个公共框架 + 16 个电源/新能源应用(4 子类) + 8 个电机/伺服应用(5 子类)
+├── L1 基础算法         # 10 个基础数学模块 + 13 个 DSP 滤波/变换模块 + 1 个 Q15/Q31 定点核
+├── L2 控制与观测       # 12 个浮点控制器 + 1 个 Q31 PI + 4 个参考生成器 + 15 个锁相环/观测器/辨识模块
+├── L2 电力电子基础     # 13 个浮点调制器 + 1 个 Q15 SVPWM + 7 个测量模块 + 5 个软件保护模块
+├── L3 控制应用         # 6 个公共框架 + 16 个电源/新能源应用(4 子类) + 8 个电机/伺服应用(5 子类)
 └── 主机验证            # 单元测试、闭环 SIL 与性能基准（仅选择 Host 平台时可见）
 ```
 
@@ -38,7 +38,7 @@ DPCK 以 Kconfig 为**唯一配置源**，会自动生成 `generated/L0/core/dpc
 
 ```sh
 # 第 1 步：以最接近目标的预设初始化一个独立构建目录
-cmake -S . -B build/my_proj -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig
+cmake -S . -B build/my_proj -DDPC_DEFCONFIG=zynq7000_cpu0_all_defconfig
 
 # 第 2 步：打开图形化菜单勾选需要的模块（Windows 推荐 guiconfig）
 cmake --build build/my_proj --target guiconfig
@@ -73,10 +73,10 @@ cmake --build build/my_proj --target exportdefconfig
 
 ```sh
 # 示例 1：导出 Zynq-7000 Vitis 源码包
-python tools/export/dpc_export.py -c configs/zynq7000_cpu0_m3_defconfig -o build/export-zynq
+python tools/export/dpc_export.py -c configs/zynq7000_cpu0_all_defconfig -o build/export-zynq
 
 # 示例 2：导出 TI F28377S CCS 源码包（含 CLA 清单）
-python tools/export/dpc_export.py -c configs/f2837xs_m3_defconfig -o build/export-f2837xs
+python tools/export/dpc_export.py -c configs/f2837xs_all_defconfig -o build/export-f2837xs
 
 # 示例 3：使用您自己用 exportdefconfig 裁剪出来的配置
 python tools/export/dpc_export.py -c my_board_defconfig -o build/export-my-board
@@ -103,7 +103,7 @@ build/export-xxx/
    - **Xilinx Vitis（Zynq-7000）**：开启 C99（`-std=c99`）与硬浮点（`-mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard`）。详细步骤见「三、目标平台移植与实板验证 → Xilinx Zynq-7000 移植与集成」。
    - **TI CCS（F28377S）**：使用 EABI、开启 `--float_support=fpu32 --tmu_support=tmu0`；若启用 CLA，将 `dpc_sources_cla.txt` 列出的 `.cla` 文件加入 CLA1 编译配置，并在 `.cmd` 链接脚本中分配 `.TI.ramfunc`。详细步骤见「三、目标平台移植与实板验证 → TI TMS320F28377S 移植与集成」。
 
-> **小技巧**：官方 Release 已预打包 `dpck-v1.5.0-export-zynq7000.zip`、`dpck-v1.5.0-export-f2837xs.zip`、`dpck-v1.5.0-export-cortex-m4f.zip` 和 `dpck-v1.5.0-export-cortex-m7f.zip`，可直接解压试用。
+> **小技巧**：官方 Release 已预打包 `dpck-v2.0.0-export-zynq7000.zip`、`dpck-v2.0.0-export-f2837xs.zip`、`dpck-v2.0.0-export-cortex-m4f.zip` 和 `dpck-v2.0.0-export-cortex-m7f.zip`，可直接解压试用。
 
 ---
 
@@ -112,7 +112,7 @@ build/export-xxx/
 ### 1. 主机构建并运行单元测试
 
 ```sh
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
+cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
 cmake --build build/host --config Release
 ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
 ```
@@ -138,24 +138,24 @@ target_link_libraries(my_app PRIVATE dpck::dpck)
 ```sh
 # Zynq-7000 CPU0（支持自动通过 QEMU 运行验证）
 cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig \
+  -DDPC_DEFCONFIG=zynq7000_cpu0_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
 cmake --build build/zynq-cpu0
 ctest --test-dir build/zynq-cpu0 -V --no-tests=error
 
 # ARM Cortex-M4F (STM32G4 / F4) 与 Cortex-M7F (STM32H7)
 cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
+  -DDPC_DEFCONFIG=cortex_m4f_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
 cmake --build build/stm32g4
 
 cmake -S . -B build/stm32h7 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m7f_m3_defconfig \
+  -DDPC_DEFCONFIG=cortex_m7f_all_defconfig \
   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m7f-none-eabi.cmake
 cmake --build build/stm32h7
 
 # TI F28377S（配置 TI_CGT_ROOT 环境变量或缓存变量）
-cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig -DTI_CGT_ROOT="C:/ti/ti-cgt-c2000"
+cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_all_defconfig -DTI_CGT_ROOT="C:/ti/ti-cgt-c2000"
 cmake --build build/f2837xs
 ```
 

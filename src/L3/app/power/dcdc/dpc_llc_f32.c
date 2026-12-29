@@ -1,11 +1,22 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_llc_f32.c
- *  @brief 只在保守工作频率内执行 LLC PFM、Burst 和电压软启动。
+ *  @brief LLC 谐振变换器变频调频（PFM）、轻载 Burst 与预偏置软启动实现。
+ *  @details
+ *    工作在感性区（f_sw >= f_min），开关频率越高直流增益越低：
+ *    控制量 u = PI(v_ref - vout) 增大时线性降低开关频率（抬高增益）；起动从高频上限
+ *    f_max 下滑，轻载输出落入 Burst 滞回窗时停发脉冲以抑制空载电压上飘。
  */
 #include "L3/app/power/dcdc/dpc_llc_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/** @brief 初始化半桥 LLC 谐振变换器 PFM 调频环、感性区下限、软启动与 Burst 门控。
+ *  @details 强制约束 freq_min >= inductive_floor 且启动初频 initial == freq_max，严防容性直通。
+ *  @param[out] llc LLC 实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（含电压 PI、PFM 频段/速率、Burst 滞回窗与保护阈值）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数或感性区边界越界。
+ *  @note 初始化阶段调用，失败自动清零实例。
+ */
 dpc_status_t dpc_llc_init_f32(dpc_llc_f32_t *llc, const dpc_llc_cfg_f32_t *cfg)
 {
     if (llc == NULL)
@@ -81,6 +92,17 @@ static uint32_t dpc_priv_llc_sample(const dpc_llc_f32_t *llc, const dpc_llc_in_f
     return 0u;
 }
 
+/** @brief LLC 谐振变换器快环单拍执行（安全门控 + 预偏置软启 + Burst + 感性区 PFM 调频）。
+ *  @details
+ *    阶段 1：安全封波初始化，执行采样/互锁/输入母线/输出过压/谐振过流检测与 armed 联锁；
+ *    阶段 2：首拍以实测 vout 起步软启，同时由 load_norm 驱动滞回 Burst 门控；
+ *    阶段 3：Burst 导通期运行电压 PI 输出频率下调量 correction，经 request = freq_max - correction
+ *           反方向降频抬升增益并由 PFM 限速输出；Burst 休眠期清零 PI 并将频率复位至 freq_max。
+ *  @param[in,out] llc 已初始化的 LLC 实例（单写者）。
+ *  @param[in]     in  本拍母线/输出电压、谐振电流、给定电压、归一化负载与互锁使能。
+ *  @param[out]    out 完全覆写的开关频率 [Hz]、50% 占空比、Burst 状态、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；上下管互补死区与硬件过流快断须由驱动芯片/BSP 保障。
+ */
 void dpc_llc_fast_step_f32(dpc_llc_f32_t *llc, const dpc_llc_in_f32_t *in, dpc_llc_out_f32_t *out)
 {
     if (out == NULL)
@@ -144,9 +166,18 @@ void dpc_llc_fast_step_f32(dpc_llc_f32_t *llc, const dpc_llc_in_f32_t *in, dpc_l
     out->faults = llc->fault.active;
 }
 
+/** @brief 停机确认（armed==0）后清除 LLC 故障锁存并将频率复位回最高安全频率 freq_max。
+ *  @param[in,out] llc 已初始化的 LLC 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_llc_clear_f32(dpc_llc_f32_t *llc)
 {
-    if ((llc == NULL) || (llc->ready == 0u) || (llc->armed != 0u))
+    if (llc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((llc->ready == 0u) || (llc->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

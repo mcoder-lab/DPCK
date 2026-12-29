@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mppt_f32.c
- *  @brief 光伏 MPPT 控制实现：P&O、变步长电导增量 INC、局部遮挡全局扫描与限功率回退。
+ *  @brief 光伏 MPPT 控制实现：扰动观察（P&O）、变步长电导增量（INC）、全局扫描与限功率回退。
+ *  @details
+ *    状态流转：OFF -> TRACK(P&O 或变步长 INC 寻优) <-> SCAN(定期/手动全压扫描跳出局部遮挡峰)
+ *             <-> CURTAIL(功率超限主动抬升 V_pv 向开路侧退功) -> FAULT。
+ *    外环输出：经一阶滤波测算光伏功率，输出限速电压参考 v_ref 供下游 Boost/FSBB 端口电压环跟踪。
  */
 #include "L3/app/power/energy/dpc_mppt_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
 
+/* 内部辅助：浮点区间钳位 [lo, hi]。 */
 static dpc_f32_t dpc_priv_mppt_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
     if (val < lo)
@@ -55,6 +60,13 @@ static void dpc_priv_mppt_reset(dpc_mppt_f32_t *mppt)
     mppt->state        = DPC_MPPT_STATE_OFF;
 }
 
+/** @brief 初始化光伏 MPPT 控制器（含电压/电流低通滤波、参考斜坡与寻优/扫描参数）。
+ *  @details 校验 PV 工作电压窗、步长边界、全局扫描步进、限功增益与过压过流阈值；失败清零实例。
+ *  @param[out] mppt MPPT 实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（支持 P&O 与变步长 INC 两种算法）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；update_div 控制 MPPT 扰动节拍与快环采样节拍的分频比。
+ */
 dpc_status_t dpc_mppt_init_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_cfg_f32_t *cfg)
 {
     static const dpc_mppt_f32_t empty = {0};
@@ -105,6 +117,7 @@ dpc_status_t dpc_mppt_init_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_cfg_f32_t *c
     return DPC_OK;
 }
 
+/* 内部辅助：校验采样有效、互锁、光伏端口过压与过流保护。 */
 static uint32_t dpc_priv_mppt_check_sample(const dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->trigger_scan > 1u) ||
@@ -268,6 +281,17 @@ static uint32_t dpc_priv_mppt_decide(dpc_mppt_f32_t *mppt, dpc_f32_t v_f, dpc_f3
     return DPC_MPPT_STATE_TRACK;
 }
 
+/** @brief 光伏 MPPT 单拍步进（滤波测功 + 分频扰动决策 + 斜坡平滑输出 v_ref）。
+ *  @details
+ *    阶段 1：安全清零输出、检查采样/互锁/过压/过流并维护 armed 停机联锁；
+ *    阶段 2：对 V_pv/I_pv 做一阶低通滤波计算平滑功率 p_f；
+ *    阶段 3：满 update_div 拍触发一次寻优决策（优先级：限功 CURTAIL > 全局扫描 SCAN > P&O/INC）；
+ *    阶段 4：经 v_ramp 限速输出光伏端口电压参考 v_ref 并校验数值有限性。
+ *  @param[in,out] mppt 已初始化的 MPPT 实例（单写者）。
+ *  @param[in]     in   本拍光伏电压/电流、限功率上限（<=0 不限）、扫描触发与使能信号。
+ *  @param[out]    out  完全覆写的限速参考电压 v_ref、滤波功率、当前状态、有效标志与故障位。
+ *  @note 可直接运行在功率级外环或慢环 ISR，输出的 v_ref 送下游 Boost/FSBB 控制。
+ */
 void dpc_mppt_fast_step_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in, dpc_mppt_out_f32_t *out)
 {
     static const dpc_mppt_out_f32_t off = {0};
@@ -348,9 +372,18 @@ void dpc_mppt_fast_step_f32(dpc_mppt_f32_t *mppt, const dpc_mppt_in_f32_t *in, d
     out->faults      = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除 MPPT 故障锁存并复位滤波器与扫描状态。
+ *  @param[in,out] mppt 已初始化的 MPPT 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 后再显式调用。
+ */
 dpc_status_t dpc_mppt_clear_f32(dpc_mppt_f32_t *mppt)
 {
-    if ((mppt == NULL) || (mppt->ready == 0u) || (mppt->armed != 0u))
+    if (mppt == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((mppt->ready == 0u) || (mppt->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

@@ -1,10 +1,20 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_bldc_f32.c
  *  @brief 无刷直流电机（BLDC）六步方波驱动实现：霍尔换相与反电势过零（ZCD）30° 无感换相。
+ *  @details
+ *    支持两种换相策略与统一速度/母线电流双环：
+ *      - 霍尔模式（HALL）：经 hall_map[8] 查表输出六管门控掩码，利用扇区沿周期估算转速与转向，
+ *        仅在近零速允许翻转向以防高速反接制动；
+ *      - 无感模式（SENSORLESS）：ALIGN 预定位 -> RAMP 开环强拖 -> CLOSED 闭环（每步换相后经
+ *        demag_blank 拍消磁屏蔽，检测悬空相端电压相对虚拟中点 vn=(Va+Vb+Vc)/3 过零，延时 30° 换相）。
  */
 #include "L3/app/motor/bldc/dpc_mc_bldc_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 六步换相表、霍尔映射加载与内部辅助
+ * ============================================================================ */
 
 #define DPC_BLDC_PI_OVER_3_F32 1.0471975511965976f
 
@@ -17,10 +27,57 @@ static const uint32_t dpc_priv_bldc_gates[6] = {
     DPC_BLDC_GATE_CH | DPC_BLDC_GATE_BL  /* Step 5: C+ B- (A float, EMF rising)  */
 };
 
-/* 标准 120° 霍尔序列映射：5->0, 1->1, 3->2, 2->3, 6->4, 4->5；0/7 非法返回 0xFF。 */
-static const uint16_t dpc_priv_hall_to_step[8] = {
+/* 默认 120° BLDC 六步霍尔序列映射：5->0, 1->1, 3->2, 2->3, 6->4, 4->5；0/7 非法返回 0xFF。
+ * 注：若需与 dpc_hall_f32 默认表（1-5-4-6-2-3）或厂家接线对齐，可通过 cfg->hall_map[8] 自定义。
+ */
+static const uint_least8_t dpc_priv_hall_to_step[8] = {
     0xFFu, 1u, 3u, 2u, 5u, 0u, 4u, 0xFFu
 };
+
+static uint16_t dpc_priv_bl_load_hall_map(uint_least8_t dest[8], const uint_least8_t src[8])
+{
+    uint16_t all_zero = 1u;
+    for (uint32_t i = 0u; i < 8u; ++i)
+    {
+        if (src[i] != 0u)
+        {
+            all_zero = 0u;
+            break;
+        }
+    }
+    if (all_zero != 0u)
+    {
+        for (uint32_t i = 0u; i < 8u; ++i)
+        {
+            dest[i] = dpc_priv_hall_to_step[i];
+        }
+        return 1u;
+    }
+    if ((src[0] < 6u) || (src[7] < 6u))
+    {
+        return 0u;
+    }
+    uint32_t seen_mask = 0u;
+    for (uint32_t code = 1u; code <= 6u; ++code)
+    {
+        if (src[code] >= 6u)
+        {
+            return 0u;
+        }
+        seen_mask |= (UINT32_C(1) << src[code]);
+    }
+    if (seen_mask != UINT32_C(0x3F))
+    {
+        return 0u;
+    }
+    dest[0] = 0xFFu;
+    dest[7] = 0xFFu;
+    for (uint32_t code = 1u; code <= 6u; ++code)
+    {
+        dest[code] = src[code];
+    }
+    return 1u;
+}
 
 static dpc_f32_t dpc_priv_bl_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
@@ -69,6 +126,14 @@ static void dpc_priv_bl_reset(dpc_mc_bldc_f32_t *bldc)
     bldc->direction      = 1;
 }
 
+/**
+ * @brief 初始化 BLDC 六步方波控制器。
+ * @details 校验霍尔/无感起动参数、消磁屏蔽与过零超时，初始化速度/电流双环 PI、
+ *          速度斜坡并加载自定义或默认霍尔扇区映射表。
+ * @param[out] bldc BLDC 控制实例指针。
+ * @param[in]  cfg  配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空或含非有限数；DPC_ERR_RANGE 参数越界。
+ */
 dpc_status_t dpc_mc_bldc_init_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_cfg_f32_t *cfg)
 {
     static const dpc_mc_bldc_f32_t empty = {0};
@@ -122,10 +187,19 @@ dpc_status_t dpc_mc_bldc_init_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_cfg
     bldc->align_ticks      = cfg->align_ticks;
     bldc->demag_blank      = cfg->demag_blank_ticks;
     bldc->zcd_timeout      = cfg->zcd_timeout_ticks;
+    if (dpc_priv_bl_load_hall_map(bldc->hall_map, cfg->hall_map) == 0u)
+    {
+        *bldc = empty;
+        return DPC_ERR_RANGE;
+    }
     dpc_priv_bl_reset(bldc);
     bldc->ready = 1u;
     return DPC_OK;
 }
+
+/* ============================================================================
+ * 2. 保护检测、霍尔/反电势过零六步换相步进与故障清除
+ * ============================================================================ */
 
 static uint32_t dpc_priv_bl_check(const dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32_t *in)
 {
@@ -210,6 +284,15 @@ static dpc_f32_t dpc_priv_bl_closed_duty(dpc_mc_bldc_f32_t *bldc, dpc_f32_t omeg
     return duty;
 }
 
+/**
+ * @brief BLDC 六步方波高频控制步进（PWM ISR 主入口）。
+ * @details 完成母线/过流保护检测，霍尔模式执行防高速反转六步查表换相，
+ *          无感模式执行 ALIGN -> RAMP -> CLOSED 反电势过零 30° 延时换相，
+ *          串联速度/母线电流双环输出六管门控掩码 gate_mask 与 PWM 占空比。
+ * @param[in,out] bldc BLDC 控制实例指针。
+ * @param[in]     in   当拍采样与速度指令输入指针。
+ * @param[out]    out  当拍占空比、门控掩码、换相步与故障字输出指针。
+ */
 void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32_t *in, dpc_mc_bldc_out_f32_t *out)
 {
     static const dpc_mc_bldc_out_f32_t off = {0};
@@ -253,8 +336,8 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
 
     if (bldc->mode == DPC_BLDC_MODE_HALL)
     {
-        /* 1. 霍尔有感六步换相：检验有效 3 位霍尔码，支持正反转。 */
-        if ((in->hall_code > 7u) || (dpc_priv_hall_to_step[in->hall_code] == 0xFFu))
+        /* 1. 霍尔有感六步换相：检验有效 3 位霍尔码，支持正反转与自定义 hall_map。 */
+        if ((in->hall_code > 7u) || (bldc->hall_map[in->hall_code] == 0xFFu))
         {
             dpc_fault_set(&bldc->fault, DPC_FAULT_ENCODER);
             *out        = off;
@@ -262,13 +345,13 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
             return;
         }
         bldc->state             = DPC_BLDC_STATE_CLOSED;
-        const uint32_t raw_step = (uint32_t)dpc_priv_hall_to_step[in->hall_code];
+        const uint32_t raw_step = (uint32_t)bldc->hall_map[in->hall_code];
         const int32_t  cmd_dir  = (in->omega_m_ref < 0.0f) ? -1 : 1;
         ++bldc->ticks_in_step;
         if ((bldc->prev_hall != 0u) && (in->hall_code != bldc->prev_hall))
         {
             /* 按霍尔扇区真实跳变顺序推断转向与转速符号，不盲目绑定指令符号。 */
-            const uint32_t prev_step = (uint32_t)dpc_priv_hall_to_step[bldc->prev_hall];
+            const uint32_t prev_step = (uint32_t)bldc->hall_map[bldc->prev_hall];
             const uint32_t delta     = (raw_step + 6u - prev_step) % 6u;
             int32_t        meas_dir  = bldc->direction;
             if ((delta == 1u) || (delta == 2u))
@@ -435,9 +518,19 @@ void dpc_mc_bldc_fast_step_f32(dpc_mc_bldc_f32_t *bldc, const dpc_mc_bldc_in_f32
     out->faults       = 0u;
 }
 
+/**
+ * @brief 清除 BLDC 控制器故障锁存并复位内部状态。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] bldc BLDC 控制实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_bldc_clear_f32(dpc_mc_bldc_f32_t *bldc)
 {
-    if ((bldc == NULL) || (bldc->ready == 0u) || (bldc->armed != 0u))
+    if (bldc == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((bldc->ready == 0u) || (bldc->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

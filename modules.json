@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated_by": "tools/meta/sync_modules.py",
   "summary": {
-    "total": 117,
+    "total": 121,
     "L1": 24,
     "L2": 58,
-    "L3": 33,
+    "L3": 37,
     "CLA": 2,
     "f64_mirrored": 78,
     "fixed_point": 3
@@ -887,7 +887,7 @@
       "source_f64": "src/L2/pe/measure/dpc_energy_f64.c",
       "header_only": false,
       "kconfig_file": "src/L2/pe/measure/Kconfig",
-      "brief": "有功功率按拍累积有符号电能，Kahan 补偿。",
+      "brief": "有功功率按拍累积有符号电能，按幅值排序补偿舍入误差。",
       "selects": []
     },
     {
@@ -1634,6 +1634,24 @@
       ]
     },
     {
+      "symbol": "APP_BOOST",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_boost_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_boost_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "同步升压 DC-DC 变换器（Boost）：电压/电感电流双环、解析占空比前馈、预偏置软启动与 RHPZ 限幅。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
       "symbol": "APP_BUCK",
       "layer": "L3",
       "category": "app/power/dcdc",
@@ -1667,6 +1685,25 @@
       "selects": [
         "MOD_FAULT",
         "MOD_INTERLEAVE",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
+      "symbol": "APP_CLLC",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_cllc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_cllc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "双向 CLLC 谐振变换器：正反向 PFM+PSM 混合调制、换向死区消磁驻留与原/副边同步整流门控。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PFM",
         "MOD_PI",
         "MOD_SOFTSTART"
       ]
@@ -1746,6 +1783,26 @@
       ]
     },
     {
+      "symbol": "APP_LLC_FB",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_llc_fb_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_llc_fb_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "全桥 LLC 谐振变换器：高频移相软启动、PFM+PSM 混合调制、半桥切模、轻载 Burst 与同步整流使能。",
+      "selects": [
+        "MOD_BURST",
+        "MOD_FAULT",
+        "MOD_PFM",
+        "MOD_PI",
+        "MOD_SOFTSTART"
+      ]
+    },
+    {
       "symbol": "APP_PSFB",
       "layer": "L3",
       "category": "app/power/dcdc",
@@ -1816,6 +1873,26 @@
         "MOD_FAULT",
         "MOD_LPF1",
         "MOD_RAMP"
+      ]
+    },
+    {
+      "symbol": "APP_AFE_3PH",
+      "layer": "L3",
+      "category": "app/power/pfc",
+      "dtype": "f32",
+      "header": "L3/app/power/pfc/dpc_afe_3ph_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/pfc/dpc_afe_3ph_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/pfc/Kconfig",
+      "brief": "三相两电平双向 PWM 整流器 / 有源前端（AFE）：SRF-PLL、母线外环、dq 解耦电流内环与 SVPWM 四象限回馈。",
+      "selects": [
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_SRF_PLL",
+        "MOD_SVPWM",
+        "MOD_TRANSFORM"
       ]
     },
     {

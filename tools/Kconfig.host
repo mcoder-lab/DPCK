@@ -5,9 +5,8 @@ config HOST_BUILD_TESTS
     bool "构建选中模块烟测与可用单元/黄金向量回归"
     depends on PLATFORM_HOST
     help
-      为当前选择的每个 L1/L2 模块构建独立探针，并运行可用的 Unity
-      黄金向量和数值稳定性回归。无需开启 PI 或历史 M1/M2/M3 方案。
-      某些旧集成测试仍受兼容阶段开关控制；仅供主机验证。
+      为当前选择的每个 L1/L2/L3 模块构建独立探针，并运行可用的 Unity
+      黄金向量和数值稳定性回归；所有测试按所选模块自动触发，仅供主机验证。
 
 config HOST_BUILD_SIL
     bool "构建 PI 演示闭环仿真及 CSV 输出"

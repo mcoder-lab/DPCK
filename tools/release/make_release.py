@@ -148,12 +148,17 @@ def export_platform_zip(kconf_mod, stage_dir, platform, extra_syms, out_zip, pre
             cfg.syms[sym[:-2]].set_value("n")
         else:
             cfg.syms[sym].set_value("y")
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
+    all_apps = sorted(
+        sym.name for sym in cfg.unique_defined_syms
+        if sym.name.startswith("APP_")
+    )
+    all_target_syms = (*all_mods, *APP_COMMON_MODS, *all_apps)
+    for name in all_target_syms:
         cfg.syms[name].set_value("y")
     kconf_mod.generate(cfg, cfg_dir)
     cfg_file = cfg_dir / ".config"
     cfg.write_config(str(cfg_file), save_old=False)
-    for name in (*all_mods, *APP_COMMON_MODS, *APP_POWER_EXT_MODS, *APP_ENERGY_VIENNA_MODS, *APP_MOTOR_EXT_MODS):
+    for name in all_target_syms:
         if cfg.syms[name].str_value != "y":
             raise AssertionError(f"{platform}: failed to enable {name}")
 
@@ -225,12 +230,12 @@ def main():
         else:
             run_checked(["git", "archive", "--format=zip", f"--prefix=dpck-v{ver}/", "-o", src_zip, "HEAD"])
 
-        # 2 & 3. Platform export archives (full L1/L2 + L3/common + M3)
+        # 2 & 3. Platform export archives (full L1/L2 + L3/common + all L3 apps)
         export_platform_zip(
             kconf_mod,
             stage,
             "PLATFORM_ZYNQ7000",
-            ("CORE_CPU0", "M3", "ENABLE_F64"),
+            ("CORE_CPU0", "ENABLE_F64"),
             stage_out / f"dpck-v{ver}-export-zynq7000.zip",
             f"dpck-v{ver}-export-zynq7000",
             zip_dt,
@@ -239,7 +244,7 @@ def main():
             kconf_mod,
             stage,
             "PLATFORM_F2837XS",
-            ("ENABLE_CLA", "SECT_RAMFUNC_ENABLE", "M3", "CLA_MOD_PI", "CLA_MOD_FOC_CURRENT", "ENABLE_F64=n"),
+            ("ENABLE_CLA", "SECT_RAMFUNC_ENABLE", "CLA_MOD_PI", "CLA_MOD_FOC_CURRENT", "ENABLE_F64=n"),
             stage_out / f"dpck-v{ver}-export-f2837xs.zip",
             f"dpck-v{ver}-export-f2837xs",
             zip_dt,
@@ -248,7 +253,7 @@ def main():
             kconf_mod,
             stage,
             "PLATFORM_CORTEX_M",
-            ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "M3", "ENABLE_F64=n"),
+            ("CORTEX_M_M4F", "SECT_RAMFUNC_ENABLE", "ENABLE_F64=n"),
             stage_out / f"dpck-v{ver}-export-cortex-m4f.zip",
             f"dpck-v{ver}-export-cortex-m4f",
             zip_dt,
@@ -257,7 +262,7 @@ def main():
             kconf_mod,
             stage,
             "PLATFORM_CORTEX_M",
-            ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "M3", "ENABLE_F64"),
+            ("CORTEX_M_M7F_DP", "SECT_RAMFUNC_ENABLE", "SECT_FASTDATA_ENABLE", "ENABLE_F64"),
             stage_out / f"dpck-v{ver}-export-cortex-m7f.zip",
             f"dpck-v{ver}-export-cortex-m7f",
             zip_dt,

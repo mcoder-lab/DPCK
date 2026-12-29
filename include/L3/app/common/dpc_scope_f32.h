@@ -82,6 +82,18 @@ dpc_status_t dpc_scope_arm_f32(dpc_scope_f32_t *scope);
  */
 dpc_status_t dpc_scope_push_f32(dpc_scope_f32_t *scope, const dpc_f32_t *samples);
 
+/** @brief 在 ARMED 态立即强制触发录波（用于长时间未达边沿阈值时的手动抓帧）。
+ *  @param[in,out] scope 已处于 ARMED 态的实例。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
+ */
+dpc_status_t dpc_scope_force_trigger_f32(dpc_scope_f32_t *scope);
+
+/** @brief 中止当前等待或采集并返回 IDLE 态。
+ *  @param[in,out] scope 已初始化实例。
+ *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
+ */
+dpc_status_t dpc_scope_abort_f32(dpc_scope_f32_t *scope);
+
 /** @brief 按时间先后顺序读取已捕获完成的波形点（0 为最旧预触发点，pre_trigger 为触发点）。
  *  @param[in] scope 已处于 COMPLETE 态的实例。
  *  @param[in] sample_index 时间顺序索引 [0, depth)。

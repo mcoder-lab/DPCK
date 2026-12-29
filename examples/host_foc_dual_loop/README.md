@@ -4,8 +4,10 @@
 
 ## 构建与运行
 
+先按[快速开始](../../README.zh-CN.md#快速开始)完成主机库构建和安装，再从仓库根目录执行以下命令。
+
 ```sh
-cmake -S examples/host_foc_dual_loop -B build/ex_foc -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH=build/install_dpck
+cmake -S examples/host_foc_dual_loop -B build/ex_foc -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
 cmake --build build/ex_foc
 ./build/ex_foc/dpck_host_foc_dual_loop build/ex_foc
 

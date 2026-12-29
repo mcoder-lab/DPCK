@@ -46,7 +46,7 @@ def one_case(module, temp, poly, f64, generator):
     for name_mod in B3_MODULES:
         if cfg.syms[name_mod].str_value != "y":
             raise AssertionError(f"{name}: missing {name_mod}")
-    for app in ("M1", "M2", "M3", "APP_DAB_SPS", "APP_MC_FOC"):
+    for app in ("APP_BUCK", "APP_BOOST_PFC", "APP_GRID_TIE", "APP_DAB_SPS", "APP_MC_FOC"):
         if cfg.syms[app].str_value != "n":
             raise AssertionError(f"{name}: unintended {app}")
     build = directory / "build"

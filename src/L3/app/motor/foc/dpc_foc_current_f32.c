@@ -5,6 +5,7 @@
 #include "L3/app/motor/foc/dpc_foc_current_f32.h"
 #include "L0/core/dpc_finite.h"
 
+/* 内部辅助：校核 d/q 电流环 PI 增益上界、采样周期及双向对称电压输出范围。 */
 static uint16_t dpc_priv_foc_pi_range(const dpc_pi_cfg_f32_t *cfg)
 {
     return (uint16_t)((cfg->kp <= 1.0e6f) && (cfg->ki <= 1.0e6f) && (cfg->ts >= 1.0e-6f) && (cfg->ts <= 1.0f) &&
@@ -12,6 +13,14 @@ static uint16_t dpc_priv_foc_pi_range(const dpc_pi_cfg_f32_t *cfg)
                       (cfg->out_max <= 1.0e6f));
 }
 
+/** @brief 初始化共享 FOC d/q 电流环内核（含解耦参数、死区补偿与 SVPWM 电压圆系数）。
+ *  @details 预计算电压圆最大线性调制半径比 radius_ratio = (1/sqrt(3))*(1 - 2*(guard + dead_amt))，
+ *           使快环内联函数 dpc_foc_current_run_f32() 可直接部署于 CPU 与 TI CLA1。
+ *  @param[out] loop FOC 电流环实例指针（不可为 NULL）。
+ *  @param[in]  cfg  配置结构体（含 d/q 轴 PI、Ld/Lq/ψf、占空比留边与死区补偿参数）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用，失败自动清零实例。
+ */
 dpc_status_t dpc_foc_current_init_f32(dpc_foc_current_f32_t *loop, const dpc_foc_current_cfg_f32_t *cfg)
 {
     if (loop == NULL)

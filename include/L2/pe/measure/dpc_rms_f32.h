@@ -50,11 +50,20 @@ DPC_FORCE_INLINE void dpc_rms_update_f32(dpc_rms_f32_t *rms, dpc_f32_t input)
 #define DPC_RMS_MAX_WINDOW 64u
 #define DPC_RMS_MAX_CYCLE 4096u
 
+/** @brief 计算原始样本块去除块均值后的交流有效值。
+ *  @param[in] samples 只读有符号样本，绝对值不超过 1e6，计算期间保持不变。
+ *  @param[in] count 样本数 [1,64]。
+ *  @param[out] value 交流 RMS，与输入同单位，不与输入重叠。失败时若非空则置零。
+ *  @return DPC_OK、DPC_ERR_PARAM（空指针）或 DPC_ERR_RANGE（长度或样本非法）。
+ *  @note 后台两遍扫描，常量额外空间。恒定输入返回零。
+ */
+dpc_status_t dpc_rms_ac_block_f32(const dpc_f32_t *samples, uint16_t count, dpc_f32_t *value);
+
 /** 滑动窗 RMS：固定 1–64 样本，严格不把填充期当作整窗口。 */
 typedef struct
 {
     dpc_f32_t ring[DPC_RMS_MAX_WINDOW]; /**< 每拍的样本平方。 */
-    dpc_f32_t square_sum;               /**< 当前环总平方值。 */
+    dpc_f32_t square_sum;               /**< 滚动平方和估计，可能有抵消误差。请用读取接口取得 RMS。 */
     dpc_f32_t inv_window;               /**< 窗口长度倒数。 */
     uint16_t  window;                   /**< 窗口 [1,64]。 */
     uint16_t  count;                    /**< 已填样本数。 */
@@ -88,9 +97,19 @@ dpc_status_t dpc_rms_window_push_f32(dpc_rms_window_f32_t *rms, dpc_f32_t sample
 /** @brief 取填充完整的滑窗 RMS。
  *  @param[in] rms 有效实例。
  *  @param[out] value 实际 RMS，未填满返回零。
+ *  @note 慢环读取，重新汇总最多 64 个平方值，读取期间不得并发更新。
  *  @return DPC_OK / DPC_ERR_PARAM / DPC_ERR_STATE。
  */
 dpc_status_t dpc_rms_window_read_f32(const dpc_rms_window_f32_t *rms, dpc_f32_t *value);
+
+/** @brief 读取含直流分量的滑窗峰值因数 max(|x|) / RMS。
+ *  @param[in] rms 已填满的滑窗，读取期间不得并发写入。
+ *  @param[out] factor 无量纲，失败时若非空则置零。
+ *  @return DPC_OK，空输出返回 DPC_ERR_PARAM，窗口无效或未满返回 DPC_ERR_STATE，
+ *          全部平方值为零时返回 DPC_ERR_RANGE。
+ *  @note 慢环读取，最多两遍扫描 64 个平方值，不改变窗口。平方下溢后无法恢复原幅值。
+ */
+dpc_status_t dpc_rms_window_crest_f32(const dpc_rms_window_f32_t *rms, dpc_f32_t *factor);
 
 /** @brief 清除滑窗全部状态但保留窗长。
  *  @param[in,out] rms 有效实例。

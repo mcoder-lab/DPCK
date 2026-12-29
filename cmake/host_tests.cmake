@@ -14,6 +14,43 @@ dpc_quality(dpck_l0_tests)
 dpc_instrument(dpck_l0_tests)
 dpc_test_fp_traps(dpck_l0_tests)
 add_test(NAME l0_core COMMAND dpck_l0_tests)
+
+# 同一组输入在主机上分别调用实际的 f32 / f64 接口。
+if(DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_INTERP2D AND DPC_CFG_MOD_MAVG)
+    set(numerics_targets)
+    set(numerics_omitted)
+    if(NOT DPC_CFG_MOD_RMS)
+        list(APPEND numerics_omitted rms_recovery window_crest ac_block)
+    endif()
+    if(NOT DPC_CFG_MOD_STAT)
+        list(APPEND numerics_omitted dc_ripple)
+    endif()
+    if(NOT DPC_CFG_MOD_ENERGY)
+        list(APPEND numerics_omitted energy_reversal energy_split energy_budget energy_precise)
+    endif()
+    foreach(precision IN ITEMS f32 f64)
+        if(precision STREQUAL "f64" AND NOT DPC_CFG_ENABLE_F64)
+            continue()
+        endif()
+        set(probe dpck_numerics_${precision})
+        add_executable(${probe} test/numerics/accuracy.c)
+        target_include_directories(${probe} PRIVATE test/support)
+        target_link_libraries(${probe} PRIVATE dpck::dpck)
+        target_compile_definitions(${probe} PRIVATE DPC_PROBE_${precision})
+        dpc_quality(${probe})
+        dpc_instrument(${probe})
+        dpc_test_assert(${probe})
+        dpc_test_fp_traps(${probe})
+        set(report_command "${Python3_EXECUTABLE}" "${DPC_ROOT}/tools/ci/numerics_report.py"
+            "$<TARGET_FILE:${probe}>" "${precision}" "${CMAKE_C_COMPILER_ID}-${CMAKE_C_COMPILER_VERSION}"
+            "${DPC_BUILD}/numerics-${precision}.json" ${numerics_omitted})
+        add_test(NAME numerics_${precision} COMMAND ${report_command})
+        set_tests_properties(numerics_${precision} PROPERTIES LABELS numerics)
+        add_custom_target(report_${precision} COMMAND ${report_command} DEPENDS ${probe} VERBATIM)
+        list(APPEND numerics_targets report_${precision})
+    endforeach()
+    add_custom_target(check_numerics DEPENDS ${numerics_targets})
+endif()
 # B2 数学套件：整组模块独立选择后执行黄金向量与边界测试。
 if(DPC_CFG_MOD_CONST AND DPC_CFG_MOD_BASIC AND DPC_CFG_MOD_ANGLE AND DPC_CFG_MOD_TRIG AND
    DPC_CFG_MOD_FASTMATH AND DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_POLY AND
@@ -196,6 +233,18 @@ if(DPC_CFG_APP_MPPT AND DPC_CFG_APP_CHARGER AND DPC_CFG_APP_BIDIR_DCDC AND DPC_C
     add_test(NAME l3_energy_vienna COMMAND dpck_energy_vienna_tests)
 endif()
 
+# L3 数字电源 v2 扩展 4 拓扑（全桥 LLC / 同步 Boost / 双向 CLLC / 三相双向 AFE）闭环与保护测试。
+if(DPC_CFG_APP_LLC_FB AND DPC_CFG_APP_BOOST AND DPC_CFG_APP_CLLC AND DPC_CFG_APP_AFE_3PH)
+    add_executable(dpck_power_v2_tests test/unit/L3/app/power/test_dpc_power_v2.c)
+    target_include_directories(dpck_power_v2_tests PRIVATE test/support)
+    target_link_libraries(dpck_power_v2_tests PRIVATE dpck::dpck dpck_unity)
+    dpc_quality(dpck_power_v2_tests)
+    dpc_instrument(dpck_power_v2_tests)
+    dpc_test_assert(dpck_power_v2_tests)
+    dpc_test_fp_traps(dpck_power_v2_tests)
+    add_test(NAME l3_power_v2 COMMAND dpck_power_v2_tests)
+endif()
+
 # L3 高端电机与工业伺服 4 应用（IPMSM MTPA+弱磁 / 三环位置伺服 / HFI 无感融合 / BLDC 六步）闭环与保护测试。
 if(DPC_CFG_APP_MC_MTPA_FW AND DPC_CFG_APP_MC_SERVO AND DPC_CFG_APP_MC_HFI AND DPC_CFG_APP_MC_BLDC)
     add_executable(dpck_motor_ext_tests test/unit/L3/app/motor/test_dpc_motor_ext.c)
@@ -251,7 +300,8 @@ if(DPC_CFG_MOD_PI)
     add_test(NAME pi_native COMMAND dpck_pi_tests)
 endif()
 
-if(DPC_CFG_M1)
+if(DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_BIQUAD AND DPC_CFG_MOD_3P3Z AND
+   DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_THRESH AND DPC_CFG_APP_MC_FOC AND DPC_CFG_APP_BUCK)
     add_executable(dpck_m1_tests test/unit/test_dpc_m1.c test/unit/dpc_m1_checks.c)
     target_include_directories(dpck_m1_tests PRIVATE test/support test/golden/L1)
     target_link_libraries(dpck_m1_tests PRIVATE dpck::dpck dpck_unity)
@@ -262,7 +312,7 @@ if(DPC_CFG_M1)
     add_test(NAME m1_components COMMAND dpck_m1_tests)
 endif()
 
-if(DPC_CFG_M2_GRID)
+if(DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD_ZCD)
     add_executable(dpck_m2_grid_tests test/unit/test_dpc_m2_grid.c test/unit/dpc_m2_grid_checks.c)
     target_include_directories(dpck_m2_grid_tests PRIVATE test/support test/golden/L2/ctrl/observer)
     target_link_libraries(dpck_m2_grid_tests PRIVATE dpck::dpck dpck_unity)
@@ -273,7 +323,7 @@ if(DPC_CFG_M2_GRID)
     add_test(NAME m2_grid_components COMMAND dpck_m2_grid_tests)
 endif()
 
-if(DPC_CFG_M2_ALGORITHMS)
+if(DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_ATO)
     add_executable(dpck_m2_control_tests test/unit/test_dpc_m2_control.c test/unit/dpc_m2_control_checks.c)
     target_include_directories(dpck_m2_control_tests PRIVATE test/support test/golden/L2/ctrl/controller)
     target_link_libraries(dpck_m2_control_tests PRIVATE dpck::dpck dpck_unity)
@@ -284,7 +334,7 @@ if(DPC_CFG_M2_ALGORITHMS)
     add_test(NAME m2_control_components COMMAND dpck_m2_control_tests)
 endif()
 
-if(DPC_CFG_M2_PFC)
+if(DPC_CFG_APP_BOOST_PFC)
     add_executable(dpck_m2_pfc_tests test/unit/test_dpc_m2_pfc.c test/unit/dpc_m2_pfc_checks.c)
     target_include_directories(dpck_m2_pfc_tests PRIVATE test/support)
     target_link_libraries(dpck_m2_pfc_tests PRIVATE dpck::dpck dpck_unity)
@@ -295,7 +345,7 @@ if(DPC_CFG_M2_PFC)
     add_test(NAME m2_pfc_closed_loop COMMAND dpck_m2_pfc_tests)
 endif()
 
-if(DPC_CFG_M2_HALL)
+if(DPC_CFG_APP_MC_HALL AND DPC_CFG_APP_MC_FOC)
     add_executable(dpck_m2_hall_tests test/unit/test_dpc_m2_hall.c
         test/unit/dpc_m2_hall_checks.c test/sil/dpc_m2_motor_plant.c)
     target_include_directories(dpck_m2_hall_tests PRIVATE test/support test/sil)
@@ -307,7 +357,8 @@ if(DPC_CFG_M2_HALL)
     add_test(NAME m2_hall_closed_loop COMMAND dpck_m2_hall_tests)
 endif()
 
-if(DPC_CFG_M2)
+if(DPC_CFG_APP_MC_SMO AND DPC_CFG_APP_MC_FOC AND DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND
+   DPC_CFG_MOD_ATO AND DPC_CFG_MOD_SOGI_PLL)
     add_executable(dpck_m2_smo_tests test/unit/test_dpc_m2_smo.c
         test/unit/dpc_m2_smo_checks.c test/unit/dpc_m2_validation_checks.c
         test/sil/dpc_m2_motor_plant.c)
@@ -320,7 +371,10 @@ if(DPC_CFG_M2)
     add_test(NAME m2_smo_startup COMMAND dpck_m2_smo_tests)
 endif()
 
-if(DPC_CFG_M2 AND DPC_CFG_ENABLE_F64)
+if(DPC_CFG_ENABLE_F64 AND DPC_CFG_MOD_PI AND DPC_CFG_MOD_BIQUAD AND DPC_CFG_MOD_3P3Z AND
+   DPC_CFG_MOD_PR AND DPC_CFG_MOD_NOTCH AND DPC_CFG_MOD_SOGI_PLL AND DPC_CFG_MOD_ATO AND
+   DPC_CFG_MOD_SMO AND DPC_CFG_MOD_RMS AND DPC_CFG_MOD_POWER AND DPC_CFG_MOD_ZCD AND
+   DPC_CFG_MOD_INTERP1D AND DPC_CFG_MOD_ADC_CAL AND DPC_CFG_MOD_THRESH)
     add_executable(dpck_m2_f64_tests test/unit/test_dpc_m2_f64.c test/unit/dpc_m2_f64_checks.c)
     target_include_directories(dpck_m2_f64_tests PRIVATE test/support)
     target_link_libraries(dpck_m2_f64_tests PRIVATE dpck::dpck dpck_unity)
@@ -343,7 +397,9 @@ if(DPC_CFG_APP_DAB_SPS AND DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_I
     add_test(NAME m3_dab_sps_closed_loop COMMAND dpck_m3_dab_tests)
 endif()
 
-if(DPC_CFG_M3)
+if(DPC_CFG_APP_DAB_EPS AND DPC_CFG_APP_LLC AND DPC_CFG_APP_TOTEM_PFC AND
+   DPC_CFG_APP_GRID_TIE AND DPC_CFG_APP_MOTOR_ID AND DPC_CFG_MOD_FOC_CURRENT AND DPC_CFG_MOD_FLUX AND
+   DPC_CFG_MOD_FRA AND DPC_CFG_MOD_PFM AND DPC_CFG_MOD_BURST AND DPC_CFG_MOD_INTERLEAVE)
     add_executable(dpck_m3_full_tests test/unit/test_dpc_m3_full.c
         test/unit/dpc_m3_llc_eps_checks.c
         test/unit/dpc_m3_pfc_grid_checks.c

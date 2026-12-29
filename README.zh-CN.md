@@ -18,27 +18,87 @@
 
 [English](README.md) · **简体中文**
 
-[快速开始](#快速开始) · [维护与应用](#维护与应用) · [版本发布](https://github.com/mcoder-lab/DPCK/releases)
+[快速开始](#快速开始) · [示例工程](examples/) · [数值验证](#数值验证) · [平台移植](#配置与移植) · [维护与应用](#维护与应用) · [版本发布](https://github.com/mcoder-lab/DPCK/releases)
 
 </div>
 
----
+# DPCK · 数字电源与电机控制算法库
 
-## 为什么选择 DPCK？
+用 **C99** 编写控制逻辑，在 PC 上验证闭环，再将同一套算法移植到 **TI C2000、STM32 Cortex-M 或 Zynq-7000**。
+固件负责采样、调度和外设驱动。DPCK 将状态保存在调用方提供的结构体中，控制环无需动态分配内存。
 
-数字电源（DC-DC、PFC、并网逆变、构网型 PCS）与电机伺服（PMSM FOC、工业三环伺服、BLDC）共享相同的核心控制算法——离散补偿器、锁相环、滑模/磁链观测器、空间矢量调制与故障锁存，但工程团队每次切换 MCU、DSP 或 SoC 时都不得不推倒重写。
+从 [121 个可配置模块](docs/manual/02_modules_catalog.md)和 [42 个 Studio 示例](examples/catalog.json)中按需选用。
+既可以单独接入一个 PI 控制器，也可以从完整闭环开始。
 
-**DPCK** 将经过严格数值验证的电力电子与电机控制算法沉淀为**芯片无关、零动态内存分配的纯 C99 源码**，通过单一 Kconfig 配置源按需裁剪，同一套代码直接跑在 **PC 闭环仿真**、**TI TMS320F2837x（C28x + TMU0 + CLA1）**、**Xilinx Zynq-7000（ARM Cortex-A9）** 与 **ARM Cortex-M（STM32G4 / F4 / H7）** 上。
+| 应用场景 | 示例入口 | 可以观察什么 |
+|---|---|---|
+| 48 V 转 12 V 降压变换器 | [同步 Buck 闭环](examples/host_buck_sim/) | 输出电压、电感电流和频率响应 |
+| 永磁同步电机 | [FOC 双环](examples/host_foc_dual_loop/) | 电流环、速度环、分频调度和在线调参 |
+| 电池与光伏系统 | [储能示例](examples/host_energy_suite/) | MPPT、充电时序和双向电流过零换向 |
+| 电网变换器 | [PFC 与逆变示例](examples/host_pfc_dcac_suite/) | 整流、并网同步与构网控制 |
 
-| 维度 | DPCK | 芯片厂商 SDK *(TI / ST / NXP)* | 通用 DSP 库 *(CMSIS-DSP)* |
-|---|---|---|---|
-| **芯片可移植性** | 纯 C99，零外设寄存器耦合 | 强绑定单一芯片家族 | 偏重 ARM Cortex-M/A |
-| **领域覆盖** | **16 个电源/新能源 + 8 个电机伺服应用 + 82 个 L1/L2 模块** | 按电源/电机拆分为多套独立 SDK | 仅含底层数学与滤波原语 |
-| **实时与内存契约** | 零 `malloc`、定长可重入结构体、初始化与快环严格分离 | 各参考例程风格不一 | 仅底层算子 |
-| **精度与加速后端** | `f32` 主源、78 模块自动镜像 `f64`、Q15/Q31 定点核、内联 `POLY`/`TMU0` | 绑定厂商 IQmath / TMU | `f32` / `f64` / Q15 / Q31 |
-| **可视化配置导出** | Kconfig 单一事实源 + **DPCK Studio** → CCS / Vitis / STM32 / CMake（默认 UTF-8） | 依赖厂商 IDE / SysConfig | 手工挑选源文件 |
+## 快速开始
 
----
+准备 Python 3.10+、CMake 3.20+、Ninja，以及支持 C99 和 C++11 的编译器。
+以下命令适用于 Bash 和 PowerShell。Windows 使用 MSVC 时请打开 Developer PowerShell。
+已有仓库的用户从根目录执行，跳过前两行。
+
+```sh
+git clone https://github.com/mcoder-lab/DPCK.git
+cd DPCK
+python -m pip install -r tools/requirements.txt
+cmake -S . -B build/try-dpck -G Ninja -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_all_defconfig
+cmake --build build/try-dpck --parallel 4
+ctest --test-dir build/try-dpck --output-on-failure --no-tests=error
+python tools/ci/numerics_report.py --summary build/try-dpck
+```
+
+最后一条命令打印单、双精度误差和电能误差分项。无需开发板即可继续验证独立工程接入。
+将库安装到本地目录，再单独构建 Buck 闭环仿真。
+
+```sh
+cmake --install build/try-dpck --prefix build/dpck-install
+cmake -S examples/host_buck_sim -B build/try-buck -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/build/dpck-install"
+cmake --build build/try-buck
+./build/try-buck/dpck_host_buck_sim build/try-buck
+```
+
+预期输出包含 `final Vout = 12.0000 V` 和 `PASS: dpck_host_buck_sim completed.`。
+仿真还会在 200 至 6250 Hz 之间完成 8 点扫频。按[示例说明](examples/host_buck_sim/)绘制
+`build/try-buck` 中的 `buck_scope.dpck` 和 `buck_fra.dpck`，即可查看波形和频率响应。
+
+**从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
+请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。
+
+## 数值验证
+
+完整主机配置下每种精度执行 **15,992,346 次检查**。更换编译器或修改算法后，可运行
+`cmake --build build/try-dpck --target check_numerics` 复测。
+构建目录中的 `numerics-f32.json` 和 `numerics-f64.json` 分别记录单、双精度结果。
+
+| 测试工况 | 实测结果 | 使用代价 |
+|---|---|---|
+| [双向电能分计](docs/verification/numerics.md#energy-error-budget)，1 ms 采样，+1000 W 与 −999 W 交替百万轮 | 净电量绝对误差从 0.07251 降至 0.000366 J | 乘积补偿增加运算量，状态大小不变 |
+| [非等距插值](docs/verification/numerics.md#连续查表的误差与性能)，连续扫描 257 个节点 | 每次查询耗时中位数从 25.6 降至 14.6 ns | 每路保存一个下标，频繁跳段时收益有限 |
+| [强脉冲移出后的滑窗 RMS](docs/verification/numerics.md#强脉冲后的滑窗-rms)，窗长 1 至 64 | 131,072 次读取中，超差次数从 129,024 降至 0 | 每拍更新仍为常数时间，读取时最多汇总 64 个平方值 |
+
+上表是 Windows 主机、GCC 8.1、单精度下的特定工况结果。
+比较不同平台前请查看[输入与容差](docs/verification/numerics.md)，最坏执行时间需在目标板上实测。
+
+<details>
+<summary>计量接口与使用示例</summary>
+
+**直流偏置上的交流有效值。** 启用 `MOD_RMS`，调用 `dpc_rms_ac_block_f32` 计算 1 至 64 个原始有符号样本去均值后的 RMS。
+详见[纹波测量示例](docs/verification/numerics.md#ac-rms)。
+
+**滑窗峰值因数。** 启用 `MOD_RMS` 后，直接在完整 RMS 窗口上读取峰值与有效值之比，无需额外采样状态。
+详见[可运行示例](docs/verification/numerics.md#window-crest-factor)。
+
+**双向电能分计。** 启用 `MOD_ENERGY` 后，使用 `dpc_energy_split_run_f32` 将正、负功率分别计入两个非负计数器。
+单侧超限时另一侧仍可独立累计。若正反向电量接近，可选用 `dpc_energy_split_precise_f32` 补偿单拍乘法误差。
+该接口复用分计状态，增加运算量，需禁用快速数学优化和浮点收缩。详见[可运行示例和性能对比](docs/verification/numerics.md#energy-split)。
+
+</details>
 
 ## 维护与应用
 
@@ -64,14 +124,14 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 </p>
 
 <details>
-<summary><strong>展开查看全部 117 个可裁剪模块（L0 – L3 &amp; CLA1）</strong></summary>
+<summary><strong>展开查看全部 121 个可裁剪模块（L0 – L3 &amp; CLA1）</strong></summary>
 
 | 层级 | 目录 | 模块与亮点 |
 |---|---|---|
 | **L0 核心与移植** | `include/L0/core/` · `port/` | 统一 `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI、非有限值与次正规数保护、RAMFUNC/FASTDATA 段宏、内存屏障、内联 `POLY`/`TMU0`/`VFPv3` 数学后端、版本号与配置 SHA-256 |
 | **L1 数学与 DSP（24）** | `include/L1/{math,dsp}/` | 角度回绕、内联 `sincos`、快速数学、1D/2D 查表、3×3 矩阵、Horner 多项式、Welford 统计、零浮点 Q15/Q31 `dpc_qmath`；Clarke/Park、LPF1/HPF1、DF2T Biquad、FIR、滑动平均、中值、微分、积分、Goertzel、SDFT、对称分量、一维卡尔曼 |
 | **L2 控制与电力电子（58）** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch（均支持无扰在线改参 `update_cfg`）/ 重复 / ADRC / SMC / 无差拍 / 前馈 / 增益调度 / 斜坡 / S 曲线 / 软启动 / 正弦发生；SRF/SOGI/DSOGI/DDSRF-PLL、SOGI-FLL、ATO、SMO、磁链、EKF、Luenberger、DOB、FRA、继电自整定；SVPWM/Q15、SPWM、DPWM、THI、过调制、死区补偿、SPS/EPS、PFM、交错、Burst、最小脉宽、抖频；ADC 标定、RMS、功率、电能、THD、NTC、过零、I²t、降额、合理性校验、阈值与故障锁存 |
-| **L3 框架与应用（33）** | `include/L3/app/` | **公共框架（6）**：FSM、RateDiv、ParamShadow、Seq、Scope、AppCommon · **DC-DC（7）**：Buck、交错 Buck、FSBB、PSFB、DAB-SPS、DAB-EPS、LLC · **PFC（3）**：Boost、图腾柱、三电平 Vienna · **DC-AC（3）**：单相逆变、三相并网、构网型 VSG PCS · **新能源（3）**：MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）**：编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
+| **L3 框架与应用（37）** | `include/L3/app/` | **公共框架（6）**：FSM、RateDiv、ParamShadow、Seq、Scope、AppCommon · **DC-DC（10）**：Buck、同步 Boost、交错 Buck、FSBB、PSFB、DAB-SPS、DAB-EPS、半桥 LLC、**全桥 LLC（PFM+PSM+半桥切模+SR）**、**双向 CLLC（换向消磁）** · **PFC / 整流（4）**：Boost、图腾柱、三电平 Vienna、**三相双向 AFE（SVPWM 四象限回馈）** · **DC-AC（3）**：单相逆变、三相并网、构网型 VSG PCS · **新能源（3）**：MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）**：编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
 | **TI CLA1 实时核（2）** | `include/L2/` · `include/L3/` | C28x CLA1 协处理器零开销实时核：`CLA_MOD_PI`（`dpc_cla_pi_run_f32`）与 `CLA_MOD_FOC_CURRENT`（`dpc_cla_foc_current_run_f32`） |
 
 </details>
@@ -80,7 +140,9 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-告别冗长的命令行和手工整理文件清单。**DPCK Studio** 将 Kconfig `guiconfig` 图形裁剪、常用参数快捷开关（`f64` / `.RamFunc` / MCU 内核 / CLA1）、本机工具链检测与多平台工程导出整合为三步向导，导出的 **TI CCS**、**Xilinx Vitis** 与 **STM32CubeIDE** 工程**默认配置 UTF-8 编码**（不改动源码文件字节），导入即编、中文注释零乱码。
+DPCK Studio 可以从空白配置、已有 `.config` 或示例开始。选择应用后，先查看从 L3 到 L1 的依赖树，
+再选择替换当前配置或仅补齐依赖。导出支持 TI CCS、Xilinx Vitis、STM32 和主机 CMake。
+更新已导出的工程时，Studio 刷新 `dpck/` 和构建清单，保留 `src/` 下的业务代码。
 
 <p align="center">
   <picture>
@@ -117,12 +179,12 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 | 目标平台 | 工具链 / 环境 | 状态 | 实测证据 |
 |---|---|---|---|
-| **Xilinx Zynq-7020 实板（PS-only）** | Vitis 2021.1 ARM GCC 10.2（Cortex-A9 VFPv3，666.7 MHz） | **168/168 PASS** | PI `39.09 ns`、FOC `540.71 ns`、20 kHz 100 万中断 0 超期、双核 DDR 竞争 PASS（[实板报告](docs/verification/zynq7020_ps_board.md)） |
-| **Linux 主机（GCC 13 / Clang 18）** | `-Werror`、`cppcheck`、`gcov` 覆盖率、ASan/UBSan、浮点陷阱 | **CI PASS** | 全量 117 模块矩阵、非理想效应 SIL、`f64` 镜像与随机 Kconfig 回归 |
-| **Windows 主机（GCC & MSVC 2022）** | MinGW GCC / MSVC `/std:c11 /W4 /WX /fp:strict` | **CI PASS** | 零警告严格 C99/C11 编译与全量单元测试 |
-| **Zynq-7000 裸机（QEMU）** | `arm-none-eabi-gcc` + `qemu-system-arm` | **CI PASS** | CPU0/CPU1 静态库（`data=0, bss=0`）与 QEMU 回归 |
-| **ARM Cortex-M（STM32G4/F4/H7）** | `arm-none-eabi-gcc`（M4F FPv4-SP 与 M7F FPv5-D16） | **CI PASS** | 全量 117 模块 M4F（`f32`）与 M7F（`f32+f64`）静态库 + Studio STM32 导出实编 |
-| **TI TMS320F28377S（C28x + CLA1）** | TI C2000 CGT `25.11.1.LTS`（`--emit_warnings_as_errors`） | **CI PASS** | 全量 CPU + CLA1 静态库、RAM PIL 与自包含 CCS 12.8.0 `.projectspec` |
+| **Xilinx Zynq-7020 实板（v1.0.0，PS-only）** | Vitis 2021.1 ARM GCC 10.2（Cortex-A9 VFPv3，666.7 MHz） | **168/168 PASS** | PI `39.09 ns`、FOC `540.71 ns`、20 kHz 定时器 100 万次中断 0 超期、双核 DDR 竞争 PASS（[实板报告](docs/verification/zynq7020_ps_board.md)） |
+| **Linux 主机（GCC 13 / Clang 18）** | `-Werror`、`cppcheck`、`gcov` 覆盖率、ASan/UBSan、浮点陷阱 | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | 主机配置矩阵、非理想效应 SIL、`f64` 镜像与随机 Kconfig 回归 |
+| **Windows 主机（MSVC 2022）** | MSVC `/std:c11 /W4 /WX /fp:strict` | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | 零警告严格 C99/C11 编译与全量单元测试 |
+| **Zynq-7000 裸机（QEMU）** | `arm-none-eabi-gcc` + `qemu-system-arm` | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | CPU0/CPU1 静态库（`data=0, bss=0`）与 QEMU 回归 |
+| **ARM Cortex-M（STM32G4/F4/H7）** | `arm-none-eabi-gcc`（M4F FPv4-SP 与 M7F FPv5-D16） | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | M4F（`f32`）与 M7F（`f32+f64`）静态库 + Studio STM32 导出实编 |
+| **TI TMS320F28377S（C28x + CLA1）** | TI C2000 CGT `25.11.1.LTS`（`--emit_warnings_as_errors`） | [CI](https://github.com/mcoder-lab/DPCK/actions/workflows/ci.yml) | 全量 CPU + CLA1 静态库、RAM PIL 与自包含 CCS 12.8.0 `.projectspec` |
 
 > [!IMPORTANT]
 > **工程安全声明**
@@ -130,85 +192,61 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ---
 
-## 快速开始
+## 配置与移植
 
-### 1. 启动 DPCK Studio（零命令行，推荐）
+安装快速开始中的 Python 依赖后，Windows 可双击 `DPCK_Studio.bat`。
+也可以从仓库根目录启动 Studio，后面的离线设计命令沿用同一个终端。
 
-需要 **Python 3.10+**，首次安装依赖：
+**PowerShell**
 
-```sh
-python -m pip install -r tools/requirements.txt
+```powershell
+$env:PYTHONPATH = "tools"
+python -m dpck_tools.studio
 ```
 
-- **Windows**：直接双击仓库根目录的 **`DPCK_Studio.bat`**（无黑框启动）。
-- **PowerShell / Linux / macOS**：
-  ```powershell
-  $env:PYTHONPATH="tools"; python -m dpck_tools.studio
-  ```
-
-导出即可获得 100% 自包含 **TI CCS 12.x `.projectspec`**、开箱即用的 **Xilinx Vitis 工作空间**（附一键启动 `open_in_vitis.bat`）、**ARM Cortex-M / STM32 工程包**（CubeIDE / CMake / Keil / IAR）、**PC 独立 CMake 工程**或通用裁剪源码包。
-
-### 2. CMake 命令行构建与测试
-
-需要 **CMake 3.20+** 与 C99 编译器：
+**Bash**
 
 ```sh
-# PC 主机构建与单元测试
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DDPC_DEFCONFIG=host_m3_defconfig
-cmake --build build/host --config Release
-ctest --test-dir build/host -C Release --output-on-failure --no-tests=error
-
-# ARM Cortex-M4F (STM32G4 / F4) 或 Cortex-M7F (STM32H7) 交叉编译
-cmake -S . -B build/stm32g4 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=cortex_m4f_m3_defconfig \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-m4f-none-eabi.cmake
-cmake --build build/stm32g4
-
-# Zynq-7000 裸机交叉编译 + QEMU 验证
-cmake -S . -B build/zynq-cpu0 -DCMAKE_BUILD_TYPE=Release \
-  -DDPC_DEFCONFIG=zynq7000_cpu0_m3_defconfig \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/arm-cortex-a9-none-eabi.cmake
-cmake --build build/zynq-cpu0
-ctest --test-dir build/zynq-cpu0 -V --no-tests=error
-
-# TI TMS320F28377S（C28x + TMU0 + CLA1）交叉编译
-cmake -S . -B build/f2837xs -DDPC_DEFCONFIG=f2837xs_m3_defconfig
-cmake --build build/f2837xs
+export PYTHONPATH=tools
+python -m dpck_tools.studio
 ```
 
-### 3. 最小 C99 示例与离线补偿器设计
+### 交叉编译
+
+选择目标平台，按移植指南配置工具链和 SDK。
+
+- [STM32G4 / F4 / H7](docs/porting/cortex_m.md) · Cortex-M4F 与 M7F 配置
+- [Zynq-7000](docs/porting/zynq7000.md) · Cortex-A9 双核与 QEMU 验证
+- [TI F28377S](docs/porting/f2837xs.md) · C2000 CGT、C2000Ware 和 CLA1
+
+### 运行一个 PI 控制器
 
 ```c
 #include "dpck.h"
+#include <stdio.h>
 
-static dpc_pi_f32_t s_current_pi;
-
-void control_init(void)
+int main(void)
 {
     const dpc_pi_cfg_f32_t cfg = {
-        .kp      = 0.5f,
-        .ki      = 200.0f,
-        .ts      = 1.0e-4f, /* 10 kHz 快环周期 */
-        .out_min = -1.0f,
-        .out_max =  1.0f,
+        .kp = 0.5f, .ki = 200.0f, .ts = 0.0001f,
+        .out_min = -1.0f, .out_max = 1.0f
     };
-    if (dpc_pi_init_f32(&s_current_pi, &cfg) != DPC_OK) {
-        /* 处理参数错误 */
+    dpc_pi_f32_t pi;
+    if (dpc_pi_init_f32(&pi, &cfg) != DPC_OK)
+    {
+        return 1;
     }
-}
-
-/* 确定性快环中断：零动态分配、无除法、条件积分抗饱和 */
-dpc_f32_t control_isr_step(dpc_f32_t i_ref, dpc_f32_t i_meas)
-{
-    return dpc_pi_run_f32(&s_current_pi, i_ref - i_meas);
+    const dpc_f32_t error = 1.0f - 0.5f;
+    printf("%.3f\n", (double)dpc_pi_run_f32(&pi, error));
+    return 0;
 }
 ```
 
-纯 Python 离线综合 Buck Type II (`2P2Z`) 补偿器并生成 C99 结构体代码：
+在启用 `MOD_PI` 的工程中链接 `dpck::dpck`，首拍输出为 `0.260`。实际控制环只初始化一次，
+每 100 µs 更新一次误差，打印放在中断外。以下命令在设置过 `PYTHONPATH` 的终端中生成 2P2Z 配置。
 
 ```sh
-PYTHONPATH=tools python -m dpck_tools.design type2 \
-  --fs 100000 --fc 2000 --pm 55 --gain-db -20 --phase-deg -140 --emit-c
+python -m dpck_tools.design --kind 2p2z --name buck_vloop --fs 100000 --fc 400 --boost 60 --gain-db -33.6
 ```
 
 ---
@@ -222,12 +260,11 @@ PYTHONPATH=tools python -m dpck_tools.design type2 \
 
 ---
 
-## 联系作者、参与贡献与开源协议
+## 参与贡献与开源协议
 
 欢迎提交 Issue、Pull Request，也欢迎电力电子与电机控制同行交流合作！贡献前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-- **微信**：`13279456217`（技术交流、芯片移植与合作咨询）
-- **邮箱**：[271604202@qq.com](mailto:271604202@qq.com)
-- **问题反馈**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **问题反馈与交流**：[GitHub Issues](https://github.com/mcoder-lab/DPCK/issues)
+- **安全漏洞上报**：详见 [SECURITY.md](SECURITY.md)
 
 本项目基于 [Apache License 2.0](LICENSE) 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

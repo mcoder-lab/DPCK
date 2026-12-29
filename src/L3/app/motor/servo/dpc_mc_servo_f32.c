@@ -1,10 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_servo_f32.c
  *  @brief 工业三环位置伺服实现：S 曲线规划、三环串级、前馈、双机械谐振陷波与无扰模式切换。
+ *  @details
+ *    控制框图（位置 -> 速度 -> 转矩/电流三环）：
+ *      1. 位置模式：S 曲线轨迹规划输出 (pos_ref, vel_ff, acc_ff)，位置环比例+速度前馈
+ *         输出速度参考 vel_ref，同步监测位置跟随误差（|pos_ref - pos_fb| >= follow_trip）；
+ *      2. 速度模式：速度 PI 叠加加速度前馈 J*acc_ff -> 串联双机械谐振陷波器（抑制柔性轴振）
+ *         -> iq_ref；
+ *      3. 转矩模式：直通斜坡限幅后的 iq_cmd，支持运行期三模式无扰切换。
  */
 #include "L3/app/motor/servo/dpc_mc_servo_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 
 static dpc_f32_t dpc_priv_sv_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
@@ -50,6 +61,14 @@ static void dpc_priv_sv_reset(dpc_mc_servo_f32_t *servo, dpc_f32_t pos_preset)
     servo->last_iq_ref = 0.0f;
 }
 
+/**
+ * @brief 初始化工业三环位置伺服控制器。
+ * @details 校验位置/速度/电流三环、S 曲线轨迹规划器及可选双机械谐振陷波器配置，
+ *          校验通过后复位内部状态并置 ready = 1。
+ * @param[out] servo 位置伺服运行实例指针。
+ * @param[in]  cfg   配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空或含非有限数；DPC_ERR_RANGE 参数越界。
+ */
 dpc_status_t dpc_mc_servo_init_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_cfg_f32_t *cfg)
 {
     static const dpc_mc_servo_f32_t empty = {0};
@@ -110,6 +129,10 @@ dpc_status_t dpc_mc_servo_init_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 保护检测、三环串级伺服（S 曲线/前馈/双陷波/无扰切态）与故障清除
+ * ============================================================================ */
+
 static uint32_t dpc_priv_sv_check(const dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_SERVO_MODE_TORQUE) ||
@@ -132,11 +155,19 @@ static uint32_t dpc_priv_sv_check(const dpc_mc_servo_f32_t *servo, const dpc_mc_
     }
     if (dpc_priv_sv_abs(in->vel_fb) >= servo->vel_trip)
     {
-        return DPC_FAULT_ENCODER;
+        return DPC_FAULT_OVERSPEED;
     }
     return 0u;
 }
 
+/**
+ * @brief 工业三环位置伺服高频控制步进（PWM ISR 主入口）。
+ * @details 支持位置/速度/转矩运行期无扰切模，位置模式下串联 S 曲线规划、
+ *          跟随误差监测、速度/加速度前馈与双机械谐振陷波器，驱动 dq 电流内环发波。
+ * @param[in,out] servo 位置伺服运行实例指针。
+ * @param[in]     in    当拍位置/速度/电流采样与三模指令输入指针。
+ * @param[out]    out   当拍占空比、参考轨迹、到位标志与故障字输出指针。
+ */
 void dpc_mc_servo_fast_step_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in_f32_t *in, dpc_mc_servo_out_f32_t *out)
 {
     static const dpc_mc_servo_out_f32_t off = {0};
@@ -301,9 +332,19 @@ void dpc_mc_servo_fast_step_f32(dpc_mc_servo_f32_t *servo, const dpc_mc_servo_in
     out->faults      = 0u;
 }
 
+/**
+ * @brief 清除位置伺服故障锁存并复位三环状态与陷波器历史。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] servo 位置伺服运行实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_servo_clear_f32(dpc_mc_servo_f32_t *servo)
 {
-    if ((servo == NULL) || (servo->ready == 0u) || (servo->armed != 0u))
+    if (servo == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((servo->ready == 0u) || (servo->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

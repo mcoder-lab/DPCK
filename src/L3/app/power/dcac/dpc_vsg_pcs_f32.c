@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_vsg_pcs_f32.c
- *  @brief 三相构网型逆变器 / 储能 PCS（VSG + 虚拟阻抗 + 预同步 + 双环 SVPWM）实现。
+ *  @brief 三相构网型逆变器 / 储能 PCS 实现（VSG 摇摆方程 + 虚拟阻抗 + 预同步 + 双环 SVPWM）。
+ *  @details
+ *    控制框图：
+ *      1. 虚拟同步机（VSG）有功摇摆方程：J*dω/dt = (P_ref - P)/ω_n - D_p*(ω - ω_n)，
+ *         提供虚拟惯量与一次调频阻尼；无功下垂：E = E_n + k_q*(Q_ref - Q)；
+ *      2. 预同步模式（PRESYNC）：通过锁相角差闭环微调 VSG 频率直至与网侧同频同相；
+ *      3. 虚拟阻抗压降 v_ref = E - (R_v + jωL_v)*i_dq -> 电压外环 PI -> 电流内环 PI -> SVPWM。
  */
 #include "L3/app/power/dcac/dpc_vsg_pcs_f32.h"
 #include "L0/core/dpc_finite.h"
@@ -8,6 +14,7 @@
 #include "L1/math/dpc_basic_f32.h"
 #include <stddef.h>
 
+/* 内部辅助：校验构网型 VSG/PCS 配置中的所有浮点参数有限性。 */
 static uint32_t dpc_priv_vsg_finite(const dpc_vsg_pcs_cfg_f32_t *c)
 {
     return (uint32_t)(dpc_isfinite_f32(c->ts) && dpc_isfinite_f32(c->omega_nom) && dpc_isfinite_f32(c->omega_min) &&
@@ -37,6 +44,13 @@ static void dpc_priv_vsg_reset(dpc_vsg_pcs_f32_t *pcs)
     pcs->grid_connected = 0u;
 }
 
+/** @brief 初始化三相构网型逆变器 / 储能 PCS（VSG 摇摆方程、虚拟阻抗、DSOGI 预同步与双环）。
+ *  @details 预计算 1/(J*ωn) 与虚拟电抗 ωn*Lv；初始化功率 LPF、4 个 dq PI 与网侧 DSOGI-PLL；失败清零。
+ *  @param[out] pcs VSG/PCS 实例指针（不可为 NULL）。
+ *  @param[in]  cfg 配置结构体（含惯量 J、阻尼 Dp、无功下垂 kq、虚拟阻抗与预同步容差）。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针或非有限值；DPC_ERR_RANGE 参数越界。
+ *  @note 初始化阶段调用；预同步与并网合闸依赖准确的 PCC 电网与电容三相电压采样。
+ */
 dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_f32_t *cfg)
 {
     if (pcs == NULL)
@@ -110,6 +124,7 @@ dpc_status_t dpc_vsg_pcs_init_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_cfg_
     return DPC_OK;
 }
 
+/* 内部辅助：校验采样/互锁/模式枚举、直流母线窗、电容过压与输出过流保护。 */
 static uint32_t dpc_priv_vsg_check(const dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_t *in)
 {
     uint32_t mask = 0u;
@@ -141,6 +156,18 @@ static uint32_t dpc_priv_vsg_check(const dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_p
     return mask;
 }
 
+/** @brief 三相构网型 VSG/PCS 快环单拍执行（功率测量 + 预同步校验 + 摇摆下垂 + 虚拟阻抗双环）。
+ *  @details
+ *    阶段 1：安全封波初始化并执行采样/母线/过压/过流保护（异常保持 armed=1）；
+ *    阶段 2：计算三相瞬时有功/无功功率并经一阶低通滤波得到 p_meas / q_meas；
+ *    阶段 3：PRESYNC/GRID_TIED 态运行 DSOGI-PLL，同时校核正序向量与本拍瞬时向量新鲜度，
+ *           拒绝未经连续预同步或网侧突跳时直接并网；推进摇摆方程更新 ω、θ 与 Q-V 电动势 E；
+ *    阶段 4：叠加 dq 虚拟阻抗压降，经电压外环与 ωL 解耦电流内环生成三相 SVPWM 占空比。
+ *  @param[in,out] pcs 已初始化的 VSG/PCS 实例（单写者）。
+ *  @param[in]     in  本拍电容/电网三相电压、输出电流、母线电压、P/Q 给定与运行模式。
+ *  @param[out]    out 完全覆写的三相占空比、VSG 频率/角度、预同步误差与就绪标志、PWM 许可与故障位。
+ *  @note 快环 ISR 调用；并网接触器仅允许在 out->sync_ready==1 时闭合。
+ */
 void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_t *in, dpc_vsg_pcs_out_f32_t *out)
 {
     if (out == NULL)
@@ -363,6 +390,11 @@ void dpc_vsg_pcs_fast_step_f32(dpc_vsg_pcs_f32_t *pcs, const dpc_vsg_pcs_in_f32_
     out->faults     = 0u;
 }
 
+/** @brief 停机确认（armed==0）后清除 VSG/PCS 故障锁存并复位同步、功率滤波与双环状态。
+ *  @param[in,out] pcs 已初始化的 VSG/PCS 实例。
+ *  @return DPC_OK 成功；DPC_ERR_PARAM 空指针；DPC_ERR_STATE 未初始化或未确认停机。
+ *  @note 须先观测 enable==0 停机后再显式调用。
+ */
 dpc_status_t dpc_vsg_pcs_clear_f32(dpc_vsg_pcs_f32_t *pcs)
 {
     if (pcs == NULL)

@@ -40,10 +40,10 @@ def main():
         build_dpck = base / "dpck_build"
         prefix = base / "install"
         cfg_file = base / "host_examples.config"
-        # Enable M3 + L3 common modules for examples
+        # Enable full library + L3 common modules for examples
         run([
             sys.executable, "-B", ROOT / "tools/kconfig/dpc_kconfig.py",
-            "defconfig", ROOT / "configs/host_m3_defconfig", "-o", build_dpck,
+            "defconfig", ROOT / "configs/host_all_defconfig", "-o", build_dpck,
         ])
         cfg_text = (build_dpck / ".config").read_text(encoding="utf-8")
         for sym in ("MOD_FSM", "MOD_RATEDIV", "MOD_PARAM_SHADOW", "MOD_SEQ", "MOD_SCOPE"):
@@ -60,8 +60,15 @@ def main():
         run(["cmake", "--install", build_dpck, "--prefix", prefix])
 
         env_py = {"PYTHONPATH": str(ROOT / "tools")}
-        for ex_name, exe_name in (("host_buck_sim", "dpck_host_buck_sim"),
-                                  ("host_foc_dual_loop", "dpck_host_foc_dual_loop")):
+        for ex_name, exe_name, needs_dir in (
+            ("host_buck_sim", "dpck_host_buck_sim", True),
+            ("host_foc_dual_loop", "dpck_host_foc_dual_loop", True),
+            ("host_common_framework", "dpck_host_common_framework", True),
+            ("host_dcdc_suite", "dpck_host_dcdc_suite", False),
+            ("host_pfc_dcac_suite", "dpck_host_pfc_dcac_suite", False),
+            ("host_energy_suite", "dpck_host_energy_suite", False),
+            ("host_motor_suite", "dpck_host_motor_suite", False),
+        ):
             ex_build = base / ex_name
             run([
                 "cmake", "-S", ROOT / "examples" / ex_name, "-B", ex_build,
@@ -70,12 +77,13 @@ def main():
             ])
             run(["cmake", "--build", ex_build, "--parallel", "4"])
             exe = ex_build / (exe_name + (".exe" if os.name == "nt" else ""))
-            out = run([exe, ex_build])
+            out = run([exe, ex_build] if needs_dir else [exe])
             print(out.strip(), flush=True)
 
         # Verify dpck_tools.debug decodes real C-produced frames and renders HTML
         buck_dir = base / "host_buck_sim"
         foc_dir = base / "host_foc_dual_loop"
+        common_dir = base / "host_common_framework"
         out_s1 = run([
             sys.executable, "-B", "-m", "dpck_tools.debug", "scope", buck_dir / "buck_scope.dpck",
             "--ch-names", "Vout,IL,Duty", "--out-html", buck_dir / "buck.html", "--out-csv", buck_dir / "buck.csv",
@@ -89,12 +97,18 @@ def main():
             sys.executable, "-B", "-m", "dpck_tools.debug", "scope", foc_dir / "foc_scope.dpck",
             "--ch-names", "Speed,Iq,Id", "--out-html", foc_dir / "foc.html",
         ], env=env_py)
-        for p in (buck_dir / "buck.html", buck_dir / "buck.csv", buck_dir / "bode.html", foc_dir / "foc.html"):
+        out_s3 = run([
+            sys.executable, "-B", "-m", "dpck_tools.debug", "scope", common_dir / "common_scope.dpck",
+            "--ch-names", "Vout,Vref,IL", "--out-html", common_dir / "common.html",
+        ], env=env_py)
+        for p in (buck_dir / "buck.html", buck_dir / "buck.csv", buck_dir / "bode.html",
+                  foc_dir / "foc.html", common_dir / "common.html"):
             if not p.is_file() or p.stat().st_size < 200:
                 raise AssertionError(f"missing or empty generated debug artifact: {p}")
         print(out_s1.strip(), flush=True)
         print(out_f1.splitlines()[0], flush=True)
         print(out_s2.strip(), flush=True)
+        print(out_s3.strip(), flush=True)
 
     # 2. Validate CCS 12.8.0 projectspec XML and optionally compile with cl2000
     spec_path = ROOT / "examples/ccs_f28377s/dpck_f28377s_demo.projectspec"

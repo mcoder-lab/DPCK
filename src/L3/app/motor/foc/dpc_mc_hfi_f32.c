@@ -1,10 +1,22 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** @file dpc_mc_hfi_f32.c
  *  @brief 高频脉振方波注入（HFI）零/低速无感 IPMSM FOC、极性辨识与 SMO 融合实现。
+ *  @details
+ *    全速域无感状态机：
+ *      1. INIT_LOCK：向估计 d 轴注入高频方波电压 ±V_inj，利用凸极电感差异（Lq != Ld）在
+ *         估计 q 轴感应出与角误差 sin(2Δθ) 成正比的高频响应电流，经锁相收敛至 0° 或 180°；
+ *      2. POLARITY ：施加正/负 d 轴脉冲，利用铁芯磁饱和效应（正向叠磁电感小、电流峰值大）
+ *         区分 N/S 磁极，必要时修正 +π；
+ *      3. RUN_HFI -> BLEND -> RUN_SMO：低速用 HFI，过渡带按速度权重平滑融合 HFI 与 SMO，
+ *         高速切入纯 SMO 并关闭高频注入以消除高频啸叫。
  */
 #include "L3/app/motor/foc/dpc_mc_hfi_f32.h"
 #include "L0/core/dpc_finite.h"
 #include <stddef.h>
+
+/* ============================================================================
+ * 1. 辅助函数、参数校验、复位与初始化
+ * ============================================================================ */
 
 static dpc_f32_t dpc_priv_hfi_clamp(dpc_f32_t val, dpc_f32_t lo, dpc_f32_t hi)
 {
@@ -60,6 +72,14 @@ static void dpc_priv_hfi_reset(dpc_mc_hfi_f32_t *hfi)
     hfi->pol_flipped          = 0u;
 }
 
+/**
+ * @brief 初始化 HFI + SMO 全速域无感 FOC 控制器。
+ * @details 校验凸极比（Lq > 1.05 * Ld）、方波注入幅值与极性辨识参数，
+ *          预计算二阶差分解调增益倒数 inv_2k_hfi 与融合速度斜率并初始化 ATO/SMO。
+ * @param[out] hfi HFI 无感控制实例指针。
+ * @param[in]  cfg 配置结构体指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 参数为空或含非有限数；DPC_ERR_RANGE 参数越界。
+ */
 dpc_status_t dpc_mc_hfi_init_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_cfg_f32_t *cfg)
 {
     static const dpc_mc_hfi_f32_t empty = {0};
@@ -127,6 +147,10 @@ dpc_status_t dpc_mc_hfi_init_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_cfg_f32
     return DPC_OK;
 }
 
+/* ============================================================================
+ * 2. 保护检测、HFI 注入解调/极性辨识/SMO 融合状态机与故障清除
+ * ============================================================================ */
+
 static uint32_t dpc_priv_hfi_check(const dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *in)
 {
     if ((in->sample_valid != 1u) || (in->interlock_ok != 1u) || (in->mode > DPC_HFI_MODE_TORQUE) ||
@@ -148,6 +172,14 @@ static uint32_t dpc_priv_hfi_check(const dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi
     return 0u;
 }
 
+/**
+ * @brief HFI + SMO 全速域无感 FOC 高频控制步进（PWM ISR 主入口）。
+ * @details 依次执行母线/过流校验、相邻两拍均值分离基波与二阶差分解调高频响应、
+ *          LOCK -> POLARITY -> RUN 状态机、HFI/SMO 速度加权无扰融合与 SVPWM 输出。
+ * @param[in,out] hfi HFI 无感控制实例指针。
+ * @param[in]     in  当拍采样与速度/转矩指令输入指针。
+ * @param[out]    out 当拍占空比、估计角、融合权重与故障字输出指针。
+ */
 void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *in, dpc_mc_hfi_out_f32_t *out)
 {
     static const dpc_mc_hfi_out_f32_t off = {0};
@@ -455,9 +487,19 @@ void dpc_mc_hfi_fast_step_f32(dpc_mc_hfi_f32_t *hfi, const dpc_mc_hfi_in_f32_t *
     out->faults           = 0u;
 }
 
+/**
+ * @brief 清除 HFI 无感 FOC 故障锁存并复位注入历史、ATO 与 SMO。
+ * @details 安全联锁：要求快环已观测到 enable == 0（armed == 0）后方可清故障。
+ * @param[in,out] hfi HFI 无感控制实例指针。
+ * @return DPC_OK 成功；DPC_ERR_PARAM 指针为空；DPC_ERR_STATE 未就绪或仍在使能态。
+ */
 dpc_status_t dpc_mc_hfi_clear_f32(dpc_mc_hfi_f32_t *hfi)
 {
-    if ((hfi == NULL) || (hfi->ready == 0u) || (hfi->armed != 0u))
+    if (hfi == NULL)
+    {
+        return DPC_ERR_PARAM;
+    }
+    if ((hfi->ready == 0u) || (hfi->armed != 0u))
     {
         return DPC_ERR_STATE;
     }

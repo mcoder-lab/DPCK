@@ -103,6 +103,7 @@ typedef struct
     dpc_f32_t         v_ref_track;           /**< 斜坡跟踪中的母线电压参考 [V]。 */
     uint32_t          lock_samples;          /**< 连续锁定需求拍数。 */
     uint32_t          lock_count;            /**< 当前连续锁定拍数。 */
+    uint32_t          unlock_count;          /**< 已锁定后的连续失锁防抖计数。 */
     uint32_t          was_locked;            /**< 上拍是否已锁定。 */
     uint32_t          ready;                 /**< 初始化就绪。 */
     uint32_t          armed;                 /**< 上拍使能状态。 */

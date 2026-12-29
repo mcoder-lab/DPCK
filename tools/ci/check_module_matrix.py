@@ -34,9 +34,7 @@ def verify_module(module, name, base, build, generator):
     if kconf.syms["HOST_BUILD_TESTS"].str_value != "y":
         raise AssertionError(f"{name} standalone host tests were not enabled")
     forbidden = [symbol.name for symbol in kconf.unique_defined_syms
-                 if (symbol.name.startswith("APP_") or
-                     symbol.name in ("M1", "M2", "M3", "M2_GRID", "M2_ALGORITHMS",
-                                     "M2_PFC", "M2_HALL")) and symbol.str_value == "y"]
+                 if symbol.name.startswith("APP_") and symbol.str_value == "y"]
     if forbidden:
         raise AssertionError(f"{name} enabled unrelated applications/stages: {forbidden}")
     out = base / name

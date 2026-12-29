@@ -262,7 +262,7 @@ static void test_mc_servo_position_scurve_notch_modes_and_faults(void)
 
     for (int k = 0; k < 6000; ++k)
     {
-        const dpc_f32_t       th_e = dpc_angle_wrap_0_2pi_f32(pos_m * (dpc_f32_t)cfg.pole_pairs);
+        const dpc_f32_t       th_e = dpc_angle_wrap_0_2pi_f32(fmodf(pos_m * (dpc_f32_t)cfg.pole_pairs, DPC_TWO_PI_F32));
         dpc_mc_servo_in_f32_t in   = {idq_to_iabc(id, iq, th_e), pos_m, vel_m, th_e, vdc, 10.0f, 0.0f, 0.0f,
                                     DPC_SERVO_MODE_POSITION, 1u, 1u, 1u};
         dpc_mc_servo_fast_step_f32(&sv, &in, &out);
@@ -286,7 +286,7 @@ static void test_mc_servo_position_scurve_notch_modes_and_faults(void)
     /* 2) 无扰切换至速度模式（35 rad/s）再切换至转矩模式（iq=4 A） */
     for (int k = 0; k < 2000; ++k)
     {
-        const dpc_f32_t       th_e = dpc_angle_wrap_0_2pi_f32(pos_m * (dpc_f32_t)cfg.pole_pairs);
+        const dpc_f32_t       th_e = dpc_angle_wrap_0_2pi_f32(fmodf(pos_m * (dpc_f32_t)cfg.pole_pairs, DPC_TWO_PI_F32));
         dpc_mc_servo_in_f32_t in   = {idq_to_iabc(id, iq, th_e), pos_m, vel_m, th_e, vdc, 10.0f, 35.0f, 0.0f,
                                     DPC_SERVO_MODE_VELOCITY, 1u, 1u, 1u};
         dpc_mc_servo_fast_step_f32(&sv, &in, &out);
@@ -570,6 +570,19 @@ static void test_mc_bldc_hall_and_sensorless_zcd_and_faults(void)
 
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_bldc_init_f32(NULL, &cfg));
     TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_bldc_init_f32(&bl, NULL));
+    cfg.hall_map[0] = 6u;
+    cfg.hall_map[7] = 6u;
+    for (uint32_t i = 1u; i <= 6u; ++i)
+    {
+        cfg.hall_map[i] = (uint_least8_t)(i - 1u);
+    }
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mc_bldc_init_f32(&bl, &cfg));
+    TEST_ASSERT_EQUAL_UINT(0xFFu, bl.hall_map[0]);
+    TEST_ASSERT_EQUAL_UINT(0xFFu, bl.hall_map[7]);
+    TEST_ASSERT_EQUAL_UINT(5u, bl.hall_map[6]);
+    cfg.hall_map[6] = 0xFFu;
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_bldc_init_f32(&bl, &cfg));
+    cfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);
     cfg.duty_max = 0.1f;
     TEST_ASSERT_EQUAL_INT(DPC_ERR_RANGE, dpc_mc_bldc_init_f32(&bl, &cfg));
     cfg = make_bldc_cfg(DPC_BLDC_MODE_HALL);
@@ -770,8 +783,12 @@ static void test_v160_motor_ext_audit_regressions(void)
     dpc_mc_mtpa_fw_out_f32_t mout  = {0};
     dpc_mc_mtpa_fw_in_f32_t  os_in = {i_zero, 0.0f, 500.0f, 48.0f, 0.0f, DPC_MTPA_MODE_TORQUE, 1u, 1u, 1u};
     dpc_mc_mtpa_fw_fast_step_f32(&m, &os_in, &mout);
-    TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_ENCODER, mout.faults);
+    TEST_ASSERT_EQUAL_UINT32(DPC_FAULT_OVERSPEED, mout.faults);
     TEST_ASSERT_EQUAL_UINT32(0u, mout.pwm_enable);
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_mtpa_fw_clear_f32(NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_servo_clear_f32(NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_hfi_clear_f32(NULL));
+    TEST_ASSERT_EQUAL_INT(DPC_ERR_PARAM, dpc_mc_bldc_clear_f32(NULL));
 }
 
 int main(void)

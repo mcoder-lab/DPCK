@@ -16,6 +16,7 @@ PLATFORM_IF = re.compile(
 COMMENT = re.compile(r'(?:"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\')|/\*.*?\*/|//[^\n]*',
                      re.DOTALL)
 CHINESE = re.compile(r"[\u4e00-\u9fff]")
+EXACT_8BIT = re.compile(r"\bu?int8_t\b")
 SUFFIXES = {".c", ".h", ".cpp", ".cla", ".S"}
 
 
@@ -45,6 +46,13 @@ def violations(path):
             yield f"{rel}: upward dependency on {header[1]}"
     if current > 0 and PLATFORM_IF.search(outside_comments):
         yield f"{rel}: compiler/platform-specific condition belongs in L0"
+    if current > 0 and rel.parts[0] in ("src", "include"):
+        # Mask literals and comments without changing source line numbers.
+        code = COMMENT.sub(lambda m: " " + "\n" * m[0].count("\n"), content)
+        for match in EXACT_8BIT.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            yield (f"{rel}:{line}: {match[0]} unavailable on C28x (CHAR_BIT=16); "
+                   f"consider {match[0].replace('8_t', '_least8_t')} for values")
     if rel.parts[0] == "src":
         header = ROOT / "include" / Path(*rel.parts[1:]).with_suffix(".h")
         if not header.is_file():

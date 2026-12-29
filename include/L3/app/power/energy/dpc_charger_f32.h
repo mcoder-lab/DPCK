@@ -86,7 +86,7 @@ typedef struct
 /** 多段电池充电器运行实例（单写者，零动态分配）。 */
 typedef struct
 {
-    dpc_energy_f32_t energy;        /**< 能量累计器（Kahan Wh）。 */
+    dpc_energy_f32_t energy;        /**< 能量累计器（补偿积分）。 */
     dpc_derate_f32_t derate;        /**< 高温降额器。 */
     dpc_fault_t      fault;         /**< 故障锁存。 */
     dpc_f32_t        ts;            /**< 步进周期 [s]。 */

@@ -54,6 +54,7 @@ typedef struct
     dpc_f32_t             current_trip;     /**< 相电流保护阈值。 */
     dpc_f32_t             bus_min;          /**< 母线下界。 */
     dpc_f32_t             bus_max;          /**< 母线上界。 */
+    dpc_f32_t             speed_filt;       /**< 速度慢环一阶低通滤波后的机械角速度 [rad/s]。 */
     dpc_f32_t             iq_ref;           /**< 慢环给快环的扭矩电流参考。 */
     uint32_t              ready;            /**< 初始化成功。 */
     uint32_t              armed;            /**< 上一拍有效运行请求。 */

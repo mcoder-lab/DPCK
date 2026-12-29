@@ -7,6 +7,9 @@
 #include "L1/dsp/dpc_biquad_f32.h"
 #include "L1/dsp/dpc_lpf1_f32.h"
 #include "L1/dsp/dpc_transform_f32.h"
+#if DPC_CFG_MOD_INTERP1D
+#include "L1/math/dpc_interp1d_f32.h"
+#endif
 #include "L1/math/dpc_qmath.h"
 #include "L1/math/dpc_trig_f32.h"
 #include "L2/ctrl/controller/dpc_2p2z_f32.h"
@@ -19,6 +22,12 @@
 #include "L2/ctrl/observer/dpc_smo_f32.h"
 #include "L2/ctrl/observer/dpc_sogi_pll_f32.h"
 #include "L2/ctrl/observer/dpc_srf_pll_f32.h"
+#if DPC_CFG_MOD_ENERGY
+#include "L2/pe/measure/dpc_energy_f32.h"
+#endif
+#if DPC_CFG_MOD_RMS
+#include "L2/pe/measure/dpc_rms_f32.h"
+#endif
 #include "L2/pe/modulation/dpc_svpwm_f32.h"
 #include "L2/pe/modulation/dpc_svpwm_q15.h"
 #include "L3/app/motor/bldc/dpc_mc_bldc_f32.h"
@@ -93,7 +102,7 @@ static uint64_t read_cycles(void)
 int main(int argc, char **argv)
 {
     const int json_mode = (argc > 1) && (strcmp(argv[1], "--json") == 0);
-    bench_result_t results[32];
+    bench_result_t results[40];
     int            count = 0;
 
     /* Prepare instances. */
@@ -202,7 +211,7 @@ int main(int argc, char **argv)
     const dpc_mc_bldc_cfg_f32_t bldc_cfg = {
         {0.04f, 1.5f, 5.0e-5f, 0.0f, 12.0f}, {0.06f, 250.0f, 5.0e-5f, 0.0f, 0.92f}, 5.0e-5f, DPC_BLDC_MODE_HALL, 4u,
         0.15f, 200u, 0.20f, 20.0f, 100.0f, 200.0f, 0.2f, 5u, 2000u, 500.0f, 300.0f, 12.0f, 20.0f, 20.0f, 80.0f, 0.02f,
-        0.92f,
+        0.92f, {0u},
     };
     dpc_mc_bldc_f32_t bldc;
     (void)dpc_mc_bldc_init_f32(&bldc, &bldc_cfg);
@@ -214,6 +223,96 @@ int main(int argc, char **argv)
     const uint32_t n_med  = 2000000u;
     const uint32_t n_l3   = 1000000u;
 
+#if DPC_CFG_MOD_INTERP1D
+    dpc_f32_t xs[257] = {0};
+    dpc_f32_t ys[257] = {0};
+    dpc_f32_t inverse[256];
+    dpc_interp1d_irregular_f32_t lut;
+    for (unsigned j = 1u; j <= 256u; ++j)
+    {
+        xs[j] = xs[j - 1u] + (dpc_f32_t)(1u + (j % 7u));
+        ys[j] = (dpc_f32_t)(j % 13u);
+    }
+    if (dpc_interp1d_irregular_init_f32(&lut, xs, ys, inverse, 257u) != DPC_OK)
+    {
+        return 1;
+    }
+    uint32_t segment = 0u;
+    RUN_BENCH(results, count, "L1", "LUT scan", "irregular_scan", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, (dpc_f32_t)(_i & 65535u) / 64.0f);
+    });
+    RUN_BENCH(results, count, "L1", "LUT scan cached", "irregular_scan_cached", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, (dpc_f32_t)(_i & 65535u) / 64.0f, &segment);
+    });
+    RUN_BENCH(results, count, "L1", "LUT jump", "irregular_jump", n_fast, {
+        g_sink_f32 = dpc_interp1d_irregular_run_f32(&lut, (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f);
+    });
+    RUN_BENCH(results, count, "L1", "LUT jump cached", "irregular_jump_cached", n_fast, {
+        const dpc_f32_t query = (dpc_f32_t)((_i * 7919u) & 65535u) / 64.0f;
+        g_sink_f32 = dpc_interp1d_irregular_cached_f32(&lut, query, &segment);
+    });
+#endif
+#if DPC_CFG_MOD_ENERGY
+    dpc_energy_f32_t energy;
+    dpc_energy_split_f32_t split;
+    if ((dpc_energy_init_f32(&energy, 0.001f) != DPC_OK) ||
+        (dpc_energy_split_init_f32(&split, 0.001f) != DPC_OK))
+    {
+        return 1;
+    }
+    RUN_BENCH(results, count, "L2", "Signed steady", "energy_signed_steady", n_fast, {
+        (void)dpc_energy_run_f32(&energy, 1024.0f);
+    });
+    RUN_BENCH(results, count, "L2", "Split steady", "energy_split_steady", n_fast, {
+        (void)dpc_energy_split_run_f32(&split, 1024.0f);
+    });
+    dpc_energy_split_reset_f32(&split);
+    RUN_BENCH(results, count, "L2", "Precise steady", "energy_precise_steady", n_fast, {
+        (void)dpc_energy_split_precise_f32(&split, 1024.0f);
+    });
+    dpc_energy_reset_f32(&energy);
+    dpc_energy_split_reset_f32(&split);
+    RUN_BENCH(results, count, "L2", "Energy signed", "dpc_energy_run_f32", n_fast, {
+        (void)dpc_energy_run_f32(&energy, ((_i & 1u) != 0u) ? 1024.0f : -768.0f);
+    });
+    RUN_BENCH(results, count, "L2", "Energy split", "dpc_energy_split_run_f32", n_fast, {
+        (void)dpc_energy_split_run_f32(&split, ((_i & 1u) != 0u) ? 1024.0f : -768.0f);
+    });
+    dpc_energy_split_reset_f32(&split);
+    RUN_BENCH(results, count, "L2", "Energy precise", "dpc_energy_split_precise_f32", n_fast, {
+        (void)dpc_energy_split_precise_f32(&split, ((_i & 1u) != 0u) ? 1024.0f : -768.0f);
+    });
+#endif
+#if DPC_CFG_MOD_RMS
+    dpc_f32_t samples[64];
+    for (unsigned i = 0u; i < 64u; ++i)
+    {
+        samples[i] = (i % 4u == 0u) ? 800000.0625f : 800000.0f;
+    }
+    RUN_BENCH(results, count, "L2", "AC RMS block 64", "dpc_rms_ac_block_f32", n_med, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_ac_block_f32(samples, 64u, &result);
+        g_sink_f32 = result;
+    });
+    dpc_rms_window_f32_t rms;
+    if (dpc_rms_window_init_f32(&rms, 64u) != DPC_OK)
+    {
+        return 1;
+    }
+    RUN_BENCH(results, count, "L2", "RMS push 64", "dpc_rms_window_push_f32", n_fast, {
+        (void)dpc_rms_window_push_f32(&rms, (dpc_f32_t)(_i & 255u));
+    });
+    RUN_BENCH(results, count, "L2", "RMS read 64", "dpc_rms_window_read_f32", n_fast, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_window_read_f32(&rms, &result);
+        g_sink_f32 = result;
+    });
+    RUN_BENCH(results, count, "L2", "Crest read 64", "dpc_rms_window_crest_f32", n_fast, {
+        dpc_f32_t result = 0.0f;
+        (void)dpc_rms_window_crest_f32(&rms, &result);
+        g_sink_f32 = result;
+    });
+#endif
     RUN_BENCH(results, count, "L1", "Trig f32", "dpc_trig_sincos_f32", n_fast, {
         dpc_trig_sincos_f32((dpc_f32_t)(_i & 1023u) * 0.003f, &sc);
         g_sink_f32 = sc.sin + sc.cos;

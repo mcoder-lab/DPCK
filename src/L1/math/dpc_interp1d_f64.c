@@ -120,17 +120,8 @@ dpc_status_t dpc_interp1d_irregular_init_f64(dpc_interp1d_irregular_f64_t *table
     return DPC_OK;
 }
 
-dpc_f64_t dpc_interp1d_irregular_run_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x)
+static inline uint32_t dpc_interp1d_find_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x, uint32_t last)
 {
-    if ((dpc_isfinite_f64(x) == 0u) || (x <= table->x[0]))
-    {
-        return table->values[0];
-    }
-    const uint32_t last = table->count - 1u;
-    if (x >= table->x[last])
-    {
-        return table->values[last];
-    }
     uint32_t low = 0u;
     uint32_t high = last;
     while (high - low > 1u)
@@ -145,7 +136,72 @@ dpc_f64_t dpc_interp1d_irregular_run_f64(const dpc_interp1d_irregular_f64_t *tab
             low = middle;
         }
     }
-    const dpc_f64_t fraction = (x - table->x[low]) * table->inv_dx[low];
+    return low;
+}
+
+static inline dpc_f64_t dpc_interp1d_segment_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x, uint32_t low)
+{
+    const uint32_t high = low + 1u;
+    const dpc_f64_t inv = table->inv_dx[low];
+    const dpc_f64_t fraction = (x - table->x[low]) * inv;
     const dpc_f64_t v0 = table->values[low];
-    return v0 + fraction * (table->values[low + 1u] - v0);
+    const dpc_f64_t v1 = table->values[high];
+    const dpc_f64_t span = v1 - v0;
+    if (fraction <= 0.5)
+    {
+        return v0 + fraction * span;
+    }
+    /* 直接测量到右端的距离，避免 1 - fraction 丢失有效位。 */
+    const dpc_f64_t right = v1 - ((table->x[high] - x) * inv) * span;
+    /* 两种求值路径的舍入方向可能不同，用左半段末值约束切换点的单调性。 */
+    const dpc_f64_t middle = v0 + 0.5 * span;
+    if (span > 0.0)
+    {
+        return (right < middle) ? middle : right;
+    }
+    return (right > middle) ? middle : right;
+}
+
+dpc_f64_t dpc_interp1d_irregular_run_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x)
+{
+    if ((dpc_isfinite_f64(x) == 0u) || (x <= table->x[0]))
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    if (x >= table->x[last])
+    {
+        return table->values[last];
+    }
+    return dpc_interp1d_segment_f64(table, x, dpc_interp1d_find_f64(table, x, last));
+}
+
+dpc_f64_t dpc_interp1d_irregular_cached_f64(const dpc_interp1d_irregular_f64_t *table, dpc_f64_t x,
+                                           uint32_t *segment)
+{
+    if (segment == NULL)
+    {
+        return dpc_interp1d_irregular_run_f64(table, x);
+    }
+    if (dpc_isfinite_f64(x) == 0u)
+    {
+        return table->values[0];
+    }
+    const uint32_t last = table->count - 1u;
+    uint32_t low = *segment;
+    /* 先验证缓存下标再读取坐标。内部节点归右段，与二分路径一致。 */
+    if ((low >= last) || (x < table->x[low]) || (x >= table->x[low + 1u]))
+    {
+        if (x <= table->x[0])
+        {
+            return table->values[0];
+        }
+        if (x >= table->x[last])
+        {
+            return table->values[last];
+        }
+        low = dpc_interp1d_find_f64(table, x, last);
+        *segment = low;
+    }
+    return dpc_interp1d_segment_f64(table, x, low);
 }

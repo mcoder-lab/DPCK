@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPORTER = ROOT / "tools/export/dpc_export.py"
-CONFIGS = (("host_test_defconfig", False), ("host_m3_defconfig", True))
+CONFIGS = (("host_test_defconfig", False), ("host_all_defconfig", True))
 
 
 def run(*args):

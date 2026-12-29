@@ -41,6 +41,7 @@ def render_ccs_projectspec(
     *,
     include_starter: bool,
     enable_cla: bool,
+    starter_files: Iterable[str] = (),
 ) -> str:
     """Generate a 100% self-contained TI CCS 12.x .projectspec (action=copy)."""
     cla_flag = "--cla_support=cla1 " if enable_cla else ""
@@ -69,7 +70,10 @@ def render_ccs_projectspec(
     ]
 
     if include_starter:
-        lines.append('    <file action="copy" path="src/main.c" targetDirectory="src" />')
+        resolved_starter = list(starter_files) or ["src/main.c"]
+        for rel in resolved_starter:
+            parent = Path(rel).parent.as_posix()
+            lines.append(f'    <file action="copy" path="{rel}" targetDirectory="{parent}" />')
         if enable_cla:
             lines.append('    <file action="copy" path="src/dpck_cla_shared.h" targetDirectory="src" />')
             lines.append('    <file action="copy" path="src/dpck_cla_tasks.cla" targetDirectory="src" />')
@@ -96,72 +100,6 @@ def render_ccs_projectspec(
         "",
     ])
     return "\n".join(lines)
-
-
-def render_ccs_main_c(project_name: str, summary: ConfigSummary) -> str:
-    """Render a zero-warning, zero-SDK starter main.c for TI F28377S CCS projects."""
-    cla_include = '#include "dpck_cla_shared.h"\n' if summary.enable_cla else ""
-    cla_globals = ""
-    if summary.enable_cla:
-        cla_globals = (
-            '\n#pragma DATA_SECTION(g_cpu_to_cla, "CpuToCla1MsgRAM")\n'
-            "volatile dpck_cpu_to_cla_t g_cpu_to_cla;\n\n"
-            '#pragma DATA_SECTION(g_cla_to_cpu, "Cla1ToCpuMsgRAM")\n'
-            "volatile dpck_cla_to_cpu_t g_cla_to_cpu;\n"
-        )
-    cla_init_call = "    g_cpu_to_cla.sequence = 1u;\n" if summary.enable_cla else ""
-
-    return f"""/* SPDX-License-Identifier: Apache-2.0 */
-/** @file main.c
- *  @brief {project_name} - 由 DPCK Studio 自动生成的 TI F28377S 最小可运行工程模板。
- *  @details 配置哈希：{summary.config_hash[:12]}，数学后端：{summary.trig_backend}。
- *           本模板零 C2000Ware 依赖，导入 CCS 12.x 即可直接编译链接。
- *           接入真实板卡时，请在 [BSP HOOK] 处连接 ADC / ePWM / TripZone 硬件保护。
- */
-#include "dpck.h"
-{cla_include}
-#include <stdint.h>
-{cla_globals}
-volatile uint32_t  g_dpck_version    = 0u;
-volatile uint32_t  g_dpck_ready      = 0u;
-volatile dpc_f32_t g_dpck_sample_out = 0.0f;
-
-/* 上电关闭 TMS320F28377S 默认开启的硬件看门狗，无需外部头文件。 */
-static void bsp_disable_watchdog(void)
-{{
-#ifdef __TMS320C28XX__
-    volatile uint16_t *const wdcr = (volatile uint16_t *)0x007029u;
-    __eallow();
-    *wdcr = 0x0068u;
-    __edis();
-#endif
-}}
-
-int main(void)
-{{
-    bsp_disable_watchdog();
-    g_dpck_version = dpc_version_get();
-    (void)dpc_config_hash();
-{cla_init_call}
-#if DPC_CFG_MOD_PI
-    /* 示例：初始化并试跑一次并联 PI（按实际需求替换为您的控制环路） */
-    static dpc_pi_f32_t    s_pi;
-    const dpc_pi_cfg_f32_t pi_cfg = {{0.5f, 200.0f, 1.0e-4f, -1.0f, 1.0f}};
-    if (dpc_pi_init_f32(&s_pi, &pi_cfg) == DPC_OK)
-    {{
-        g_dpck_sample_out = dpc_pi_run_f32(&s_pi, 0.25f);
-        g_dpck_ready      = 1u;
-    }}
-#else
-    g_dpck_ready = 1u;
-#endif
-
-    /* [BSP HOOK] 在此处配置系统时钟、ADC 采样、ePWM 与硬件 TripZone 中断 */
-    for (;;)
-    {{
-    }}
-}}
-"""
 
 
 def render_ccs_cla_shared_h(summary: ConfigSummary) -> str:
@@ -347,45 +285,6 @@ __interrupt void Cla1Task1(void)
     __msetflg(0x0080u, 0x0080u);
 {body}
     g_cla_to_cpu.sequence = g_cpu_to_cla.sequence;
-}}
-"""
-
-
-def render_vitis_main_c(project_name: str, summary: ConfigSummary) -> str:
-    """Render a clean Zynq-7000 Vitis standalone starter main.c."""
-    return f"""/* SPDX-License-Identifier: Apache-2.0 */
-/** @file main.c
- *  @brief {project_name} - 由 DPCK Studio 自动生成的 Zynq-7000 ({summary.zynq_core or "CPU0"}) Vitis 裸机工程模板。
- *  @details 配置哈希：{summary.config_hash[:12]}，数学后端：{summary.trig_backend}。
- *           接入真实 XADC / PL PWM 时，请在 [BSP HOOK] 处连接硬件采样与保护联锁。
- */
-#include "xil_printf.h"
-#include "dpck.h"
-
-#include <stdint.h>
-
-int main(void)
-{{
-    const uint32_t ver = dpc_version_get();
-    xil_printf("\\r\\n=== {project_name} (DPCK 0x%08X) ===\\r\\n", (unsigned int)ver);
-    xil_printf("Config SHA256: %s\\r\\n", dpc_config_hash());
-
-#if DPC_CFG_MOD_PI
-    static dpc_pi_f32_t    s_pi;
-    const dpc_pi_cfg_f32_t pi_cfg = {{0.5f, 200.0f, 5.0e-5f, -1.0f, 1.0f}};
-    if (dpc_pi_init_f32(&s_pi, &pi_cfg) == DPC_OK)
-    {{
-        const dpc_f32_t u = dpc_pi_run_f32(&s_pi, 0.25f);
-        const int       mv = (int)(u * 1000.0f);
-        xil_printf("DPCK PI self-test output: %d mU\\r\\n", mv);
-    }}
-#endif
-
-    /* [BSP HOOK] 在此处初始化 XScuTimer / XScuGic 定时中断，并在主循环或快环执行 DPCK 算法 */
-    xil_printf("DPCK ready. Entering idle loop.\\r\\n");
-    for (;;)
-    {{
-    }}
 }}
 """
 
@@ -631,20 +530,33 @@ set(DPCK_SOURCES
 """
 
 
+DPCK_MANAGED_SOURCES_BEGIN = "# >>> DPCK_MANAGED_SOURCES_BEGIN (由 DPCK Studio 自动维护，无损更新时将自动刷新此区块)"
+DPCK_MANAGED_SOURCES_END = "# <<< DPCK_MANAGED_SOURCES_END"
+
+
+def render_cmake_managed_sources_block(cpu_sources: Iterable[str]) -> str:
+    """Render the managed DPCK_SOURCES block embedded in generated CMakeLists.txt."""
+    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    return f"{DPCK_MANAGED_SOURCES_BEGIN}\nset(DPCK_SOURCES\n{src_lines}\n)\n{DPCK_MANAGED_SOURCES_END}"
+
+
 def render_stm32_cmakelists(
     project_name: str,
     cpu_sources: Iterable[str],
     cortex_m_core: str,
     *,
     include_starter: bool,
+    starter_c_files: Iterable[str] = (),
 ) -> str:
     """Generate a standalone & embeddable CMakeLists.txt for STM32 / ARM Cortex-M."""
     flags, _, desc = cortex_m_compiler_flags(cortex_m_core)
-    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    managed_block = render_cmake_managed_sources_block(cpu_sources)
     starter_block = ""
     if include_starter:
+        c_list = list(starter_c_files) or ["src/dpck_stm32_app.c"]
+        c_args = " ".join(c_list)
         starter_block = f"""
-add_library({project_name}_app STATIC src/dpck_stm32_app.c)
+add_library({project_name}_app STATIC {c_args})
 target_include_directories({project_name}_app PUBLIC "${{CMAKE_CURRENT_SOURCE_DIR}}/src")
 target_link_libraries({project_name}_app PUBLIC dpck)
 set_target_properties({project_name}_app PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -657,9 +569,7 @@ target_compile_options({project_name}_app PRIVATE -Wall -Wextra -fno-math-errno 
 cmake_minimum_required(VERSION 3.20)
 project({project_name} C)
 
-set(DPCK_SOURCES
-{src_lines}
-)
+{managed_block}
 
 add_library(dpck STATIC ${{DPCK_SOURCES}})
 add_library(dpck::dpck ALIAS dpck)
@@ -681,87 +591,6 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 # 参考 MCU 架构标志：{flags}
 {starter_block}"""
-
-
-def render_stm32_app_h(project_name: str, summary: ConfigSummary) -> str:
-    """Render a HAL-agnostic starter header for STM32 CubeIDE / CubeMX / Keil / IAR."""
-    return f"""/* SPDX-License-Identifier: Apache-2.0 */
-/** @file dpck_stm32_app.h
- *  @brief {project_name} - 由 DPCK Studio 自动生成的 STM32 / ARM Cortex-M 算法接入封装。
- *  @details 目标：{summary.platform_label}，配置哈希：{summary.config_hash[:12]}。
- *           本文件不依赖任何 STM32 HAL 头文件，可直接集成到 CubeIDE / CubeMX / Keil / IAR 工程。
- */
-#ifndef DPCK_STM32_APP_H
-#define DPCK_STM32_APP_H
-
-#include "dpck.h"
-
-#ifdef __cplusplus
-extern "C" {{
-#endif
-
-/** @brief 初始化 DPCK 控制算法（在 main() 外设启动前调用）。 */
-dpc_status_t dpck_stm32_init(void);
-
-/** @brief 快速中断步进入口（放入 HRTIM / TIM1 / ADC 注入采样 ISR 中调用）。 */
-DPC_RAMFUNC dpc_f32_t dpck_stm32_fast_isr_step(dpc_f32_t ref, dpc_f32_t fbk);
-
-#ifdef __cplusplus
-}}
-#endif
-#endif
-"""
-
-
-def render_stm32_app_c(project_name: str, summary: ConfigSummary) -> str:
-    """Render a zero-warning, HAL-agnostic starter C wrapper for STM32 / Cortex-M."""
-    return f"""/* SPDX-License-Identifier: Apache-2.0 */
-/** @file dpck_stm32_app.c
- *  @brief {project_name} - STM32 / ARM Cortex-M ({summary.cortex_m_core or "M4F"}) 控制环接入模板。
- *  @details
- *    推荐接入方式：
- *      1. 在 CubeMX 生成的 main.c USER CODE BEGIN 2 区域调用 dpck_stm32_init()；
- *      2. 在 HAL_ADCEx_InjectedConvCpltCallback() 或 TIM1/HRTIM 中断中调用 dpck_stm32_fast_isr_step()；
- *      3. 开启 DPC_RAMFUNC 时，STM32CubeIDE 默认链接脚本会自动将 .RamFunc 段搬运至 RAM/CCMRAM/ITCM 加速；
- *      4. 若需实测精确 CPU 周期，可启用 ARM CoreSight DWT->CYCCNT 计数器。
- */
-#include "dpck_stm32_app.h"
-
-static volatile uint32_t  s_dpck_version = 0u;
-static volatile dpc_f32_t s_dpck_last_u  = 0.0f;
-#if DPC_CFG_MOD_PI
-static dpc_pi_f32_t       s_dpck_pi;
-#endif
-
-dpc_status_t dpck_stm32_init(void)
-{{
-    s_dpck_version = dpc_version_get();
-    (void)dpc_config_hash();
-    if (s_dpck_version == 0u)
-    {{
-        return DPC_ERR_STATE;
-    }}
-
-#if DPC_CFG_MOD_PI
-    const dpc_pi_cfg_f32_t pi_cfg = {{0.5f, 200.0f, 5.0e-5f, -1.0f, 1.0f}};
-    return dpc_pi_init_f32(&s_dpck_pi, &pi_cfg);
-#else
-    return DPC_OK;
-#endif
-}}
-
-DPC_RAMFUNC dpc_f32_t dpck_stm32_fast_isr_step(dpc_f32_t ref, dpc_f32_t fbk)
-{{
-#if DPC_CFG_MOD_PI
-    const dpc_f32_t err = ref - fbk;
-    const dpc_f32_t u   = dpc_pi_run_f32(&s_dpck_pi, err);
-#else
-    const dpc_f32_t u = ref - fbk;
-#endif
-    s_dpck_last_u = u;
-    return u;
-}}
-"""
 
 
 def render_stm32_keil_iar_guide(project_name: str, summary: ConfigSummary) -> str:
@@ -833,13 +662,17 @@ def render_host_cmakelists(
     cpu_sources: Iterable[str],
     *,
     include_starter: bool,
+    starter_c_files: Iterable[str] = (),
 ) -> str:
     """Generate a standalone CMakeLists.txt with zero external repo path dependencies."""
-    src_lines = "\n".join(f'    "dpck/{src}"' for src in cpu_sources)
+    managed_block = render_cmake_managed_sources_block(cpu_sources)
     app_block = ""
     if include_starter:
+        c_list = list(starter_c_files) or ["src/main.c"]
+        c_args = " ".join(c_list)
         app_block = f"""
-add_executable({project_name} src/main.c)
+add_executable({project_name} {c_args})
+target_include_directories({project_name} PRIVATE "${{CMAKE_CURRENT_SOURCE_DIR}}/src")
 target_link_libraries({project_name} PRIVATE dpck)
 set_target_properties({project_name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 """
@@ -849,9 +682,7 @@ set_target_properties({project_name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRE
 cmake_minimum_required(VERSION 3.20)
 project({project_name} C)
 
-set(DPCK_SOURCES
-{src_lines}
-)
+{managed_block}
 
 add_library(dpck STATIC ${{DPCK_SOURCES}})
 target_include_directories(dpck PUBLIC "${{CMAKE_CURRENT_SOURCE_DIR}}/dpck/include")
@@ -863,51 +694,22 @@ endif()
 {app_block}"""
 
 
-def render_host_main_c(project_name: str, summary: ConfigSummary) -> str:
-    """Render a minimal runnable Host C99 starter program."""
-    return f"""/* SPDX-License-Identifier: Apache-2.0 */
-/** @file main.c
- *  @brief {project_name} - 由 DPCK Studio 自动生成的 PC 主机 C99 仿真模板。
- *  @details 配置哈希：{summary.config_hash[:12]}，数学后端：{summary.trig_backend}。
- */
-#include "dpck.h"
-
-#include <stdio.h>
-
-int main(void)
-{{
-    const uint32_t ver = dpc_version_get();
-    printf("=== {project_name} (DPCK 0x%08X) ===\\n", (unsigned int)ver);
-    printf("Config SHA256: %s\\n", dpc_config_hash());
-
-#if DPC_CFG_MOD_PI
-    dpc_pi_f32_t           pi;
-    const dpc_pi_cfg_f32_t pi_cfg = {{0.5f, 200.0f, 1.0e-4f, -1.0f, 1.0f}};
-    if (dpc_pi_init_f32(&pi, &pi_cfg) == DPC_OK)
-    {{
-        const dpc_f32_t out = dpc_pi_run_f32(&pi, 0.25f);
-        printf("PI self-test output: %.6f\\n", (double)out);
-    }}
-#endif
-
-    return 0;
-}}
-"""
-
-
 def render_open_guide_zh(
     export_kind: str,
     project_name: str,
     summary: ConfigSummary,
     output_dir: Path,
     extra_notes: str = "",
+    example_label: str = "",
 ) -> str:
     """Generate a foolproof Chinese '如何打开本工程.txt' instruction file."""
+    ex_row = f"工程示例：{example_label}\n" if example_label else ""
     header = (
         f"================================================================\n"
         f"  DPCK Studio 工程导入与使用指南\n"
         f"================================================================\n"
         f"工程名称：{project_name}\n"
+        f"{ex_row}"
         f"目标平台：{summary.platform_label}\n"
         f"数学后端：{summary.trig_backend_label}\n"
         f"双精度 f64：{'已开启' if summary.enable_f64 else '关闭（仅 f32）'}\n"

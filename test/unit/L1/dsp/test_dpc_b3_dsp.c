@@ -85,6 +85,41 @@ static void test_lpf_hpf_tustin(void)
     TEST_ASSERT_FLOAT_WITHIN(1.0e-6f, 0.4444444f, dpc_hpf1_run_f32(&hp, 1.0f));
 }
 
+static void test_mavg_small_signal_after_large_sample(void)
+{
+    /* 二进制精确值；窗口填满并移出首个大样本后，均值必须恢复为小信号。 */
+    const dpc_f32_t small = 1.0f / 64.0f;
+    for (uint16_t window = 1u; window <= DPC_MAVG_MAX_TAPS; ++window)
+    {
+        dpc_mavg_f32_t avg;
+        dpc_f32_t      out = 0.0f;
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_init_f32(&avg, window));
+        TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f32(&avg, 1.0e6f, &out));
+        for (uint16_t i = 0u; i < window; ++i)
+        {
+            TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f32(&avg, small, &out));
+        }
+        TEST_ASSERT_FLOAT_WITHIN(0.0f, small, out);
+    }
+}
+
+#if DPC_CFG_ENABLE_F64
+static void test_mavg_double_cancellation(void)
+{
+    dpc_mavg_f64_t avg;
+    dpc_f64_t      out = 0.0;
+    const dpc_f64_t small = 1.0 / 68719476736.0;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_init_f64(&avg, 3u));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f64(&avg, -1.0e6, &out));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f64(&avg, small, &out));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f64(&avg, 1.0e6, &out));
+    TEST_ASSERT_DOUBLE_WITHIN(1.0e-26, small / 3.0, out);
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_rebase_f64(&avg));
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f64(&avg, -1.0e6, &out));
+    TEST_ASSERT_DOUBLE_WITHIN(1.0e-26, small / 3.0, out);
+}
+#endif
+
 static void test_running_mavg_median_fir_integrator(void)
 {
     dpc_mavg_f32_t avg;
@@ -624,6 +659,7 @@ int main(void)
     RUN_TEST(test_lpf_hpf_diff_golden);
     RUN_TEST(test_lpf_hpf_tustin);
     RUN_TEST(test_running_mavg_median_fir_integrator);
+    RUN_TEST(test_mavg_small_signal_after_large_sample);
     RUN_TEST(test_integrator_modes);
     RUN_TEST(test_biquad_df1_df2t_golden);
     RUN_TEST(test_biquad_lowpass_design);
@@ -639,6 +675,7 @@ int main(void)
     RUN_TEST(test_additional_window_and_measurement_paths);
 #if DPC_CFG_ENABLE_F64
     RUN_TEST(test_b3_double_precision);
+    RUN_TEST(test_mavg_double_cancellation);
 #endif
     return UNITY_END();
 }
