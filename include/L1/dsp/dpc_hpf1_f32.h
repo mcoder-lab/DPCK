@@ -38,7 +38,7 @@ dpc_status_t dpc_hpf1_init_f32(dpc_hpf1_f32_t *filter, dpc_f32_t ts, dpc_f32_t t
  *  @param[in,out] filter 有效独占实例。
  *  @param[in] input 有限输入，中间表达式可表示。
  *  @return 高通输出，单位同输入。
- *  @note 有界恒定工作量，允许快速环。
+ *  @note 同号输入先求相邻样本之差，异号输入先累加历史输出。恒定工作量，允许快速环。
  */
 dpc_f32_t dpc_hpf1_run_f32(dpc_hpf1_f32_t *filter, dpc_f32_t input);
 

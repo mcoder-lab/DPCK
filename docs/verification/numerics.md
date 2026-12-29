@@ -16,13 +16,13 @@ python tools/ci/numerics_report.py --summary build/host
 已有主机构建时，只需运行第三行即可重新编译并测试。更换编译器时请使用不同构建目录，以便保留两组结果。
 
 - 报告位于 `build/host/numerics-f32.json` 和 `build/host/numerics-f64.json`。重新运行会更新同目录的报告。
-- 自定义主机配置需要开启 `HOST_BUILD_TESTS`、`MOD_INTERP1D`、`MOD_INTERP2D` 和 `MOD_MAVG`。关闭 `ENABLE_F64` 时只测单精度。关闭 `MOD_STAT`、`MOD_ENERGY` 或 `MOD_RMS` 时跳过对应计量用例。裁剪这些选项后请跳过第四行，汇总命令要求双精度和单精度的全部用例。
+- 自定义主机配置需要开启 `HOST_BUILD_TESTS`、`MOD_INTERP1D`、`MOD_INTERP2D` 和 `MOD_MAVG`。关闭 `ENABLE_F64` 时只测单精度。关闭 `MOD_HPF1`、`MOD_STAT`、`MOD_ENERGY` 或 `MOD_RMS` 时跳过对应的滤波或计量用例。裁剪这些选项后请跳过第四行，汇总命令要求双精度和单精度的全部用例。
 - 运行 `ctest --test-dir build/host -C Release -L numerics -V --no-tests=error` 可以查看已构建测试的逐项输出。
 - GitHub Actions 的三个主机环境在完整配置测试后汇总结果。失败时检查 CTest 日志中的精度、用例名和失败数。
 
 ## 样本与判定
 
-完整配置下每种精度执行 16,010,634 次检查。所有用例均要求有限输出。样本缺失、报告不完整或探针退出异常都会导致验证失败。
+完整配置下每种精度执行 17,059,210 次检查。所有用例均要求有限输出。样本缺失、报告不完整或探针退出异常都会导致验证失败。
 
 | 用例 | 每种精度的样本数 | 独立参考值 | 通过条件 |
 |---|---:|---|---|
@@ -34,6 +34,8 @@ python tools/ci/numerics_report.py --summary build/host
 | `midpoint_reversals` | 4,096 | 对上述每组中点附近的 16 对相邻输出按斜率方向逐一比较 | 允许相等，逆向步长必须为零 |
 | `grid_nodes_and_clamps` | 4,588,164 | 遍历每个轴长 2 至 64 的所有矩形表，在整数格点及上界外一格查询，参考值由钳位后的行列索引直接读取 | 与原始表项相等 |
 | `moving_average` | 1,048,576 | 每个窗长 1 至 64 各运行 16,384 步，每 199 步注入交替正负百万幅值脉冲。独立的 64 位整数缓冲以 Q20 记录各样本并求和 | 绝对误差 ≤ ε × 参考均值的绝对值，参考值为零时须精确为零 |
+| `hpf_decay` | 524,288 | 2 种系数配置、正负偏置、1024 个工作点、正负单位阶跃，逐一检查前 64 拍 | 第 n 拍精确等于阶跃幅值乘以 2⁻ⁿ |
+| `hpf_ripple` | 524,288 | 2 种系数配置、正负偏置，单位方波预热 64 拍后各查 131,072 拍，解析稳态为 ±1/3 | 相对目标精度舍入参考值的绝对误差 ≤ ε |
 | `ac_block` | 65,536 | 块长 1 至 64 各测 1024 组。在 ±800000 上叠加 0 至 1 或 0 至 31 个浮点间距的整数偏移，以整数计算方差分子 | 相对误差 ≤ 4 × ε，恒定输入须为零 |
 | `window_crest` | 262,144 | 每种窗长 1 至 64 检查 4096 个完整窗口。用序号重建整数样本并独立计算绝对峰值和平方和 | 相对误差 ≤ 3 × ε |
 | `rms_recovery` | 131,072 | 窗长 n 取 1 至 64，每轮输入一个正负交替的百万幅值脉冲，再输入 n 个幅值为 1/1024 的交替符号样本，每个窗长连续运行 2048 轮 | 脉冲刚移出时 RMS 的相对误差 ≤ 2 × ε |
@@ -60,6 +62,43 @@ python tools/ci/numerics_report.py --summary build/host
 十进制间距测试使用 w = (5i + 1) / 100，i 从 0 到 127，参考直线采用被测精度实际存储的 w。
 GCC 8.1 和 MSVC 19.29 的单、双精度最大绝对误差分别为 4.77 × 10⁻⁷ 和 8.88 × 10⁻¹⁶，逆向跳变均为零。
 `midpoint_reversals` 的 `failures` 表示逆向跳变次数，`max_abs_error` 表示最大逆向步长。该检查只覆盖选定的中点邻域。
+
+## High-pass filter
+
+With a large DC bias, adding the previous output to the input can round away the filter state.
+For samples of the same sign, `dpc_hpf1_run_f32` and `dpc_hpf1_run_f64` now subtract the two samples first.
+On a sign change, they retain the previous order because the difference alone can overflow.
+Both APIs keep the same coefficients and three-scalar state. Use strict floating-point evaluation.
+
+单精度示例中，先将高通复位到 8,388,608，再连续输入 8,388,609。取 α = 1/2，
+前三拍输出应为 0.5、0.25、0.125。旧版在第二拍先计算 8,388,609 + 0.5，
+按最近偶数舍入为 8,388,610，减去上次输入后再乘 0.5，输出便停在 0.5。
+
+两组测试以 B = 1/ε 为基准，分别用后向欧拉的 Ts = τ 和现有 Tustin 配置的 Ts = 2τ 得到 α = 1/2。
+`hpf_decay` 在 ±(B + 2i + 1) 处保持输入，i 从 0 到 1023，初始输入与保持值相差一个单位。
+`hpf_ripple` 在 B 和 B + 1 之间交替，并重复反号序列。每次输入增量为 ±1，
+周期稳态幅值 A 满足 A = (1 − A)/2，故 A = 1/3。
+
+| 每种精度的结果 | 旧版超差次数 | 新版超差次数 | 新版最大绝对误差 f32 / f64 |
+|---|---:|---:|---:|
+| 阶跃后衰减 | 516,096 | 0 | 0 / 0 |
+| 稳态纹波 | 524,288 | 0 | 2.98 × 10⁻⁸ / 5.55 × 10⁻¹⁷ |
+
+旧版使用提交 `7162e44` 的滤波源文件。GCC 8.1 比较新旧实现，MSVC 19.29 复核新版结果。
+这些用例仅评估存储系数为 1/2 时的递推精度，不评估离散化误差或采样前已丢失的信号。
+
+使用下文的 `dpck_bench_all --json` 命令复测。Windows x86-64、GCC 8.1 Release 下，
+新旧版本交替顺序各运行七轮，每轮每项 500 万次，表中为每拍平均耗时的中位数。
+
+| 单精度输入 | 旧版 ns/拍 | 新版 ns/拍 |
+|---|---:|---:|
+| `hpf_adc`，400 和 400.125 交替 | 3.6 | 3.6 |
+| `hpf_bias`，8,388,608 和 8,388,609 交替 | 1.0 | 3.6 |
+| `hpf_reversal`，−1 和 1 交替 | 3.8 | 4.4 |
+
+每拍仍为两次加减和一次乘法，增加符号判断，无循环或新增状态。TI C2000 CGT 22.6.1.LTS
+使用 F28377S 的 Release 选项（`--opt_level=3 --opt_for_speed=4 --fp_mode=strict`）编译时，
+`ofd2000` 显示单精度运行函数由 51 增至 70 个 16 位字。未测目标板周期。
 
 ## Energy split
 

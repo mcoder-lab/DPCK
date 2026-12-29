@@ -36,7 +36,12 @@ dpc_status_t dpc_hpf1_init_f64(dpc_hpf1_f64_t *filter, dpc_f64_t ts, dpc_f64_t t
 
 dpc_f64_t dpc_hpf1_run_f64(dpc_hpf1_f64_t *filter, dpc_f64_t input)
 {
-    const dpc_f64_t result = filter->alpha * (filter->out + input - filter->prev);
+    /* 同号采样先去掉直流偏置，避免小状态在与大输入相加时被舍入。
+     * 异号采样直接相减可能溢出，保留原来的求值顺序。 */
+    const dpc_f64_t sum = ((input < 0.0) == (filter->prev < 0.0)) ?
+                          filter->out + (input - filter->prev) :
+                          (filter->out + input) - filter->prev;
+    const dpc_f64_t result = filter->alpha * sum;
     filter->prev = input;
     filter->out = dpc_flush_tiny_f64(result);
     return filter->out;

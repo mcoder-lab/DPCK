@@ -6,6 +6,9 @@
  */
 #include "L1/dsp/dpc_biquad_f32.h"
 #include "L1/dsp/dpc_lpf1_f32.h"
+#if DPC_CFG_MOD_HPF1
+#include "L1/dsp/dpc_hpf1_f32.h"
+#endif
 #include "L1/dsp/dpc_transform_f32.h"
 #if DPC_CFG_MOD_INTERP1D
 #include "L1/math/dpc_interp1d_f32.h"
@@ -102,7 +105,7 @@ static uint64_t read_cycles(void)
 int main(int argc, char **argv)
 {
     const int json_mode = (argc > 1) && (strcmp(argv[1], "--json") == 0);
-    bench_result_t results[40];
+    bench_result_t results[48];
     int            count = 0;
 
     /* Prepare instances. */
@@ -222,6 +225,26 @@ int main(int argc, char **argv)
     const uint32_t n_fast = 5000000u;
     const uint32_t n_med  = 2000000u;
     const uint32_t n_l3   = 1000000u;
+
+#if DPC_CFG_MOD_HPF1
+    dpc_hpf1_f32_t hp;
+    if (dpc_hpf1_init_f32(&hp, 1.0f, 1.0f, DPC_HPF1_BE) != DPC_OK)
+    {
+        return 1;
+    }
+    dpc_hpf1_reset_f32(&hp, 400.0f);
+    RUN_BENCH(results, count, "L1", "HPF ADC", "hpf_adc", n_fast, {
+        g_sink_f32 = dpc_hpf1_run_f32(&hp, 400.0f + 0.125f * (dpc_f32_t)(_i & 1u));
+    });
+    dpc_hpf1_reset_f32(&hp, 8388608.0f);
+    RUN_BENCH(results, count, "L1", "HPF DC ripple", "hpf_bias", n_fast, {
+        g_sink_f32 = dpc_hpf1_run_f32(&hp, 8388608.0f + (dpc_f32_t)(_i & 1u));
+    });
+    dpc_hpf1_reset_f32(&hp, 0.0f);
+    RUN_BENCH(results, count, "L1", "HPF reversal", "hpf_reversal", n_fast, {
+        g_sink_f32 = dpc_hpf1_run_f32(&hp, ((_i & 1u) == 0u) ? -1.0f : 1.0f);
+    });
+#endif
 
 #if DPC_CFG_MOD_INTERP1D
     dpc_f32_t xs[257] = {0};

@@ -73,7 +73,7 @@ selections. Check the [migration notes](CHANGELOG.md) and choose a [current pres
 
 ## Numerical results
 
-The full host profile runs **16,010,634 checks per precision**. Repeat them after changing a compiler or algorithm
+The full host profile runs **17,059,210 checks per precision**. Repeat them after changing a compiler or algorithm
 with `cmake --build build/try-dpck --target check_numerics`. Results are saved to `numerics-f32.json` and
 `numerics-f64.json` in the build directory.
 
@@ -81,6 +81,7 @@ with `cmake --build build/try-dpck --target check_numerics`. Results are saved t
 |---|---|---|
 | [Bidirectional metering](docs/verification/numerics.md#energy-error-budget), 1 million pairs of +1000 W and −999 W at 1 ms | Absolute net error fell from 0.07251 to 0.000366 J | Product compensation uses more arithmetic and the same state |
 | [Nonuniform interpolation](docs/verification/numerics.md#连续查表的误差与性能), walking adjacent intervals in both directions | Median cached query time fell from 19.4 to 4.8 ns | One index per stream. For frequent large jumps, use the uncached lookup |
+| [High-pass decay](docs/verification/numerics.md#high-pass-filter), one-unit steps on a large DC bias | Stuck or inaccurate outputs fell from 516,096 to 0 in 524,288 checks | Same state size. A sign check preserves the previous arithmetic order on reversals |
 | [RMS after a pulse](docs/verification/numerics.md#强脉冲后的滑窗-rms), window sizes 1–64 | Out-of-tolerance readings fell from 129,024 to 0 out of 131,072 | Constant-time updates, up to 64 squares summed per read |
 
 These single-precision results use specific inputs on a Windows host with GCC 8.1.

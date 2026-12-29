@@ -71,6 +71,24 @@ static void test_lpf_hpf_diff_golden(void)
     TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.0f, dpc_diff_run_f32(&df, 2.0f));
 }
 
+static void test_hpf_bias_and_reversal(void)
+{
+    dpc_hpf1_f32_t hp;
+    TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_hpf1_init_f32(&hp, 1.0f, 1.0f, DPC_HPF1_BE));
+    dpc_hpf1_reset_f32(&hp, 8388608.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.5f, dpc_hpf1_run_f32(&hp, 8388609.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.25f, dpc_hpf1_run_f32(&hp, 8388609.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -0.375f, dpc_hpf1_run_f32(&hp, 8388608.0f));
+
+    /* 此处直接计算 input - prev 会越界，但原递推式中间结果可表示。 */
+    dpc_hpf1_reset_f32(&hp, 0.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.5f * FLT_MAX, dpc_hpf1_run_f32(&hp, FLT_MAX));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -0.5f * FLT_MAX, dpc_hpf1_run_f32(&hp, -0.5f * FLT_MAX));
+    dpc_hpf1_reset_f32(&hp, 0.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, -0.5f * FLT_MAX, dpc_hpf1_run_f32(&hp, -FLT_MAX));
+    TEST_ASSERT_FLOAT_WITHIN(0.0f, 0.5f * FLT_MAX, dpc_hpf1_run_f32(&hp, 0.5f * FLT_MAX));
+}
+
 static void test_lpf_hpf_tustin(void)
 {
     dpc_lpf1_tustin_f32_t lp;
@@ -630,6 +648,9 @@ static void test_b3_double_precision(void)
         TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_mavg_run_f64(&avg, x, &output));
         TEST_ASSERT_DOUBLE_WITHIN(1.0e-11, dpc_b3_mavg_f64[i], output);
     }
+    dpc_hpf1_reset_f64(&hp, 0.0);
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, 0.5 * DBL_MAX, dpc_hpf1_run_f64(&hp, DBL_MAX));
+    TEST_ASSERT_DOUBLE_WITHIN(0.0, -0.5 * DBL_MAX, dpc_hpf1_run_f64(&hp, -0.5 * DBL_MAX));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_goertzel_init_f64(&go, 8u, 1u));
     TEST_ASSERT_EQUAL_INT(DPC_OK, dpc_sdft_init_f64(&sdft, 8u, 1u));
     for (uint32_t i = 0u; i < 8u; ++i)
@@ -658,6 +679,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_lpf_hpf_diff_golden);
     RUN_TEST(test_lpf_hpf_tustin);
+    RUN_TEST(test_hpf_bias_and_reversal);
     RUN_TEST(test_running_mavg_median_fir_integrator);
     RUN_TEST(test_mavg_small_signal_after_large_sample);
     RUN_TEST(test_integrator_modes);
