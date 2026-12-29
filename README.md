@@ -77,6 +77,10 @@ Open **Buck 实验室** in DPCK Studio or set `PYTHONPATH=tools` and run
 across 324 scenarios per finalist. The [lab guide](docs/verification/design_and_bindings.md#buck-lab)
 covers the models, constraints, C coefficients and [Studio view](docs/assets/studio-buck-lab.png).
 
+Add `--stress` to [test transients](docs/verification/design_and_bindings.md#buck-transients)
+before exporting coefficients. Compare load steps, input sags, ADC noise and fractional PWM delay
+across component tolerances in [Studio](docs/assets/studio-buck-stress.png).
+
 **Upgrading from 1.x?** The 2.x configuration replaces M1/M2/M3 presets with module and application
 selections. Check the [migration notes](CHANGELOG.md) and choose a [current preset](configs/) before rebuilding.
 

@@ -153,5 +153,78 @@ python -m dpck_tools.lab --vin 24 --vout 5 --fs 80000 --out build/buck-24v
 重建三套原始设计，核对 1,458 条极点记录和 972 条 C 阶跃记录。独立特征多项式与状态矩阵的最大极点模值偏差
 需小于 1e-8，同时保留两个极点在单位圆内却收敛过慢的反例。CI 还会检查默认推荐的 324 个工况及波形。
 
-**适用范围。** 实验室使用线性平均模型和固定采样延迟。模型未覆盖开关纹波、死区、ADC 量化、ISR 抖动和硬件保护。
+**适用范围。** 参考阶跃测试使用线性平均模型和固定采样延迟。可选的[扰动整定](#buck-transients)另行模拟 ADC 量化和 PWM 执行延迟。
 这些结果只用于离线筛选。交叉编译不能证明目标板执行时间或实物闭环性能。
+
+## Buck Transients
+
+After [setting up the lab](#run-on-a-pc), run the following command or choose **Buck 实验室 → 扰动整定…**
+in Studio. Keep the step constraints in place and adjust the disturbance limits separately.
+The original step-only mode is unchanged.
+
+```sh
+python -m dpck_tools.lab --stress --out build/buck-transient
+```
+
+The sweep tests four isolated scenarios and the combined load, line, ADC and PWM response across
+component tolerances. The default 48 V to 12 V example screens 96 designs. Nine pass the original
+step tests and enter 85 transient cases each. Four pass both sets of constraints.
+
+| Nominal 2P2Z design | Peak excursion (% of 12 V) | Worst recovery | Overshoot (% of +0.1 V step) | Worst step settling |
+|---|---:|---:|---:|---:|
+| Step priority, 500 Hz / 70° | 18.41% | 1.02 ms | 5.36% | 1.07 ms |
+| Transient priority, 2500 Hz / 80° | 9.99% | 1.52 ms | 27.78% | 3.28 ms |
+
+Each column reports its own worst case. The second design reduces peak excursion at the cost of
+larger reference overshoot and slower recovery. These numbers describe the specified simulation grid.
+For a reproducible rejection, run the command below. It returns 2, saves diagnostics and omits the header.
+
+```sh
+python -m dpck_tools.lab --stress --mode check --fc 500 --pm 70 --out build/buck-rejected
+```
+
+![Studio showing the largest combined excursion with both event edges](../assets/studio-buck-stress.png)
+
+### 扰动设置与波形
+
+在对话框中选“扰动整定”搜索新方案，或选“仅复核指定点”检查主界面的频率和相位设置。
+下拉框切换参考阶跃、负载、输入、ADC、PWM 和联合扰动。“容差明细”提供分组统计和逐工况记录。
+图中浅黄色区段表示扰动持续时间，绿色区域表示恢复带。ADC 视图叠加输出和采样电压。
+
+| 参数与默认值 | 含义 |
+|---|---|
+| `--event-ms 10` | 预热、施加扰动、恢复各 10 ms，每段取最接近的整数拍。允许 1–50 ms。 |
+| `--load-pct 25` | 负载电导增加 25%，电阻从 2 Ω 变为 1.6 Ω 后恢复。支持 0–300%。 |
+| `--sag-pct 10` | 输入从 48 V 降到 43.2 V 后恢复，跌幅小于 100%。 |
+| `--adc-bits 12 --adc-range 0` | 8–20 位，满量程填 0 时取目标输出的 1.5 倍。位数与噪声同时填 0 可用理想采样。 |
+| `--noise-lsb 0.75 --seed 2027` | 每拍在量化前加均匀噪声，峰值 0.75 LSB。按满量程除以 2ᴺ − 1 计算 LSB，限幅后就近取整。各工况重置相同的 32 位种子。 |
+| `--pwm-delay 1.5` | 执行端附加延迟，允许 0–4 拍。扫描从 0 开始的各整数拍和指定端点。 |
+| `--l-pct 20 --c-pct 20 --dcr-pct 15` | L、C 各 ±20%，线圈直流电阻 ±15%。各取下限、标称、上限，再去重。 |
+| `--limit-pct 15 --band-pct 1 --recovery-ms 6` | 最大偏差和恢复带均相对目标输出。投入和撤除后分别须在 6 ms 内回到 ±1% 并保持至段末。恢复上限不得超过单段时长的 80%。 |
+
+单项测试中，负载和输入分别使用理想采样与零附加延迟。ADC 测试保持输入和负载不变。
+PWM 测试用相同的负载突变和理想采样，便于隔离延迟影响。联合测试同时改变输入和负载，
+叠加量化与噪声，默认覆盖 27 组器件参数 × 3 种延迟。参数组合是离散抽样，不能据此估计良率。
+
+每拍先采样，再调用一次 DPCK 单精度补偿器。扰动期间沿用标称偏置，不重置电感电流、电容电压、
+控制器或 PWM 队列。功率级使用双精度零阶保持模型。延迟为 m + f 拍时，本周期前 f 段使用
+第 k − m − 1 拍的命令，余下部分使用第 k − m 拍的命令，两段按各自的状态转移矩阵计算。
+这里的 0 拍对应阶跃测试的更新前采样，不再额外叠加阶跃扫描中的延迟。
+
+### 判据与导出
+
+先执行原有阶跃筛选。扰动模式再检查扰动前后含 PWM 队列的线性化极点，最大模值须小于
+`1 − 1e-8`。所有分段最后五分之一的采样点须持续在恢复带内。峰值偏差统计投入至恢复段结束。
+任何 ADC 越界、占空比限幅、提前停止、偏差或恢复时间超标都会淘汰方案。输出达到 0 或目标值的
+两倍会提前停止。合格方案先按最坏偏差、最慢扰动恢复时间排序，再按原阶跃规则打破平局。
+
+- `report.json` 使用 schema 2，保存设置、选中方案、单项结果与最坏联合工况。`stress.csv` 包含每套进入扰动测试的方案和失败原因，无法恢复的时间记为 −1。
+- `tolerance.csv` 按选中方案的 L、C、DCR 和延迟分组，列出组内最大偏差、最大极点模和失败数。
+- `stress-load.csv`、`stress-line.csv`、`stress-adc.csv`、`stress-pwm.csv` 和 `stress-combined.csv` 保存五条波形。
+  `sample_v` 和 `adc_v` 在拍初读取，`time_ms`、`vout_v` 和 `il_a` 对应拍末。`command` 是新命令，`mean_duty` 仅用于观察实际作用时长。
+- 没有合格方案时，若有方案进入扰动测试，会优先保留失败工况数最少的方案作诊断。仅合格方案生成 `buck_lab.h` 和 `step.csv`。
+
+用 `python tools/ci/check_buck_stress.py` 复查默认 765 条记录的延迟极点及五条波形的 15,000 拍数据。
+Windows CI 另加 `--studio`，用实际结果检查六个波形视图、容差表和失败诊断。
+校验使用独立的特征多项式和矩阵分解，并复算 ADC 码值、单精度控制命令、电感电流和输出电压。
+扫描和数据记录仅在主机执行。平均模型不含开关纹波、死区、ISR 抖动及硬件保护，无法验证实物闭环性能和执行时间。

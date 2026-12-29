@@ -76,6 +76,10 @@ cmake --build build/try-buck
 每个通过极点检查的方案接受 324 组 C 阶跃测试，可对比标称与最大超调波形。
 参阅[操作指南与验收条件](docs/verification/design_and_bindings.md#buck-lab)和[实际界面](docs/assets/studio-buck-lab.png)。
 
+选择[扰动整定](docs/verification/design_and_bindings.md#buck-transients)或在命令中加 `--stress`，
+可在导出系数前检查负载突变、输入跌落、ADC 量化噪声和小数拍 PWM 延迟，
+并在 [Studio](docs/assets/studio-buck-stress.png) 查看不同器件容差下的最坏偏差与恢复时间。
+
 **从 1.x 升级时请注意**，2.x 已移除 M1/M2/M3 预设，改为按模块和应用选择。
 请先阅读[迁移说明](CHANGELOG.md)，从[当前预设](configs/)中选择合适的配置重新构建。
 

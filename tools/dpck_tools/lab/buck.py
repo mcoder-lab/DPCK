@@ -58,6 +58,21 @@ class Plant:
         return z ** (1 - delay) * (g[1] * (z - f[0, 0]) + f[1, 0] * g[0]) / den
 
 
+def zoh(a, b):
+    # exp([A B; 0 0] Ts) by scaling and squaring, including repeated poles.
+    m = np.zeros((3, 3))
+    m[:2, :2], m[:2, 2] = a, b
+    n = max(0, math.ceil(math.log2(np.linalg.norm(a, np.inf))))
+    m /= 2 ** n
+    h = term = np.eye(3)
+    for i in range(1, 24):
+        term = term @ m / i
+        h = h + term
+    for _ in range(n):
+        h = h @ h
+    return h[:2, :2], h[:2, 2]
+
+
 def plants(p):
     """Generate a matched Euler/ZOH pair for each of the 81 operating points."""
     for vin, r, l, c in itertools.product((p.vin * 5 / 6, p.vin, p.vin * 7 / 6),
@@ -71,18 +86,8 @@ def plants(p):
         if max(abs(np.linalg.eigvals(np.eye(2) + a))) >= 1:
             raise ValueError("Euler plant unstable in grid. Increase fs or verify L, C, R and DCR")
         yield Plant("Euler", vin, r, l, c, np.eye(2) + a, b)
-        # exp([A B; 0 0] Ts) by scaling and squaring, including repeated poles.
-        m = np.zeros((3, 3))
-        m[:2, :2], m[:2, 2] = a, b
-        n = max(0, math.ceil(math.log2(np.linalg.norm(a, np.inf))))
-        m /= 2 ** n
-        h = term = np.eye(3)
-        for i in range(1, 24):
-            term = term @ m / i
-            h = h + term
-        for _ in range(n):
-            h = h @ h
-        yield Plant("ZOH", vin, r, l, c, h[:2, :2], h[:2, 2])
+        f, g = zoh(a, b)
+        yield Plant("ZOH", vin, r, l, c, f, g)
 
 
 def radii(grid, cfg, delay):

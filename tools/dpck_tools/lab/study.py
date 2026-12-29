@@ -12,6 +12,7 @@ import numpy as np
 
 from .buck import Buck, plants, radii, synthesize
 from .runner import build_probe, steps
+from .stress import Experiment, assess, review
 from ..debug.protocol import FraPoint
 from ..debug.synthesis import design_from_plant
 from ..design import format_c_struct
@@ -83,15 +84,19 @@ def _measure(exe, p, grid, item, reference):
     return rows
 
 
-def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None):
+def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None, stress=None):
     if mode not in ("tune", "check", "reference"):
         raise ValueError("Unknown Buck mode")
-    if mode == "reference" and p != Buck():
+    if mode == "reference" and (p != Buck() or stress is not None):
         raise ValueError("The archived Buck reference uses fixed default parameters")
     grid = list(plants(p))
     nominal = next(q for q in grid if q.method == "ZOH" and q.vin == p.vin
                    and q.load == p.load and q.l_factor == q.c_factor == 1)
     designs, rows, trace = [], [], []
+    experiment = Experiment(p, stress) if stress else None
+    if experiment:
+        data = dict(settings=asdict(stress), window_ticks=experiment.ticks, adc_range_v=experiment.full,
+                    cases_per_design=len(experiment.plan), rows=[], traces={}, shown={}, envelope=[])
     with TemporaryDirectory(prefix="dpck-buck-") as work:
         exe = build_probe(work, generator)
         for number, item in enumerate(_candidates(nominal, p, mode), 1):
@@ -102,11 +107,16 @@ def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None):
                 progress(number, item["kind"], item["fc"])
             if "controller" in item:
                 rows.extend(_measure(exe, p, grid, item, mode == "reference"))
+            if experiment and "reason" not in item:
+                assess(experiment, exe, item, data)
             designs.append(item)
         valid = [item for item in designs if "reason" not in item]
-        # Worst-case measured step first. Prefer lower order when otherwise tied.
-        winner = min(valid, default=None, key=lambda x: (x["worst_ms"], x["worst_overshoot"],
+        # In stress mode prioritize the worst transient excursion, then recovery.
+        winner = min(valid, default=None, key=lambda x: (x.get("peak_pct", 0), x.get("recovery_ms", 0),
+                                                         x["worst_ms"], x["worst_overshoot"],
                                                          len(x["controller"]["a"]), x["id"]))
+        if experiment:
+            review(experiment, exe, designs, winner, data)
         if winner:
             steps(exe, p, winner["controller"], [(nominal, 1)], trace)
             corner = max((r for r in rows if r["design"] == winner["id"]), key=lambda r: r["overshoot_pct"])
@@ -126,6 +136,8 @@ def analyze(p, mode="tune", *, generator=None, progress=None, cancel=None):
                    accepted=len(valid), pole_cases=len(rows),
                    c_steps=sum("stop_sample" in r for r in rows),
                    rejected=dict(Counter(d["reason"] for d in designs if "reason" in d)), designs=designs)
+    if experiment:
+        summary.update(schema=2, stress=data)
     return summary, rows, trace
 
 
@@ -153,7 +165,15 @@ def save(result, path):
     path = Path(path)
     # Refuse to overwrite a previous run or leave a stale winner on failure.
     path.mkdir(parents=True, exist_ok=False)
-    for name, records in (("cases", rows), ("step", trace)):
+    outputs = {"cases": rows, "step": trace}
+    if "stress" in summary:
+        stress = dict(summary["stress"])
+        outputs["stress"] = stress.pop("rows")
+        outputs["tolerance"] = stress["envelope"]
+        for name, samples in stress.pop("traces").items():
+            outputs[f"stress-{name}"] = samples
+        summary = dict(summary, stress=stress)
+    for name, records in outputs.items():
         if records:
             with (path / f"{name}.csv").open("w", encoding="utf-8", newline="") as f:
                 columns = dict.fromkeys(key for row in records for key in row)

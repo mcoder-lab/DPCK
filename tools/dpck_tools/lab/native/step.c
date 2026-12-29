@@ -5,9 +5,14 @@
 #include "L2/ctrl/controller/dpc_3p3z_f32.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
-int main(void)
+int buck_stress(void);
+
+int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--stress") == 0) return buck_stress();
+    if (argc != 1) return 1;
     int order, steps, tail, count;
     double step, dt_ms;
     dpc_2p2z_cfg_f32_t c2 = {0};

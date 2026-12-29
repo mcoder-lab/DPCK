@@ -8,6 +8,8 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from . import stress_view
+
 FIELDS = (
     ("vin", "输入 V", 48), ("vout", "输出 V", 12), ("load", "负载 Ω", 2), ("step", "阶跃 V", .1),
     ("l_uh", "电感 µH", 47), ("c_uf", "电容 µF", 100), ("dcr", "电感 DCR Ω", .15), ("fs", "采样 Hz", 100000),
@@ -20,6 +22,8 @@ def reason(item):
     text = item.get("reason", "")
     if not text:
         return "通过"
+    if text == "Transient limits":
+        return f"扰动 · {item['stress_failed']} 项超限"
     if text == "Reference only":
         return f"基准 · {item['unstable']} 组越界"
     for start, label in (("Required", "相位提升不可达"), ("Expected", "交点不唯一或方向异常"),
@@ -33,6 +37,7 @@ def reason(item):
 class BuckPanel:
     def __init__(self, app, parent):
         self.app = app
+        self.settings = None
         self.result = None
         self.running = False
         self.cancel = threading.Event()
@@ -68,15 +73,20 @@ class BuckPanel:
         actions = self.actions = tk.Frame(self.panel, bg=app.BG_CARD)
         actions.grid(row=3, column=0, sticky="ew", pady=8)
         self.run = app._make_primary_button(actions, "自动整定", lambda: self.start("tune"), font_size=9, pady=5)
+        self.stress = app._make_primary_button(actions, "扰动整定…", lambda: stress_view.configure(self),
+                                               bg=app.BG_NAVY_PILL, font_size=9, pady=5)
         self.check = app._make_secondary_button(actions, "指定点复核", lambda: self.start("check"))
         self.replay = app._make_secondary_button(actions, "复现固定基准", lambda: self.start("reference"))
         self.stop = app._make_secondary_button(actions, "取消", self.cancel.set)
         self.stop.configure(state="disabled")
         self.export = app._make_secondary_button(actions, "保存结果…", self._save)
         self.export.configure(state="disabled")
-        for button in (self.run, self.check, self.replay, self.stop):
+        for button in (self.run, self.stress, self.check, self.replay, self.stop):
             button.pack(side="left", padx=(0, 5))
         self.export.pack(side="right")
+        self.view = ttk.Combobox(actions, width=9, state="readonly")
+        self.view.bind("<<ComboboxSelected>>", self._draw)
+        self.details = app._make_secondary_button(actions, "容差明细", lambda: stress_view.details(self))
         self.status = tk.StringVar(value="需要 NumPy、CMake 和主机 C 编译器。推荐方案可导出系数、阶跃波形与逐工况明细。")
         self.banner = tk.Label(self.panel, bg=app.ACCENT_SOFT, fg=app.ACCENT, anchor="w", justify="left",
                                font=(app.font_family, 9, "bold"), textvariable=self.status, padx=8, pady=6)
@@ -88,8 +98,10 @@ class BuckPanel:
         table = tk.Frame(self.panel)
         table.grid(row=6, column=0, sticky="nsew")
         self.tree = ttk.Treeview(table, show="headings", height=4,
-                                 columns=("name", "fc", "pm", "rho", "peak", "time", "result"))
-        labels = ("设计", "目标 Hz", "目标 °", "最大极点模", "超调 %", "收敛 ms", "结果")
+                                 columns=("name", "fc", "pm", "rho", "peak", "time", "dev", "recovery", "result"))
+        self.standard = ("name", "fc", "pm", "rho", "peak", "time", "result")
+        self.tree.configure(displaycolumns=self.standard)
+        labels = ("设计", "目标 Hz", "目标 °", "最大极点模", "阶跃超调 %", "收敛 ms", "扰动偏差 %", "恢复 ms", "结果")
         for col, label in zip(self.tree["columns"], labels):
             self.tree.heading(col, text=label, anchor="w" if col == "result" else "center")
             self.tree.column(col, anchor="w" if col == "result" else "center")
@@ -105,12 +117,15 @@ class BuckPanel:
             return
         self.result = None
         self.export.configure(state="disabled")
+        self.view.pack_forget()
+        self.details.pack_forget()
+        self.tree.configure(displaycolumns=self.standard)
         self.tree.delete(*self.tree.get_children())
         self.status.set("参数已更改，请重新计算。")
         self.banner.configure(fg=self.app.ACCENT, bg=self.app.ACCENT_SOFT)
         self._draw()
 
-    def start(self, mode):
+    def start(self, mode, stress=None):
         if self.running or self.app.busy:
             return
         self.invalidate()
@@ -118,18 +133,18 @@ class BuckPanel:
         self.running = True
         self.cancel.clear()
         self.stop.configure(state="normal")
-        for widget in [self.run, self.check, self.replay, *self.entries]:
+        for widget in [self.run, self.stress, self.check, self.replay, *self.entries]:
             widget.configure(state="disabled")
         self.status.set("正在编译主机 C 补偿器…")
         self.app._set_busy(True, "Buck 实验室正在计算，可取消。")
-        threading.Thread(target=self._worker, args=(values, mode), daemon=True).start()
+        threading.Thread(target=self._worker, args=(values, mode, stress), daemon=True).start()
         self.panel.after(60, self._poll)
 
-    def _worker(self, values, mode):
+    def _worker(self, values, mode, stress):
         try:
             from ..lab.study import Buck, analyze
             params = Buck() if mode == "reference" else Buck(**{k: float(v) for k, v in values.items()})
-            result = analyze(params, mode, cancel=self.cancel.is_set,
+            result = analyze(params, mode, stress=stress, cancel=self.cancel.is_set,
                              progress=lambda n, kind, fc: self.events.put(("progress", f"{n} · {NAMES[kind]} · {fc:g} Hz")))
             self.events.put(("done", result))
         except InterruptedError:
@@ -151,7 +166,7 @@ class BuckPanel:
                 continue
             self.running = False
             self.stop.configure(state="disabled")
-            for widget in [self.run, self.check, self.replay, *self.entries]:
+            for widget in [self.run, self.stress, self.check, self.replay, *self.entries]:
                 widget.configure(state="normal")
             self.app._set_busy(False, "Buck 实验室计算结束。")
             if self.cancel.is_set() or kind == "error":
@@ -171,13 +186,23 @@ class BuckPanel:
         self.export.configure(state="normal")
         summary = result[0]
         best = summary["winner"]
+        data = summary.get("stress")
+        if data:
+            self.tree.configure(displaycolumns="#all")
+            if data["traces"]:
+                views = list(stress_view.VIEWS)
+                self.view.configure(values=views if best else views[:-1])
+                self.view.current(0)
+                self.view.pack(side="left", padx=4)
+                self.details.pack(side="left", padx=4)
         for item in sorted(summary["designs"], key=lambda x: (x["id"] != best, "reason" in x, x["id"])):
             winner = item["id"] == best
             def metric(key, places):
                 return f"{item[key]:.{places}f}" if key in item and item[key] >= 0 else "—"
             self.tree.insert("", "end", tags=("best",) if winner else (),
                              values=(NAMES[item["kind"]], f"{item['fc']:g}", f"{item['pm']:g}", metric("rho", 6),
-                                     metric("worst_overshoot", 2), metric("worst_ms", 3), "推荐" if winner else reason(item)))
+                                     metric("worst_overshoot", 2), metric("worst_ms", 3), metric("peak_pct", 2),
+                                     metric("recovery_ms", 3), "推荐" if winner else reason(item)))
         self.app._fit_table(self.tree)
         self.tree.yview_moveto(0)
         if best:
@@ -185,12 +210,19 @@ class BuckPanel:
             self.status.set(f"推荐 {NAMES[item['kind']]}   ·   {item['actual_fc']:.2f} Hz   ·   {item['actual_pm']:.2f}°"
                             f"   |   最慢 {item['worst_ms']:.3f} ms   ·   最大超调 {item['worst_overshoot']:.2f}%"
                             f"   |   {summary['accepted']} / {len(summary['designs'])} 组通过")
+            if data:
+                self.status.set(f"推荐 {NAMES[item['kind']]}   ·   {item['actual_fc']:.1f} Hz   ·   {item['actual_pm']:.1f}°"
+                                f"   |   最大偏差 {item['peak_pct']:.2f}%   ·   最慢恢复 {item['recovery_ms']:.3f} ms"
+                                f"   |   {summary['accepted']} / {len(summary['designs'])} 组通过")
             self.banner.configure(bg=self.app.SUCCESS_SOFT, fg=self.app.SUCCESS)
         elif summary["mode"] == "reference":
             self._warn(f"固定基准 48 V → 12 V · 100 kHz，忽略输入框。{summary['pole_cases']} 组极点，"
                        f"{summary['c_steps']} 组 C 阶跃。基准包含预期失稳反例。")
         else:
-            self._warn("未找到满足全部约束的方案。下表列出原因，本次不导出系数。")
+            if data and data["traces"]:
+                self._warn(f"无合格方案。显示方案 {data['inspected']} 的失败诊断，不导出系数。")
+            else:
+                self._warn("未找到满足全部约束的方案。下表列出原因，本次不导出系数。")
         self._draw()
 
     def _draw(self, _event=None):
@@ -198,6 +230,11 @@ class BuckPanel:
         canvas.delete("all")
         w, h = canvas.winfo_width(), canvas.winfo_height()
         font = (self.app.font_family, 8)
+        if self.result and self.result[0].get("stress", {}).get("traces"):
+            name = stress_view.VIEWS.get(self.view.get())
+            if name and name != "step":
+                stress_view.draw(self, name)
+                return
         if not self.result or not self.result[2]:
             text = "计算通过后显示标称工况的 C 阶跃响应"
             if self.result:
