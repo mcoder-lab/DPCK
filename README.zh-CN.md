@@ -30,12 +30,12 @@
 
 只需构建和安装算法库时，可直接跳到[接入 C 库](#接入-c-库)。
 
-以下实验请使用 [main 分支](https://github.com/mcoder-lab/DPCK/tree/main)源码。源码和 Studio 版本为 **2.0.0**，[v1.6.0 发布包](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0)尚未包含虚拟实验室。从 1.x 升级时，请先查看[旧版 M1/M2/M3 预设的迁移说明](CHANGELOG.md)。
+要用 DPCK 和 Studio **2.0.0** 复现实验，请解压 [`dpck-v2.0.0-src.zip`](https://github.com/mcoder-lab/DPCK/releases/tag/v2.0.0)，或使用下方命令获取源码。四个平台包用于固件集成。从 1.x 升级时，请先查看[预设、霍尔映射与故障位变更](CHANGELOG.md)，再全量重新编译。
 
-准备 Python 3.10+、CMake 3.20+ 和本机 C 编译器。使用 MSVC 时请打开开发者 PowerShell。已有仓库可跳过前两行，在仓库根目录执行后续命令。
+准备 Python 3.10+、CMake 3.20+ 和本机 C 编译器。使用 MSVC 时请打开开发者 PowerShell。已解压源码包或已有仓库时，跳过前两行，在源码根目录执行后续命令。
 
 ```sh
-git clone https://github.com/mcoder-lab/DPCK.git
+git clone --branch v2.0.0 https://github.com/mcoder-lab/DPCK.git
 cd DPCK
 python -m pip install -r tools/requirements-lab.txt
 ```

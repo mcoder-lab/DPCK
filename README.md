@@ -30,12 +30,12 @@ Both designs target 80° nominal phase margin. Time zero marks each event. Both 
 
 For build and install instructions, jump to the [C library](#c-library).
 
-Use the **[main branch](https://github.com/mcoder-lab/DPCK/tree/main)** for the experiments below. The source tree and Studio are at **2.0.0**. The [v1.6.0 release](https://github.com/mcoder-lab/DPCK/releases/tag/v1.6.0) predates the virtual lab. Upgrading from 1.x? The [2.0 changes](CHANGELOG.md) replace the old M1/M2/M3 presets.
+To reproduce these results with DPCK and Studio **2.0.0**, extract [`dpck-v2.0.0-src.zip`](https://github.com/mcoder-lab/DPCK/releases/tag/v2.0.0) or use the checkout below. The four platform ZIPs contain firmware sources. Upgrading from 1.x? [Review the preset, Hall mapping and fault changes](CHANGELOG.md) and rebuild from scratch.
 
-You need Python 3.10+, CMake 3.20+ and a native C compiler. With MSVC use Developer PowerShell. Run from a checkout, skipping the first two commands if you already have one.
+You need Python 3.10+, CMake 3.20+ and a native C compiler. With MSVC use Developer PowerShell. Run from the source directory. Skip the first two commands if you extracted the ZIP or already have a checkout.
 
 ```sh
-git clone https://github.com/mcoder-lab/DPCK.git
+git clone --branch v2.0.0 https://github.com/mcoder-lab/DPCK.git
 cd DPCK
 python -m pip install -r tools/requirements-lab.txt
 ```

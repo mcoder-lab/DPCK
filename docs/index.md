@@ -6,6 +6,10 @@
 
 欢迎查阅 **DPCK（Digital Power Conversion Kit）** 官方技术文档。DPCK 是一套面向数字电源（DC-DC / PFC / 逆变 / 储能 PCS）与电机伺服（PMSM FOC / 工业三环伺服 / BLDC）的**跨平台、零动态内存分配、纯 C99 硬实时控制算法库**，原生支持 **TI TMS320F28377S (C28x + CLA1)**、**Xilinx Zynq-7000 (Cortex-A9)**、**ARM Cortex-M (STM32G4 / F4 / H7)** 与 **PC 主机仿真**。
 
+## 选择下载包
+
+在 [DPCK 2.0.0 发布页](https://github.com/mcoder-lab/DPCK/releases/tag/v2.0.0)下载 `dpck-v2.0.0-src.zip`，即可获得 Studio、虚拟电源实验室、示例和完整的 C 库。已有固件工程可选择 F2837xS、Cortex-M4F、Cortex-M7F 或 Zynq-7000 的预配置源码包。升级前请查看[迁移说明](https://github.com/mcoder-lab/DPCK/blob/v2.0.0/CHANGELOG.md)。
+
 ## 用 DPCK Studio 导出第一个工程
 
 首次使用请先[安装工具依赖](manual/03_configuration_and_integration.md)。Windows 用户可双击仓库根目录的 `DPCK_Studio.bat` 启动工作台。使用 Bash 时，在仓库根目录运行 `PYTHONPATH=tools python -m dpck_tools.studio`。

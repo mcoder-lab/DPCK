@@ -22,14 +22,29 @@ jobs:
         with:
           python-version: '3.11.7'
       - name: Install Python dependencies
-        run: python -m pip install -r tools/requirements.txt
+        run: python -m pip install -r tools/requirements-lab.txt
       - name: Run pre-release C & Python verification and package artifacts
         run: |
           python -B -m unittest discover -s tools/ci -p 'test_*.py'
           cmake -S . -B build/rel_verify -DDPC_DEFCONFIG=host_all_defconfig -DDPC_FLOAT_TRAPS=ON
           cmake --build build/rel_verify --parallel
-          ctest --test-dir build/rel_verify --output-on-failure
+          ctest --test-dir build/rel_verify --output-on-failure --no-tests=error
           python -B tools/release/make_release.py --skip-chm --out-dir build/release_out
+      - name: Verify checksums and test the packaged power labs
+        working-directory: build/release_out
+        run: |
+          sha256sum --check --strict SHA256SUMS.txt
+          sources=(dpck-v*-src.zip)
+          test "${#sources[@]}" -eq 1
+          if [[ "$GITHUB_REF_TYPE" == tag && "${sources[0]}" != "dpck-${GITHUB_REF_NAME}-src.zip" ]]; then
+            echo "Release tag does not match the packaged version" >&2
+            exit 1
+          fi
+          unpack="$(mktemp -d)"
+          unzip -q "${sources[0]}" -d "$unpack"
+          cd "$unpack/${sources[0]%-src.zip}"
+          python -B tools/ci/check_docs_sync.py
+          python -B tools/ci/check_power_lab.py
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -45,6 +60,6 @@ jobs:
             echo "Release ${TAG} already exists; refusing to overwrite published immutable assets." >&2
             exit 1
           fi
-          gh release create "$TAG" build/release_out/* \
+          gh release create "$TAG" --verify-tag build/release_out/* \
             --title "DPCK ${TAG}" \
             --notes-file build/release_out/RELEASE_NOTES.md
