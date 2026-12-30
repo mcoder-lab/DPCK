@@ -10,19 +10,19 @@
 
   <!-- Header -->
   <text x="32" y="38" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="800" fill="#0F172A">DPCK Four-Layer Unidirectional Architecture (L3 → L2 → L1 → L0)</text>
-  <text x="32" y="59" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#475569">Strict downward-only dependencies verified by CI · Zero malloc · Hardware-agnostic C99 runtime isolated from peripheral registers</text>
+  <text x="32" y="59" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#475569">CI checks layer dependencies · Caller-owned state · 119 CPU modules and two CLA1 kernels</text>
   <rect x="978" y="22" width="190" height="28" rx="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
-  <text x="1073" y="40" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#1D4ED8">117 Kconfig Modules</text>
+  <text x="1073" y="40" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#1D4ED8">121 Kconfig Modules</text>
 
   <!-- ==================== L3 ==================== -->
   <rect x="28" y="78" width="874" height="114" rx="12" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5"/>
   <rect x="42" y="90" width="38" height="22" rx="6" fill="#0F766E"/>
   <text x="61" y="105" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11.5" font-weight="700" fill="#FFFFFF">L3</text>
   <text x="90" y="106" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Runtime Frameworks &amp; Turnkey Applications</text>
-  <text x="886" y="105" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#0F766E">include/L3/app/ · 33 modules</text>
+  <text x="886" y="105" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#0F766E">include/L3/app/ · 37 modules</text>
 
   <rect x="42" y="120" width="236" height="62" rx="8" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1"/><text x="54" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F766E">Common Frameworks (6)</text><text x="54" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">FSM · RateDiv · ParamShadow</text><text x="54" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">Seq · Scope · AppCommon</text>
-  <rect x="290" y="120" width="326" height="62" rx="8" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1"/><text x="302" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F766E">Digital Power &amp; Energy (16)</text><text x="302" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">Buck / IL-Buck / FSBB / PSFB / DAB / LLC</text><text x="302" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">Boost/Totem/Vienna PFC · Inv · VSG · MPPT</text>
+  <rect x="290" y="120" width="326" height="62" rx="8" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1"/><text x="302" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F766E">Digital Power &amp; Energy (20)</text><text x="302" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">Buck · Boost · DAB · LLC · CLLC · PSFB</text><text x="302" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">Boost/Totem/Vienna PFC · Inv · VSG · MPPT</text>
   <rect x="628" y="120" width="260" height="62" rx="8" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1"/><text x="640" y="140" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F766E">Motor &amp; Servo Drives (8+3)</text><text x="640" y="158" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">Enc / Hall / SMO / MTPA+FW / HFI FOC</text><text x="640" y="174" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">3-Loop Servo · 6-Step BLDC · Param ID</text>
 
   <!-- Down arrow L3 -> L2 -->
@@ -35,10 +35,10 @@
   <text x="90" y="246" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Control Laws, Observers, Modulation &amp; Protection</text>
   <text x="886" y="245" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="11" fill="#1D4ED8">include/L2/&#123;ctrl,pe&#125;/ · 58 modules (f32/f64 + Q15/Q31)</text>
 
-  <rect x="42" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="54" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">Controllers &amp; Refs (16)</text><text x="54" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">PI/Q31 · 2DOF PID · 2P2Z/3P3Z</text><text x="54" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">PR · Notch · ADRC · SMC · S-Curve</text>
+  <rect x="42" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="54" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">Controllers &amp; Refs (17)</text><text x="54" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">PI/Q31 · 2DOF PID · 2P2Z/3P3Z</text><text x="54" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">PR · Notch · ADRC · SMC · S-Curve</text>
   <rect x="256" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="268" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">PLLs &amp; Observers (15)</text><text x="268" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">SRF/SOGI/DSOGI/DDSRF-PLL</text><text x="268" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">SMO · Flux · ATO · EKF · DOB · FRA</text>
   <rect x="470" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="482" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">Modulation (14)</text><text x="482" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">SVPWM/Q15 · SPWM · DPWM · THI</text><text x="482" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">Overmod · Deadtime · SPS/EPS · PFM</text>
-  <rect x="684" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="696" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">Measure &amp; Protect (13)</text><text x="696" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">ADC Cal · RMS · Power · Energy</text><text x="696" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">THD · NTC · I²t · Derate · Fault</text>
+  <rect x="684" y="260" width="204" height="64" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1"/><text x="696" y="280" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#1D4ED8">Measure &amp; Protect (12)</text><text x="696" y="298" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.4" fill="#0F172A">ADC Cal · RMS · Power · Energy</text><text x="696" y="314" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="10.1" fill="#475569">THD · NTC · I²t · Derate · Fault</text>
 
   <!-- Down arrow L2 -> L1 -->
   <line x1="465" y1="336" x2="465" y2="357" stroke="#64748B" stroke-width="2" marker-end="url(#arr-light)"/>
@@ -68,8 +68,8 @@
 
   <!-- ==================== RIGHT PILLAR: TOOLING ==================== -->
   <rect x="922" y="78" width="250" height="516" rx="12" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
-  <text x="940" y="106" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="800" fill="#B45309">SSOT Config &amp; Tooling</text>
-  <text x="940" y="123" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">Single Source of Truth</text>
+  <text x="940" y="106" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="800" fill="#B45309">Configuration &amp; Tools</text>
+  <text x="940" y="123" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">Module selection</text>
 
   <!-- Tooling Card 1 -->
   <rect x="936" y="140" width="222" height="118" rx="9" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1"/>
@@ -85,17 +85,17 @@
   <text x="950" y="319" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• One-click guiconfig &amp; switches</text>
   <text x="950" y="338" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• TI CCS 12.x .projectspec</text>
   <text x="950" y="357" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Xilinx Vitis Workspace (.xsa)</text>
-  <text x="950" y="376" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• STM32 CubeIDE/CMake/Keil</text>
+  <text x="950" y="376" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• STM32 and host CMake</text>
   <text x="950" y="395" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Default UTF-8 + build verify</text>
 
   <!-- Tooling Card 3 -->
   <rect x="936" y="426" width="222" height="150" rx="9" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1"/>
   <text x="950" y="450" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0F172A">Offline Design &amp; Debug</text>
-  <text x="950" y="471" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Type II / III / PI / PR / Notch</text>
-  <text x="950" y="490" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">  compensator C99 codegen</text>
+  <text x="950" y="471" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Robust Buck tuning and Bode plots</text>
+  <text x="950" y="490" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• PI, 2P2Z and 3P3Z C export</text>
   <text x="950" y="511" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Python ctypes co-simulation</text>
   <text x="950" y="530" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Scope &amp; FRA Bode HTML plot</text>
-  <text x="950" y="549" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• 23-module benchmark suite</text>
+  <text x="950" y="549" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">• Buck, Boost, bidirectional, LLC</text>
 
   <!-- Dashed connectors Pillar -> Stack -->
   <line x1="922" y1="145" x2="904" y2="145" stroke="#B45309" stroke-width="1.5" stroke-dasharray="3 2"/>
@@ -113,7 +113,7 @@
 
   <rect x="324" y="648" width="278" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
   <text x="338" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Xilinx Zynq-7000 (Vitis)</text>
-  <text x="338" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#475569">Cortex-A9 · VFPv3 · 168/168 Board</text>
+  <text x="338" y="683" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace" font-size="9.8" fill="#475569">Cortex-A9 · VFPv3 · QEMU PIL</text>
 
   <rect x="614" y="648" width="278" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
   <text x="628" y="667" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ARM Cortex-M (STM32)</text>

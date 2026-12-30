@@ -58,4 +58,4 @@
 3. **语义化版本与 ABI 严守边界**：任何修改公开 C 头文件结构体布局/字段大小的改动，必须升级次版本号（`1.x.0`）或主版本号（`2.0.0`），严禁在修订号（`x.y.z`）内静默破坏 ABI；CMake 安装必须同步导出 `dpckConfigVersion.cmake`。
 4. **跨平台依赖与不可变发版门禁**：`tools/requirements.txt` 必须保持 Linux/Windows 跨平台可安装（不得写入单平台局部 wheel hash）；GitHub Release 工作流在发布 tag 前必须执行 C + Python 自动化测试，且禁止 `--clobber` 静默覆盖已发布版本资产。
 5. **L3 注释规范自动门禁（`tools/ci/check_code_style.py`）**：`src/L3/*.c` 中所有非静态公开 `dpc_*` 函数必须紧贴（0 空行）标准 `/** ... */` Doxygen 注释块；`src/L3/` 与 `include/L3/` 禁止在函数注释 `*/` 与函数签名间残留空行。
-6. **文档与工具单点事实源防漂移门禁（`tools/ci/check_docs_sync.py`）**：新增模块、配置预设、示例工程或文档后，必须同步通过 `python tools/ci/check_docs_sync.py`——自动校验版本号五处一致（`CMakeLists.txt` / `dpc_version.h` / `STUDIO_VERSION` / `CHANGELOG.md` / `docs/index.md`）、`examples/catalog.json` 与 `examples/host_*` 及 `modules.json` 完整对齐、`mkdocs.yml` 与 `tools/docs/build_chm.py` 文档覆盖一致、以及零失效 `*_defconfig` 引用。
+6. **文档与工具同步检查**。新增模块、示例或配置预设，或修改文档后，运行 `python tools/ci/check_docs_sync.py`。脚本核对源码、Studio、更新日志和文档版本，检查中英文 README、横幅和架构图中的模块统计，并核对 README 中的示例数量和数值检查次数。它还检查示例目录与模块依赖、MkDocs 与 CHM 的文档覆盖范围，以及 `*_defconfig` 引用是否有效。

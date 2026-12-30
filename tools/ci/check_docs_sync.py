@@ -10,6 +10,7 @@ Checks enforced on every commit:
      (including removed legacy *_m1/m2/m3_defconfig files).
   5. mkdocs.yml and tools/docs/build_chm.py both cover every active docs/{manual,porting,verification}/*.md
      and reference no nonexistent files.
+  6. README versions and figures match the catalog, numerical probes and diagrams.
 """
 
 from __future__ import annotations
@@ -146,6 +147,47 @@ def check_examples_catalog(errors: list[str], known_symbols: set[str]) -> int:
     return len(entries)
 
 
+def check_readmes(errors: list[str], version: str, examples: int) -> None:
+    from ci.numerics_report import COUNTS
+    from dpck_tools.studio.catalog import list_examples_for_platform
+
+    counts = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))["summary"]
+    ti_examples = len(list_examples_for_platform("f2837xs"))
+    checks = f"{sum(COUNTS.values()):,}"
+
+    def require(path: str, labels: list[str]) -> None:
+        text = (ROOT / path).read_text(encoding="utf-8")
+        for value in labels:
+            if not re.search(r"(?<![0-9])" + re.escape(value) + r"(?![0-9])", text):
+                errors.append(f"{path}: missing or outdated figure, expected '{value}'")
+
+    common = [f"**{version}**", checks]
+    require("README.md", common + [
+        f"[{counts['total']} modules]", f"[{examples} examples]",
+        f"{ti_examples} entries", f"{counts['f64_mirrored']} modules",
+    ])
+    require("README.zh-CN.md", common + [
+        f"[{counts['total']} 个模块]", f"[{examples} 个示例]",
+        f"{ti_examples} 个示例", f"{counts['f64_mirrored']} 个模块",
+    ])
+
+    def snippets(name: str) -> list[str]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        return re.findall(r"^```(?:sh|c)\n.*?^```$", text, re.MULTILINE | re.DOTALL)
+
+    if snippets("README.md") != snippets("README.zh-CN.md"):
+        errors.append("README.md and README.zh-CN.md: shell commands and C examples must match")
+
+    for theme in ("dark", "light"):
+        require(f"docs/assets/banner-{theme}.svg", [f"{counts['total']} Modules"])
+        require(f"docs/assets/architecture-{theme}.svg", [
+            f"{counts['total']} Kconfig Modules",
+            f"{counts['total'] - counts['CLA']} CPU modules",
+            f"{counts['f64_mirrored']} f64 modules",
+            *(f"· {counts[layer]} modules" for layer in ("L1", "L2", "L3")),
+        ])
+
+
 def check_defconfig_references(errors: list[str]) -> None:
     valid_configs = {p.name for p in (ROOT / "configs").glob("*_defconfig")}
     valid_configs.update(p.name for p in (ROOT / "examples").glob("*/config/*_defconfig"))
@@ -216,6 +258,7 @@ def main() -> int:
     ver = check_versions(errors)
     symbols = check_modules_json(errors)
     ex_count = check_examples_catalog(errors, symbols)
+    check_readmes(errors, ver, ex_count)
     check_defconfig_references(errors)
     check_docs_navigation(errors)
 

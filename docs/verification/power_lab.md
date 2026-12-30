@@ -84,6 +84,14 @@ invalidates the previous result. A rejected search returns 2 and saves diagnosti
 | 等权 | 1 kHz / 80° | 14.72% | 1.280 ms | 15.86 mV | 15.63 dB | 67.57° | 16.96 拍 | 1.72 |
 | 偏差权重 8 | 2.5 kHz / 80° | 9.79% | 1.500 ms | 27.78 mV | 8.71 dB | 31.85° | 3.73 拍 | 1.92 |
 
+[![相同器件参数下两种整定方案对输入跌落与负载突变的响应](../assets/buck-comparison.svg)](../assets/buck-comparison.svg)
+
+图中两次仿真均取输出偏差最大的联合扰动工况。左右图分别以 10 ms 和 20 ms 为零点。运行本页开头的两条 Buck 命令后，可以用各自的 `report.json` 和 `stress-combined.csv` 重新绘图。
+
+```sh
+python tools/docs/plot_buck_readme.py build/buck-balanced build/buck-peak --out build/buck-comparison.svg
+```
+
 `report.json` 使用 schema 3。新增 `margins.csv`、`bode.csv` 和 `tradeoffs.csv` 分别记录线性化指标、图中曲线和合格方案。
 `stress-*.csv` 另记实际采样时间、时钟偏移、量化与死区后的 PWM 命令和内部电容电压。
 导出的 `buck_lab.h` 仍为[标称偏置与增量占空比控制器](design_and_bindings.md#buck-lab)。
