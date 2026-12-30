@@ -1,0 +1,13 @@
+entry,iterations_per_run,backend,ns_1,ns_2,ns_3,ns_4,ns_5,ns_6,ns_7,median_ns
+dpc_trig_sincos_f32,5000000,libm,98.6,134.8,93.2,88.6,121,123,107.2,107.2
+dpc_trig_sincos_f32,5000000,POLY,3.6,3.8,3.2,3.8,4,3.2,3.4,3.6
+dpc_sogi_pll_run_f32,2000000,libm,93,117,145.5,106.5,106.5,159.5,108,108
+dpc_sogi_pll_run_f32,2000000,POLY,7.5,7,6,4,4,12.5,4.5,6
+dpc_srf_pll_run_f32,2000000,libm,98,107.5,133,128.5,122.5,131,123.5,123.5
+dpc_srf_pll_run_f32,2000000,POLY,16.5,8.5,13.5,9,10.5,12.5,8.5,10.5
+dpc_smo_run_f32,2000000,libm,101,126,151.5,128.5,103,114,113,114
+dpc_smo_run_f32,2000000,POLY,17.5,13.5,16.5,15.5,15.5,21.5,15.5,15.5
+dpc_vienna_pfc_fast_step_f32,1000000,libm,128,169,178,142,189,134,117,142
+dpc_vienna_pfc_fast_step_f32,1000000,POLY,27,22,47,22,21,48,22,22
+dpc_mc_foc_fast_step_f32,1000000,libm,79,82,109,106,96,108,79,96
+dpc_mc_foc_fast_step_f32,1000000,POLY,34,22,32,24,29,29,24,29

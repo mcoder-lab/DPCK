@@ -6,34 +6,52 @@
 
 ## [未发布]
 
+## [2.0.0] - 2026-12-30
+
+### Highlights
+
+Run the C99 controllers on a PC, then select the modules you need for TI C2000, STM32 or Zynq-7000. DPCK Studio and the command line now share four virtual power labs. Start with the **source ZIP** for Studio, simulations and examples. The four platform ZIPs contain configured C sources, headers and build lists for firmware integration.
+
+- **Buck** compares controllers under input sag, load changes, ADC noise, PWM delay and component tolerances. The default example finds four feasible designs out of 96. Changing the peak weight from 1 to 8 reduces the worst simulated deviation from 14.72% to 9.79% and lowers the minimum phase margin from 67.57° to 31.85°.
+- **Boost, bidirectional Buck/Boost and half-bridge LLC** tune a PI loop and export accepted settings. These host models do not measure hardware timing, validate protection circuits or establish soft switching.
+- **Metering and DSP** add separate forward and reverse energy totals, compensated updates and AC RMS. Numerical checks cover both single and double precision.
+- **Upgrading from 1.x** requires a clean rebuild. Replace M1/M2/M3 presets, regenerate configuration and check the new Hall mapping fields, fault bits and PWM enable states.
+
+[Quick start](https://github.com/mcoder-lab/DPCK/blob/v2.0.0/README.md#quick-start) · [中文入门](https://github.com/mcoder-lab/DPCK/blob/v2.0.0/README.zh-CN.md#快速开始) · [Power lab](https://mcoder-lab.github.io/DPCK/verification/power_lab/) · [Numerical tests](https://mcoder-lab.github.io/DPCK/verification/numerics/)
+
+### 下载与升级
+
+- 在 PC 上使用 Studio、运行示例或复现实验，请解压 `dpck-v2.0.0-src.zip`，按 README 安装依赖。在固件工程中集成算法时，可以直接选用下表的源码包。
+
+| 平台包后缀 | 配置 |
+|---|---|
+| `f2837xs` | C28x 单精度、CLA1 PI 与 FOC 电流环，CPU 和 CLA 源文件分别列出 |
+| `cortex-m4f` | Cortex-M4F 单精度，适用于 STM32G4/F4 |
+| `cortex-m7f` | Cortex-M7F 双精度 FPU，启用双精度模块，适用于相应的 STM32H7 |
+| `zynq7000` | Cortex-A9 CPU0，启用双精度模块 |
+
+从 1.x 升级时，重新生成配置并全量编译应用和库。霍尔和 BLDC 配置新增 `hall_map[8]`，用全零保留默认映射。映射元素采用 `uint_least8_t`，支持 C28x 的 16 位字节。请同时复核下列故障位和 PWM 许可条件。
+
+### 虚拟电源实验室与数值验证
+
+- Buck 虚拟实验室支持 2P2Z 和 3P3Z 候选筛选、参考阶跃、负载突变、输入跌落、ADC 量化和噪声、PWM 延迟及器件容差扫描。可导出波形、逐工况结果和合格方案的 C 配置。
+- Studio 的示例和依赖表适配高 DPI 显示，更新了中英文入门说明、实机界面截图与可复现的 Buck 对比图。
+- 增加 Buck 环路扫频与多交越点检查，改进滑动平均在强抵消时的精度，以及高通滤波器对大直流偏置上小纹波的响应。
 - 虚拟电源实验室新增 Buck 多目标整定、频域裕度和非理想功率级模型，在 Studio 与命令行中提供多工况波特图数据及合格方案对比。
 - 新增同步 Boost、双向 Buck/Boost 和半桥 LLC 三个闭环实验，支持 PI 整定、器件容差扫描、波形复核和 C 配置导出。
-
 - 双向电能分计增加可选的乘积补偿接口，适用于正反向电量接近的场景，复用现有状态和读取接口。
-
 - 主机数值报告新增双向分计的有理数参考，分项报告周期量化、单拍乘法、累加和净电量读取误差。
-
 - `MOD_RMS` 新增单、双精度交流 RMS 接口。以首样本为基准计算块均值偏移，保留大直流偏置下的微小纹波。
-
 - `MOD_RMS` 新增滑窗峰值因数读取接口，覆盖单、双精度，复用已有平方值环形缓冲，保留原有快环和状态布局。
-
 - `MOD_ENERGY` 新增单、双精度正反向分计接口。两侧独立补偿和限幅，支持补偿净电量读取，保留原有有符号积分接口和状态布局。
-
 - 修复滑窗 RMS 在强脉冲移出后低估弱信号的问题。更新仍为常数时间，慢环读取改为汇总当前窗口的 1 至 64 个平方值并除以窗长。状态布局不变。
-
 - 非等距一维插值新增可选的区间缓存接口。连续采样命中同一段时省去二分查找，原有表结构和查询接口不变。
 - 增加跨段插值解析误差与缓存一致性检查，基准程序可对比连续扫描和跳段查询。
-
 - 新增可选的补偿在线统计接口，改善大直流偏置下的微小纹波方差估计。原统计接口和状态布局保持不变。
 - 修复正反向功率抵消时电能余量丢失的问题，累计值越界不足一个浮点间距时也会置位饱和标志。
 - 数值报告新增十进制间距插值、中点单调性、微小纹波和双向电能检查。
-
 - 修复非等距一维插值接近右节点时的小信号丢失，以及二维表末行、末列因浮点抵消返回错误值的问题。
-- 新增主机端 `check_numerics` 目标，生成单、双精度 JSON 报告并在 CI 汇总。详见[数值精度回归](docs/verification/numerics.md)。
-
-## [2.0.0] - 2026-11-26
-
-重大架构清理与 L3 应用层全面治理版本：彻底移除历史阶段 Kconfig 配置兼容（`M1 / M2 / M3`）并精简重构配置预设体系；一次性修复 L3 深度审计暴露的全部 7 项 P1 + 6 项 P2 缺陷并统一全线 L2/L3 故障语义与安全契约；对全部 34 个 L3 源码与头文件完成结构分区与中文工程注释重构；新增 5 套可编译可运行的端到端 Host 示例套件，首次实现全部 33 个 L3 模块（含 6 大公共运行框架）100% 闭环示范覆盖。
+- 新增主机端 `check_numerics` 目标，生成单、双精度 JSON 报告并在 CI 汇总。详见[数值精度回归](https://mcoder-lab.github.io/DPCK/verification/numerics/)。
 
 ### 破坏性变更（Breaking Changes）
 
@@ -60,10 +78,10 @@
 - **DPCK Studio 工作台重塑与 SEC-001 安全加固**：
   - 取消预设下拉框，默认 0 模块干净起步，新增「🧹 清空配置」；分类列统一左对齐并置顶高亮「上板实战」；右侧升级为可展开的 **L3→L2→L1 全层递归依赖树**（支持「仅按此示例纯净配置」与「保留已选补齐缺失依赖」），底部栏实时预览精确待导出内容；
   - 修复 SEC-001（`updater.py` / `exporters.py`）：对 `.dpck_project.json` 中的 `dpck_subdir` 与 `project_name` 实施严格白名单、防 `..` 路径穿越、防绝对路径及防符号链接/目录联接越界校验，并增补专项安全回归单测。
-- **5 套 L3 端到端 Host 示例套件（覆盖 100% L3 模块，接入 `tools/ci/check_examples.py` 自动验证）**：
+- **5 套 L3 端到端 Host 示例套件（覆盖公共框架及典型应用，接入 `tools/ci/check_examples.py` 自动验证）**：
   - `examples/host_common_framework/`：串联全部 6 个 L3 公共运行框架（`dpc_ratediv` + `dpc_seq` + `dpc_app_common` + `dpc_fsm` + `dpc_param_shadow` + `dpc_scope_f32`）与同步 Buck 闭环，覆盖预充禁发波、在线热改电压、瞬态故障自动恢复及 `.dpck` 录波导出；
-  - `examples/host_dcdc_suite/`：覆盖全部 7 个 DC-DC 拓扑（含 Buck 预偏置软启、多相交错切相、FSBB 三区过渡、PSFB 轻载 Burst、DAB SPS/EPS、LLC PFM）；
-  - `examples/host_pfc_dcac_suite/`：覆盖全部 6 个 PFC 与 DC-AC 拓扑（Boost PFC、Totem PFC、Vienna 中点平衡、Grid-Tie LVRT、Inv-1ph 离网 PR、VSG PCS 构网）；
+  - `examples/host_dcdc_suite/`：覆盖 7 个 DC-DC 拓扑（含 Buck 预偏置软启、多相交错切相、FSBB 三区过渡、PSFB 轻载 Burst、DAB SPS/EPS、LLC PFM）；
+  - `examples/host_pfc_dcac_suite/`：覆盖 6 个 PFC 与 DC-AC 拓扑（Boost PFC、Totem PFC、Vienna 中点平衡、Grid-Tie LVRT、Inv-1ph 离网 PR、VSG PCS 构网）；
   - `examples/host_energy_suite/`：覆盖全部 3 个新能源/储能拓扑（MPPT INC+限功率、多段充电器全流程、双向 DC-DC 过零切模）；
   - `examples/host_motor_suite/`：覆盖全部 11 个电机/传感/伺服/辨识模块（Enc/Hall/FOC/SMO/MTPA+FW/HFI/Servo/BLDC/Motor-ID）。
 - **新增通用控制与调试能力接口**：
@@ -89,8 +107,8 @@
 
 ### 优化与变更（Changed）
 
-- **L3 全层源码结构与中文工程注释标准化**：统一 34 个 L3 头文件与源文件的分区横幅、文件级 `@details` 架构说明、控制公式、状态转移条件与跨率并发契约注释，全仓通过 `check_code_style.py --check`。
-- 版本号升级至 `2.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`、`STUDIO_VERSION`；`dpc_version_get() == 0x00020000`），同步更新中文手册与离线 CHM（`dpck_v2.0.0_manual.chm`）。
+- **L3 全层源码结构与中文工程注释标准化**：统一 L3 头文件与源文件的分区横幅、文件级 `@details` 架构说明、控制公式、状态转移条件与跨率并发契约注释，全仓通过 `check_code_style.py --check`。
+- 版本号升级至 `2.0.0`（`CMakeLists.txt`、`include/L0/core/dpc_version.h`、`STUDIO_VERSION`；`dpc_version_get() == 0x00020000`），同步更新在线手册。Windows 用户可通过 `tools/docs/build_chm.py` 在本地构建离线手册。
 
 ---
 
