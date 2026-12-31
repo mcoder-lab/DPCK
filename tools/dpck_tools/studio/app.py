@@ -160,7 +160,7 @@ class DPCKStudioApp:
         self.mode = "create"  # "create" | "update"
         self.current_examples: list[ExampleEntry] = []
         self.filtered_examples: list[ExampleEntry] = []
-        self.selected_example_id: str = "board_f28377s_llc_fb"
+        self.selected_example_id: str = "board_f28377s_buck_cvcc"
         self.loaded_existing: ExistingProjectInfo | None = None
         self._custom_project_name = False
         self._syncing_quick = False
@@ -1758,7 +1758,7 @@ class DPCKStudioApp:
             return
         platform = self.var_platform.get()
         try:
-            summary = self.session.apply_clean_example_config(platform, example.required_symbols)
+            summary = self.session.apply_clean_example_config(platform, example.symbols_for_platform(platform))
         except Exception as exc:
             messagebox.showerror("应用示例配置失败", str(exc))
             return
@@ -1777,7 +1777,7 @@ class DPCKStudioApp:
         if example is None:
             return
         self._apply_quick_override(
-            compute_dependency_overrides(example),
+            compute_dependency_overrides(example, self.var_platform.get()),
             f"已补齐示例「{example.id}」缺失的全层依赖模块（已保留您原有模块）。",
         )
 

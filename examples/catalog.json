@@ -2,6 +2,30 @@
   "schema_version": 2,
   "examples": [
     {
+      "id": "board_f28377s_buck_cvcc",
+      "name": "F28377S 三相交错 CV/CC Buck 实战工程（50kHz CLA1）",
+      "category": "上板实战",
+      "description": "内聚 F2837xS 硅片级外设驱动（bsp/：200MHz 时钟、0°/120°/240° 锁相 ePWM、16/12-bit ADC、CMPSS 硬封波、CLA1 无锁通信）与零停机诊断邮箱，支持裸核自检、实板闭环与主机 RL+C 仿真。",
+      "required_symbols": [
+        "APP_BUCK_CVCC",
+        "MOD_GLITCH_MAVG",
+        "MOD_DIAG_MAILBOX",
+        "MOD_ADC_CAL",
+        "MOD_LPF1",
+        "MOD_THRESH",
+        "MOD_FSM",
+        "MOD_SCOPE"
+      ],
+      "cla_symbols": [
+        "CLA_MOD_BUCK_CVCC"
+      ],
+      "board_source": "examples/board_f28377s_buck_cvcc",
+      "app_source": null,
+      "host_source": null,
+      "needs_dbg_proto": false,
+      "platforms": ["f2837xs", "host"]
+    },
+    {
       "id": "board_f28377s_llc_fb",
       "name": "F28377S 全桥 LLC 准上板工程（400V→48V，PFM+PSM+SR）",
       "category": "上板实战",

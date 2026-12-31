@@ -39,6 +39,24 @@ config APP_BUCK_IL
       公共电压外环、每相独立均流 PI、L2 均匀交错相位分配及轻载动态切相/加相。
       多通道 PWM 同步重装与硬件过流封波由 BSP/硬件保障。
 
+config APP_BUCK_CVCC
+    bool "多相交错可编程 CV/CC 同步 Buck 直流源（1-4 相仲裁与防倒灌）"
+    select MOD_BASIC
+    select MOD_PI
+    select MOD_RAMP
+    select MOD_FAULT
+    help
+      面向大功率可编程直流源与测试台架的 1-4 相交错并联同步 Buck 控制器：
+      集成恒压/恒流双外环主模式优先迟滞仲裁、未选中外环反向跟踪抗饱和、
+      三次 S 曲线无除法软启动、实测预偏置占空比播种防同步管倒灌与分相均流内环。
+
+config CLA_MOD_BUCK_CVCC
+    bool "在 CLA 上构建多相 CV/CC 同步 Buck 控制核"
+    depends on ENABLE_CLA && APP_BUCK_CVCC
+    help
+      构建 src/L3/app/power/dcdc/dpc_cla_buck_cvcc_f32.cla，供 C28x CLA1
+      在零抖动快环任务中直接执行双外环 CV/CC 仲裁与多相电感电流闭环。
+
 config APP_PSFB
     bool "移相全桥隔离变换器（PSFB）"
     select MOD_PI

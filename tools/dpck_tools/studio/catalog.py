@@ -31,6 +31,7 @@ class ExampleEntry:
     host_source: str | None
     needs_dbg_proto: bool
     platforms: tuple[str, ...]
+    cla_symbols: tuple[str, ...] = ()
 
     @property
     def display_label(self) -> str:
@@ -42,6 +43,11 @@ class ExampleEntry:
 
     def supports_platform(self, platform: str) -> bool:
         return platform in self.platforms
+
+    def symbols_for_platform(self, platform: str | None) -> tuple[str, ...]:
+        if platform == "f2837xs" and self.cla_symbols:
+            return self.required_symbols + tuple(s for s in self.cla_symbols if s not in self.required_symbols)
+        return self.required_symbols
 
 
 @dataclass(frozen=True)
@@ -96,6 +102,7 @@ def load_catalog(path: Path = CATALOG_PATH) -> list[ExampleEntry]:
                 host_source=str(item["host_source"]) if item.get("host_source") else None,
                 needs_dbg_proto=bool(item.get("needs_dbg_proto", False)),
                 platforms=tuple(str(p) for p in item.get("platforms", [])),
+                cla_symbols=tuple(str(s) for s in item.get("cla_symbols", [])),
             )
         )
     return entries
@@ -128,10 +135,11 @@ def resolve_full_dependency_tree(
     direct AND transitive dependency, its provenance (`required_by`), brief, and live enabled status.
     """
     graph = load_module_graph()
-    direct_set = set(example.required_symbols)
-    parents: dict[str, list[str]] = {sym: [] for sym in example.required_symbols}
-    queue: deque[str] = deque(example.required_symbols)
-    visited: set[str] = set(example.required_symbols)
+    root_syms = example.symbols_for_platform(summary.platform if summary is not None else None)
+    direct_set = set(root_syms)
+    parents: dict[str, list[str]] = {sym: [] for sym in root_syms}
+    queue: deque[str] = deque(root_syms)
+    visited: set[str] = set(root_syms)
 
     while queue:
         cur = queue.popleft()
@@ -184,6 +192,12 @@ def missing_symbols(example: ExampleEntry, summary: ConfigSummary) -> list[str]:
     return missing
 
 
-def compute_dependency_overrides(example: ExampleEntry) -> dict[str, str]:
+def compute_dependency_overrides(example: ExampleEntry, platform: str | None = None) -> dict[str, str]:
     """Return symbol->'y' override dict for StudioSession (direct roots auto-select transitive deps)."""
-    return {sym: "y" for sym in example.required_symbols}
+    syms = example.symbols_for_platform(platform)
+    overrides: dict[str, str] = {}
+    if any(s.startswith("CLA_MOD_") for s in syms):
+        overrides["ENABLE_CLA"] = "y"
+    for sym in syms:
+        overrides[sym] = "y"
+    return overrides

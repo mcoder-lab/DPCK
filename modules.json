@@ -2,12 +2,12 @@
   "schema_version": 1,
   "generated_by": "tools/meta/sync_modules.py",
   "summary": {
-    "total": 121,
-    "L1": 24,
+    "total": 125,
+    "L1": 25,
     "L2": 58,
-    "L3": 37,
-    "CLA": 2,
-    "f64_mirrored": 78,
+    "L3": 39,
+    "CLA": 3,
+    "f64_mirrored": 79,
     "fixed_point": 3
   },
   "modules": [
@@ -54,6 +54,22 @@
       "kconfig_file": "src/L1/dsp/Kconfig",
       "brief": "最多 32 抽头的固定尺寸 FIR。",
       "selects": []
+    },
+    {
+      "symbol": "MOD_GLITCH_MAVG",
+      "layer": "L1",
+      "category": "dsp",
+      "dtype": "f32+f64",
+      "header": "L1/dsp/dpc_glitch_mavg_f32.h",
+      "header_f64": "L1/dsp/dpc_glitch_mavg_f64.h",
+      "source": "src/L1/dsp/dpc_glitch_mavg_f32.c",
+      "source_f64": "src/L1/dsp/dpc_glitch_mavg_f64.c",
+      "header_only": false,
+      "kconfig_file": "src/L1/dsp/Kconfig",
+      "brief": "单精度三点中值抗毛刺与定长无漂移均值复合滤波器（支持 CLA）。",
+      "selects": [
+        "MOD_BASIC"
+      ]
     },
     {
       "symbol": "MOD_GOERTZEL",
@@ -1295,6 +1311,22 @@
       ]
     },
     {
+      "symbol": "MOD_DIAG_MAILBOX",
+      "layer": "L3",
+      "category": "app/common",
+      "dtype": "f32",
+      "header": "L3/app/common/dpc_diag_mailbox_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/common/dpc_diag_mailbox_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/common/Kconfig",
+      "brief": "跨平台零停机内存诊断邮箱与故障前黑匣子录波控制模块（支持 XDS ERTM / SWD / J-Link RTT 后台直读）。",
+      "selects": [
+        "MOD_SCOPE"
+      ]
+    },
+    {
       "symbol": "MOD_FSM",
       "layer": "L3",
       "category": "app/common",
@@ -1671,6 +1703,25 @@
       ]
     },
     {
+      "symbol": "APP_BUCK_CVCC",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "f32",
+      "header": "L3/app/power/dcdc/dpc_buck_cvcc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_buck_cvcc_f32.c",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "多相交错并联 CV/CC 可编程同步 Buck 直流源（双外环迟滞仲裁、跟踪抗饱和与预偏置防倒灌，支持 CLA1）。",
+      "selects": [
+        "MOD_BASIC",
+        "MOD_FAULT",
+        "MOD_PI",
+        "MOD_RAMP"
+      ]
+    },
+    {
       "symbol": "APP_BUCK_IL",
       "layer": "L3",
       "category": "app/power/dcdc",
@@ -1962,6 +2013,20 @@
       "header_only": false,
       "kconfig_file": "src/L3/app/motor/foc/Kconfig",
       "brief": "供 CLA 任务链接的 FOC 电流环入口。",
+      "selects": []
+    },
+    {
+      "symbol": "CLA_MOD_BUCK_CVCC",
+      "layer": "L3",
+      "category": "app/power/dcdc",
+      "dtype": "cla_f32",
+      "header": "L3/app/power/dcdc/dpc_cla_buck_cvcc_f32.h",
+      "header_f64": null,
+      "source": "src/L3/app/power/dcdc/dpc_cla_buck_cvcc_f32.cla",
+      "source_f64": null,
+      "header_only": false,
+      "kconfig_file": "src/L3/app/power/dcdc/Kconfig",
+      "brief": "供 TI C28x CLA1 任务链接的多相 CV/CC 可编程同步 Buck 快环入口。",
       "selects": []
     }
   ]

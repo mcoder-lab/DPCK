@@ -65,6 +65,9 @@
 #if DPC_CFG_MOD_KALMAN1
 #include "L1/dsp/dpc_kalman1_f32.h"
 #endif
+#if DPC_CFG_MOD_GLITCH_MAVG
+#include "L1/dsp/dpc_glitch_mavg_f32.h"
+#endif
 #if DPC_CFG_MOD_LPF1
 #include "L1/dsp/dpc_lpf1_f32.h"
 #endif
@@ -258,7 +261,7 @@
     DPC_CFG_MOD_TRIG || DPC_CFG_MOD_INTERP1D || DPC_CFG_MOD_LPF1 || \
     DPC_CFG_MOD_HPF1 || DPC_CFG_MOD_MAVG || DPC_CFG_MOD_INTEGRATOR || DPC_CFG_MOD_MEDIAN || \
     DPC_CFG_MOD_DIFF || DPC_CFG_MOD_GOERTZEL || DPC_CFG_MOD_SYMCOMP || DPC_CFG_MOD_FIR || \
-    DPC_CFG_MOD_SDFT || DPC_CFG_MOD_KALMAN1 || \
+    DPC_CFG_MOD_SDFT || DPC_CFG_MOD_KALMAN1 || DPC_CFG_MOD_GLITCH_MAVG || \
     DPC_CFG_MOD_BIQUAD || DPC_CFG_MOD_TRANSFORM || DPC_CFG_MOD_PI || DPC_CFG_MOD_RAMP || \
     DPC_CFG_MOD_ADC_CAL || DPC_CFG_MOD_RMS || DPC_CFG_MOD_POWER || DPC_CFG_MOD_INTERLEAVE || \
     DPC_CFG_MOD_PHASE_SHIFT_EPS || DPC_CFG_MOD_PID || DPC_CFG_MOD_GAINSCHED || \
@@ -528,6 +531,20 @@ static int dpc_probe_mod_kalman1(void)
         return 1;
     }
     return dpc_probe_near(result, 1.0f, 0.0001f);
+}
+#endif
+#if DPC_CFG_MOD_GLITCH_MAVG
+static int dpc_probe_mod_glitch_mavg(void)
+{
+    dpc_glitch_mavg_f32_t filter;
+    dpc_f32_t             result = 0.0f;
+    if ((dpc_glitch_mavg_init_f32(&filter, 4u) != DPC_OK) ||
+        (dpc_glitch_mavg_run_f32(&filter, 10.0f, &result) != DPC_OK) ||
+        (dpc_glitch_mavg_run_f32(&filter, 100.0f, &result) != DPC_OK))
+    {
+        return 1;
+    }
+    return dpc_probe_near(result, 10.0f, 0.0001f);
 }
 #endif
 
@@ -1330,6 +1347,9 @@ static const dpc_module_test_t dpc_module_tests[] =
 #endif
 #if DPC_CFG_MOD_SVPWM_Q15
     {"MOD_SVPWM_Q15", dpc_probe_mod_svpwm_q15},
+#endif
+#if DPC_CFG_MOD_GLITCH_MAVG
+    {"MOD_GLITCH_MAVG", dpc_probe_mod_glitch_mavg},
 #endif
 };
 

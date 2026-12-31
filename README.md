@@ -24,14 +24,14 @@ From buck converters and grid inverters to PMSM drives, control systems share co
 
 **DPCK lets you test and ship the same C99 control code.** Your application supplies samples and schedules each step. The controller keeps its state in caller-owned memory and returns commands for your drivers. Select a single PI loop or a complete application with Kconfig, then build for **TI C2000, STM32 Cortex-M, Zynq-7000 or a PC**.
 
-**DPCK 2.0** · [121 modules](docs/manual/02_modules_catalog.md) · [42 examples](examples/catalog.json) · [Virtual power lab](#virtual-power-lab) · [Numerical results](#numerical-results) · [Quick start](#quick-start)
+**DPCK 2.1.0** · [125 modules](docs/manual/02_modules_catalog.md) · [43 examples](examples/catalog.json) · [Virtual power lab](#virtual-power-lab) · [Numerical results](#numerical-results) · [Quick start](#quick-start)
 
 | Capability | DPCK | Vendor SDKs · [TI](https://www.ti.com/tool/C2000WARE-DIGITALPOWER-SDK) / [ST](https://www.st.com/en/embedded-software/x-cube-mcsdk.html) / [NXP](https://mcuxpresso.nxp.com/mcuxsdk/latest/introduction/README.html) | DSP library · [CMSIS-DSP](https://github.com/ARM-software/CMSIS-DSP) |
 |---|---|---|---|
 | **Portability** | One C99 controller across MCUs, DSPs, SoCs and host simulation | Device drivers and board examples for each family | Kernels optimized for Arm Cortex-M and Cortex-A |
-| **Coverage** | 20 power and energy applications, 8 motor and servo applications, 82 L1/L2 blocks | TI digital power, STM32 motor control and NXP board support | Filtering, transforms, statistics and vector math |
+| **Coverage** | 21 power and energy applications, 8 motor and servo applications, 83 L1/L2 blocks | TI digital power, STM32 motor control and NXP board support | Filtering, transforms, statistics and vector math |
 | **Real-time use** | Caller-owned state, no heap in the loop, separate initialization and step calls | Peripheral setup, interrupts and board integration | State and buffers depend on the function |
-| **Precision** | f32, 78 modules with f64 variants, Q15/Q31 kernels, POLY and TMU0 | Device-specific math libraries and accelerators | Floating-point and fixed-point kernels |
+| **Precision** | f32, 79 modules with f64 variants, Q15/Q31 kernels, POLY and TMU0 | Device-specific math libraries and accelerators | Floating-point and fixed-point kernels |
 | **Workflow** | Studio → dependency selection → CCS, Vitis, STM32 or CMake | TI powerSUITE, ST Motor Control Workbench and vendor IDEs | Link selected routines into your build |
 
 ---
@@ -47,18 +47,18 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
   </picture>
 </p>
 
-**Four new power applications in 2.0** cover synchronous Boost, full-bridge LLC, bidirectional CLLC and a three-phase active front end (AFE). The 121 selectable modules comprise 24 in L1, 58 in L2, 37 in L3 and two CLA1 kernels.
+**New in 2.1.0**: multi-phase programmable CV/CC interleaved synchronous Buck (`APP_BUCK_CVCC` & `CLA_MOD_BUCK_CVCC`), drift-free 3-point median + moving average filter (`MOD_GLITCH_MAVG`), non-intrusive zero-halt diagnostic mailbox (`MOD_DIAG_MAILBOX`), and a self-contained F28377S 50 kHz CLA1 reference board project. The 125 selectable modules comprise 25 in L1, 58 in L2, 39 in L3 and three CLA1 kernels.
 
 <details>
-<summary><strong>Explore all 121 Kconfig-selectable modules (L1 – L3 &amp; CLA1)</strong></summary>
+<summary><strong>Explore all 125 Kconfig-selectable modules (L1 – L3 &amp; CLA1)</strong></summary>
 
 | Layer | Directory | Modules & Highlights |
 |---|---|---|
 | **L0 Core & Port** | `include/L0/core/` · `port/` | Unified `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI, non-finite & denormal protection, RAMFUNC/FASTDATA macros, memory barriers, inline `POLY`/`TMU0`/`VFPv3` backends, version & Kconfig SHA-256 |
-| **L1 Math & DSP (24)** | `include/L1/{math,dsp}/` | Angle wrapping, inline `sincos`, fastmath, 1D/2D LUT, 3×3 matrix, Horner polynomials, Welford stats, Q15/Q31 fixed-point `dpc_qmath` · Clarke/Park, LPF1/HPF1, DF2T Biquad, FIR, moving average, median, diff, integrator, Goertzel, SDFT, symmetrical components, 1D Kalman |
+| **L1 Math & DSP (25)** | `include/L1/{math,dsp}/` | Angle wrapping, inline `sincos`, fastmath, 1D/2D LUT, 3×3 matrix, Horner polynomials, Welford stats, Q15/Q31 fixed-point `dpc_qmath` · Clarke/Park, LPF1/HPF1, DF2T Biquad, FIR, moving average, **glitch-rejecting median+mavg**, median, diff, integrator, Goertzel, SDFT, symmetrical components, 1D Kalman |
 | **L2 Control & PE (58)** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch (all with bumpless online `update_cfg`) / Repetitive / ADRC / SMC / Deadbeat / FF / GainSched / Ramp / S-Curve / SoftStart / SineGen · SRF/SOGI/DSOGI/DDSRF-PLL, SOGI-FLL, ATO, SMO, Flux, EKF, Luenberger, DOB, FRA, RelayTune · SVPWM/Q15, SPWM, DPWM, THI, Overmod, Deadtime Comp, SPS/EPS, PFM, Interleave, Burst, MinPulse, Dither · ADC Cal, RMS, Power, Energy, THD, NTC, ZCD, I²t, Derate, Plausibility, Threshold, Fault Latch |
-| **L3 Frameworks & Apps (37)** | `include/L3/app/` | **Common (6)** FSM, RateDiv, ParamShadow, Seq, Scope, AppCommon · **DC-DC (10)** Buck, Sync Boost, Interleaved Buck, FSBB, PSFB, DAB-SPS, DAB-EPS, Half-Bridge LLC, **Full-Bridge LLC (PFM+PSM+HB+SR)**, **Bidir CLLC (Dead-Dwell)** · **PFC / Rectifier (4)** Boost, Totem-Pole, 3-Level Vienna, **3-Ph Bidir AFE (SVPWM Regen)** · **DC-AC (3)** 1-Ph Inverter, 3-Ph Grid-Tie, Grid-Forming VSG PCS · **Energy (3)** MPPT, Battery Charger, Bidir DC-DC · **Motor & Servo (8+3)** Encoder/Hall/SMO/MTPA+FW/HFI FOC, 3-Loop Position Servo, 6-Step BLDC, Parameter ID, FOC Current Loop, Enc/Hall Sensors |
-| **TI CLA1 Kernels (2)** | `include/L2/` · `include/L3/` | C28x CLA1 coprocessor kernels `CLA_MOD_PI` (`dpc_cla_pi_run_f32`) & `CLA_MOD_FOC_CURRENT` (`dpc_cla_foc_current_run_f32`) |
+| **L3 Frameworks & Apps (39)** | `include/L3/app/` | **Common (7)** FSM, RateDiv, ParamShadow, Seq, Scope, **DiagMailbox**, AppCommon · **DC-DC (11)** Buck, Sync Boost, Interleaved Buck, **Programmable Multi-Phase CV/CC Buck**, FSBB, PSFB, DAB-SPS, DAB-EPS, Half-Bridge LLC, **Full-Bridge LLC (PFM+PSM+HB+SR)**, **Bidir CLLC (Dead-Dwell)** · **PFC / Rectifier (4)** Boost, Totem-Pole, 3-Level Vienna, **3-Ph Bidir AFE (SVPWM Regen)** · **DC-AC (3)** 1-Ph Inverter, 3-Ph Grid-Tie, Grid-Forming VSG PCS · **Energy (3)** MPPT, Battery Charger, Bidir DC-DC · **Motor & Servo (8+3)** Encoder/Hall/SMO/MTPA+FW/HFI FOC, 3-Loop Position Servo, 6-Step BLDC, Parameter ID, FOC Current Loop, Enc/Hall Sensors |
+| **TI CLA1 Kernels (3)** | `include/L2/` · `include/L3/` | C28x CLA1 coprocessor kernels `CLA_MOD_PI`, `CLA_MOD_FOC_CURRENT` & `CLA_MOD_BUCK_CVCC` |
 
 </details>
 
@@ -66,7 +66,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
 
 ## Visual Configuration & Turnkey Export (`DPCK Studio`)
 
-**DPCK Studio 2.0** combines example selection, Kconfig, build verification and project export. Choose a target, inspect the L3 → L2 → L1 dependency tree, then start with the example defaults or add missing modules to your current selection. The F28377S filter shows 34 entries, including the full-bridge LLC project below.
+**DPCK Studio 2.1** combines example selection, Kconfig, build verification and project export. Choose a target, inspect the L3 → L2 → L1 dependency tree, then start with the example defaults or add missing modules to your current selection. The F28377S filter shows 35 entries, including the 3-phase CV/CC Buck and full-bridge LLC projects.
 
 <p align="center">
   <picture>
@@ -90,7 +90,7 @@ DPCK enforces a strict unidirectional **L3 → L2 → L1 → L0** dependency hie
   </tr>
 </table>
 
-Eight board examples cover F28377S and Zynq-7000. When updating an existing Studio project, the updater preserves application code under `src/` and refreshes the library and build lists. [Configuration and integration](docs/manual/03_configuration_and_integration.md) · [Examples and debug tools](docs/manual/05_examples_and_debug_tools.md)
+Nine board examples cover F28377S and Zynq-7000. When updating an existing Studio project, the updater preserves application code under `src/` and refreshes the library and build lists. [Configuration and integration](docs/manual/03_configuration_and_integration.md) · [Examples and debug tools](docs/manual/05_examples_and_debug_tools.md)
 
 <details>
 <summary><strong>Browse runnable power, motor and scheduling examples</strong></summary>
@@ -180,7 +180,7 @@ The full host configuration runs **17,059,210 checks per precision** in `f32` an
 
 ### 1. Launch DPCK Studio
 
-Use the **2.0.0** source tree for Studio, the labs and the examples. For a packaged release, choose `dpck-v2.0.0-src.zip` from [Releases](https://github.com/mcoder-lab/DPCK/releases). The four platform ZIPs are for firmware integration. If you have the source, skip the first two commands. To upgrade from 1.x, replace M1/M2/M3 presets and review [Hall mapping, fault and PWM changes](CHANGELOG.md).
+Use the **2.1.0** source tree for Studio, the labs and the examples. For a packaged release, choose `dpck-v2.1.0-src.zip` from [Releases](https://github.com/mcoder-lab/DPCK/releases). The four platform ZIPs are for firmware integration. If you have the source, skip the first two commands. To upgrade from 1.x, replace M1/M2/M3 presets and review [Hall mapping, fault and PWM changes](CHANGELOG.md).
 
 Use Python 3.10+ and Tk. The labs also need CMake 3.20+ and a native C compiler. With MSVC use Developer PowerShell.
 

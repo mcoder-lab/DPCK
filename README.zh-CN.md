@@ -24,14 +24,14 @@
 
 **DPCK 让仿真与固件共用同一套 C99 控制代码。** 应用负责采样和调度，控制器在调用方提供的内存中更新状态，输出占空比等控制指令。通过 Kconfig 可单独选用一个 PI，也可配置整套闭环，目标覆盖 **TI C2000、STM32 Cortex-M、Zynq-7000 和 PC**。
 
-**DPCK 2.0** · [121 个模块](docs/manual/02_modules_catalog.md) · [42 个示例](examples/catalog.json) · [虚拟电源实验室](#虚拟电源实验室) · [数值验证](#数值验证) · [快速开始](#快速开始)
+**DPCK 2.1.0** · [125 个模块](docs/manual/02_modules_catalog.md) · [43 个示例](examples/catalog.json) · [虚拟电源实验室](#虚拟电源实验室) · [数值验证](#数值验证) · [快速开始](#快速开始)
 
 | 维度 | DPCK | 芯片厂商 SDK · [TI](https://www.ti.com/tool/C2000WARE-DIGITALPOWER-SDK) / [ST](https://www.st.com/en/embedded-software/x-cube-mcsdk.html) / [NXP](https://mcuxpresso.nxp.com/mcuxsdk/latest/introduction/README.html) | 通用 DSP 库 · [CMSIS-DSP](https://github.com/ARM-software/CMSIS-DSP) |
 |---|---|---|---|
 | **可移植性** | 同一份 C99 控制代码跨 MCU、DSP、SoC 与 PC 仿真 | 按芯片系列提供外设驱动和板级示例 | 针对 Arm Cortex-M 和 Cortex-A 优化的算子 |
-| **应用覆盖** | 20 个电源与储能应用、8 个电机与伺服应用、82 个 L1/L2 模块 | 如 TI 数字电源、STM32 电机控制和 NXP 板级支持 | 滤波、变换、统计和向量运算 |
+| **应用覆盖** | 21 个电源与储能应用、8 个电机与伺服应用、83 个 L1/L2 模块 | 如 TI 数字电源、STM32 电机控制和 NXP 板级支持 | 滤波、变换、统计和向量运算 |
 | **实时内存** | 调用方持有状态，控制环不分配堆内存，初始化与逐拍计算分离 | 外设配置、中断和板级集成 | 状态与缓冲区要求随函数而定 |
-| **数值精度** | f32、78 个模块提供 f64 版本，支持 Q15/Q31、POLY 和 TMU0 | 针对芯片提供数学库与硬件加速 | 浮点和定点算子 |
+| **数值精度** | f32、79 个模块提供 f64 版本，支持 Q15/Q31、POLY 和 TMU0 | 针对芯片提供数学库与硬件加速 | 浮点和定点算子 |
 | **工程导出** | Studio 解析依赖，导出 CCS、Vitis、STM32 或 CMake 工程 | TI powerSUITE、ST Motor Control Workbench 和厂商 IDE | 按需将函数库链接到工程中 |
 
 ---
@@ -47,18 +47,18 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
   </picture>
 </p>
 
-**2.0 新增四种电源应用**，包括同步 Boost、全桥 LLC、双向 CLLC 和三相有源整流器（AFE）。121 个可裁剪模块中，L1 有 24 个，L2 有 58 个，L3 有 37 个，另有 2 个 CLA1 内核。
+**2.1.0 新增**多相可编程 CV/CC 同步 Buck 直流源（`APP_BUCK_CVCC` 与 `CLA_MOD_BUCK_CVCC`）、抗毛刺无漂移均值滤波（`MOD_GLITCH_MAVG`）、零停机诊断邮箱（`MOD_DIAG_MAILBOX`）以及内聚硅片级驱动的 F28377S 50 kHz CLA1 真机实战工程。125 个可裁剪模块中，L1 有 25 个，L2 有 58 个，L3 有 39 个，另有 3 个 CLA1 内核。
 
 <details>
-<summary><strong>展开查看全部 121 个可裁剪模块（L1 – L3 &amp; CLA1）</strong></summary>
+<summary><strong>展开查看全部 125 个可裁剪模块（L1 – L3 &amp; CLA1）</strong></summary>
 
 | 层级 | 目录 | 模块与亮点 |
 |---|---|---|
 | **L0 核心与移植** | `include/L0/core/` · `port/` | 统一 `dpc_f32_t` / `dpc_f64_t` / `dpc_q15_t` / `dpc_q31_t` ABI、非有限值与次正规数保护、RAMFUNC/FASTDATA 段宏、内存屏障、内联 `POLY`/`TMU0`/`VFPv3` 数学后端、版本号与配置 SHA-256 |
-| **L1 数学与 DSP（24）** | `include/L1/{math,dsp}/` | 角度回绕、内联 `sincos`、快速数学、1D/2D 查表、3×3 矩阵、Horner 多项式、Welford 统计、零浮点 Q15/Q31 `dpc_qmath` · Clarke/Park、LPF1/HPF1、DF2T Biquad、FIR、滑动平均、中值、微分、积分、Goertzel、SDFT、对称分量、一维卡尔曼 |
+| **L1 数学与 DSP（25）** | `include/L1/{math,dsp}/` | 角度回绕、内联 `sincos`、快速数学、1D/2D 查表、3×3 矩阵、Horner 多项式、Welford 统计、零浮点 Q15/Q31 `dpc_qmath` · Clarke/Park、LPF1/HPF1、DF2T Biquad、FIR、滑动平均、**三点中值抗毛刺无漂移均值**、中值、微分、积分、Goertzel、SDFT、对称分量、一维卡尔曼 |
 | **L2 控制与电力电子（58）** | `include/L2/{ctrl,pe}/` | PI / PI-Q31 / 2DOF PID / 2P2Z / 3P3Z / PR / Notch（均支持无扰在线改参 `update_cfg`）/ 重复 / ADRC / SMC / 无差拍 / 前馈 / 增益调度 / 斜坡 / S 曲线 / 软启动 / 正弦发生 · SRF/SOGI/DSOGI/DDSRF-PLL、SOGI-FLL、ATO、SMO、磁链、EKF、Luenberger、DOB、FRA、继电自整定 · SVPWM/Q15、SPWM、DPWM、THI、过调制、死区补偿、SPS/EPS、PFM、交错、Burst、最小脉宽、抖频 · ADC 标定、RMS、功率、电能、THD、NTC、过零、I²t、降额、合理性校验、阈值与故障锁存 |
-| **L3 框架与应用（37）** | `include/L3/app/` | **公共框架（6）** FSM、RateDiv、ParamShadow、Seq、Scope、AppCommon · **DC-DC（10）** Buck、同步 Boost、交错 Buck、FSBB、PSFB、DAB-SPS、DAB-EPS、半桥 LLC、**全桥 LLC（PFM+PSM+半桥切模+SR）**、**双向 CLLC（换向消磁）** · **PFC / 整流（4）** Boost、图腾柱、三电平 Vienna、**三相双向 AFE（SVPWM 四象限回馈）** · **DC-AC（3）** 单相逆变、三相并网、构网型 VSG PCS · **新能源（3）** MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）** 编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
-| **TI CLA1 实时核（2）** | `include/L2/` · `include/L3/` | C28x CLA1 协处理器内核包含 `CLA_MOD_PI`（`dpc_cla_pi_run_f32`）与 `CLA_MOD_FOC_CURRENT`（`dpc_cla_foc_current_run_f32`） |
+| **L3 框架与应用（39）** | `include/L3/app/` | **公共框架（7）** FSM、RateDiv、ParamShadow、Seq、Scope、**DiagMailbox 零停机诊断**、AppCommon · **DC-DC（11）** Buck、同步 Boost、交错 Buck、**多相可编程 CV/CC 同步 Buck**、FSBB、PSFB、DAB-SPS、DAB-EPS、半桥 LLC、**全桥 LLC（PFM+PSM+半桥切模+SR）**、**双向 CLLC（换向消磁）** · **PFC / 整流（4）** Boost、图腾柱、三电平 Vienna、**三相双向 AFE（SVPWM 四象限回馈）** · **DC-AC（3）** 单相逆变、三相并网、构网型 VSG PCS · **新能源（3）** MPPT、电池充电器、双向 DC-DC · **电机与伺服（8+3）** 编码器/霍尔/SMO/MTPA+弱磁/HFI FOC、三环位置伺服、六步 BLDC、参数自辨识、FOC 电流环与编码器/霍尔传感 |
+| **TI CLA1 实时核（3）** | `include/L2/` · `include/L3/` | C28x CLA1 协处理器内核包含 `CLA_MOD_PI`、`CLA_MOD_FOC_CURRENT` 与 `CLA_MOD_BUCK_CVCC` |
 
 </details>
 
@@ -66,7 +66,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
 
 ## 可视化配置与一键工程导出（`DPCK Studio`）
 
-**DPCK Studio 2.0** 集成示例选择、Kconfig 裁剪、编译验证和工程导出。选择平台后，先查看 L3 → L2 → L1 依赖树，再决定按示例重新配置，还是保留已有模块并补齐依赖。选择 F28377S 后会显示 34 个示例，下面是全桥 LLC 工程。
+**DPCK Studio 2.1** 集成示例选择、Kconfig 裁剪、编译验证和工程导出。选择平台后，先查看 L3 → L2 → L1 依赖树，再决定按示例重新配置，还是保留已有模块并补齐依赖。选择 F28377S 后会显示 35 个示例，下面是全桥 LLC 工程。
 
 <p align="center">
   <picture>
@@ -90,7 +90,7 @@ DPCK 严格遵循 **L3 → L2 → L1 → L0** 单向依赖约束（由 CI 中的
   </tr>
 </table>
 
-已有 8 套板级示例面向 F28377S 和 Zynq-7000。更新已有 Studio 工程时，可保留 `src/` 下的应用代码，更新算法库和构建清单。[配置与集成](docs/manual/03_configuration_and_integration.md) · [示例与调试工具](docs/manual/05_examples_and_debug_tools.md)
+已有 9 套板级示例面向 F28377S 和 Zynq-7000。更新已有 Studio 工程时，可保留 `src/` 下的应用代码，更新算法库和构建清单。[配置与集成](docs/manual/03_configuration_and_integration.md) · [示例与调试工具](docs/manual/05_examples_and_debug_tools.md)
 
 <details>
 <summary><strong>查看电源、电机与实时调度的主机示例</strong></summary>
@@ -180,7 +180,7 @@ Buck 实验室从 96 套候选参数中筛出 9 套通过阶跃测试的方案�
 
 ### 1. 启动 DPCK Studio
 
-Studio、实验室和示例都在 **2.0.0** 完整源码中。从[发布页](https://github.com/mcoder-lab/DPCK/releases)下载时请选择 `dpck-v2.0.0-src.zip`，四个平台包用于固件集成。已有源码时可跳过前两行。从 1.x 升级时请替换 M1/M2/M3 旧预设，查看[霍尔映射、故障位与 PWM 许可变更](CHANGELOG.md)。
+Studio、实验室和示例都在 **2.1.0** 完整源码中。从[发布页](https://github.com/mcoder-lab/DPCK/releases)下载时请选择 `dpck-v2.1.0-src.zip`，四个平台包用于固件集成。已有源码时可跳过前两行。从 1.x 升级时请替换 M1/M2/M3 旧预设，查看[霍尔映射、故障位与 PWM 许可变更](CHANGELOG.md)。
 
 准备 Python 3.10+ 和 Tk。运行仿真还需要 CMake 3.20+ 和本机 C 编译器，使用 MSVC 时请打开开发者 PowerShell。
 

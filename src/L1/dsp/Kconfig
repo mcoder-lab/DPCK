@@ -70,4 +70,11 @@ config MOD_KALMAN1
     help
       标量预测和更新，CPU 低频边界内执行。
 
+config MOD_GLITCH_MAVG
+    bool "三点中值抗毛刺与定长无漂移均值滤波（Glitch MAVG）"
+    select MOD_BASIC
+    help
+      前端以最近三拍中值限幅剔除单点开关毛刺，后端对最多 32 点固定窗口直接求和取均值，
+      消除递推滑窗累加器的长期浮点舍入漂移，支持 CPU 与 CLA1 内联热路径。
+
 endmenu

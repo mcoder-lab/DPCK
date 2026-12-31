@@ -1,4 +1,4 @@
-# DPCK — Digital Power Conversion Kit (v2.0.0)
+# DPCK — Digital Power Conversion Kit (v2.1.0)
 
 <p align="center">
   <img alt="DPCK — Digital Power Conversion Kit" src="assets/banner-light.svg" width="100%">

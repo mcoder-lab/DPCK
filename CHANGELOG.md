@@ -6,6 +6,16 @@
 
 ## [未发布]
 
+## [2.1.0] - 2026-12-31
+
+### 新增（Added）
+
+- **L1 抗开关毛刺无漂移均值滤波（`MOD_GLITCH_MAVG`）**：新增 `dpc_glitch_mavg_f32`（及自动镜像 `dpc_glitch_mavg_f64`），级联三点中值剔除单拍功率换流毛刺与定长展开无累积漂移均值滤波，零动态内存分配且同时兼容 CPU 与 CLA1 内联快环。
+- **L3 多相交错可编程 CV/CC 同步 Buck 直流源（`APP_BUCK_CVCC` 与 `CLA_MOD_BUCK_CVCC`）**：支持 1–4 相交错并联，内置恒压/恒流双外环主模式优先迟滞仲裁、未选中环路反向跟踪抗饱和（CV↔CC 切换零超调）、三次 S 曲线无除法软启动以及实测输出电压预偏置防倒灌播种，并提供独立 CLA1 编译单元。
+- **L3 跨平台零停机诊断与故障黑匣子邮箱（`MOD_DIAG_MAILBOX`）**：采用全 32 位定宽成员（兼容 C28x 16 位字寻址与 ARM/Host 32 位寻址）、双序号无锁提交、内存屏障与 32 位 FNV-1a 校验和，支持 XDS ERTM / SWD / RTT 无侵入后台直读、快环 WCET 统计、首次故障现场锁存以及驱动 `MOD_SCOPE` 自动冻结故障前预触发波形。
+- **F28377S 三相交错可编程 CV/CC 同步 Buck 真机实战工程（`examples/board_f28377s_buck_cvcc/`）**：示例内自包含模块化 F2837xS 硅片级外设驱动（`bsp/` 与 `cmd/`：200 MHz 双次锁相时钟、0°/120°/240° 精确锁相零毛刺 ePWM、OTP 修调装载混合 16/12-bit ADC、CMPSS 数字多数表决异步 OST 硬封波、CPU↔CLA1 双序号无锁通信），支持裸核心板安全禁波 50 kHz CLA1 时序自检、功率板闭环运行与主机 RL+C 闭环自检三模式，并接入 `DPCK Studio` 一键导出与 `cl2000` 隔离编译链接验证。
+- **DPCK Studio 开箱即用启动器与 Windows 离线绿色版（`DPCK_Studio.bat` / `dpck-v2.1.0-studio-win64.zip`）**：`DPCK_Studio.bat` 升级为四级智能自举（自动过滤 Windows Store 假别名、无 Python 时免管理员权限通过 `uv` 在 `.dpck_env/` 内拉取独立 Python 3.11 并自动安装 `kconfiglib` + `numpy`，内置官方源/清华/阿里云镜像兜底）；新增 `tools/release/build_studio_win.py` 与 Release CI 打包流水线，发版自动产出解压即用的 Windows 离线绿色版 `DPCK_Studio.exe`（支持冻结态 `ROOT` 解析与 `--run-kconfig` 内置 `guiconfig` 调度）。
+
 ## [2.0.0] - 2026-12-30
 
 ### Highlights

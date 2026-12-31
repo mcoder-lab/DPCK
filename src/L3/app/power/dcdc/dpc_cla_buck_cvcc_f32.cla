@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * @file    dpc_cla_buck_cvcc_f32.cla
+ * @brief   CLA1 编译单元：封装多相 CV/CC 可编程同步 Buck 内联快环。
+ */
+#include "L3/app/power/dcdc/dpc_cla_buck_cvcc_f32.h"
+
+#if !DPC_TARGET_CLA
+#error "Compile this translation unit with CLA1"
+#endif
+
+void dpc_cla_buck_cvcc_fast_step_f32(dpc_buck_cvcc_f32_t *psu, const dpc_buck_cvcc_in_f32_t *in,
+                                     dpc_f32_t vout_feedback, dpc_buck_cvcc_out_f32_t *out)
+{
+    dpc_buck_cvcc_fast_step_with_vout_f32(psu, in, vout_feedback, out);
+}

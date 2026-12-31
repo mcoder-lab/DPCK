@@ -128,7 +128,7 @@ def check_examples_catalog(errors: list[str], known_symbols: set[str]) -> int:
         if entry.host_source:
             if not (ROOT / entry.host_source / "main.c").is_file():
                 errors.append(f"examples/catalog.json '{entry.id}': missing {entry.host_source}/main.c")
-        for sym in entry.required_symbols:
+        for sym in entry.required_symbols + entry.cla_symbols:
             if sym not in known_symbols:
                 errors.append(f"examples/catalog.json '{entry.id}': unknown required symbol '{sym}'")
 
