@@ -56,6 +56,13 @@ def _print_catalog_line(line: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
     raw_args = sys.argv[1:] if argv is None else argv
     if raw_args and raw_args[0] == "--run-kconfig":
         from dpck_tools.studio.session import load_dpc_kconfig_module
