@@ -94,6 +94,21 @@ class StudioBootstrapTests(unittest.TestCase):
         for mod in ("kconfiglib", "guiconfig", "numpy", "tkinter"):
             self.assertIn(mod, build_studio_win.HIDDEN_IMPORTS)
 
+        with tempfile.TemporaryDirectory(prefix="dpck-pyinst-mock-") as tmp:
+            work_dir = Path(tmp) / "nested" / "pyinstaller"
+
+            def fake_run(cmd, *, cwd=None, env=None):
+                self.assertIn("PYTHONPATH", env or {})
+                out = work_dir / "dist" / "DPCK_Studio"
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "DPCK_Studio.exe").write_bytes(b"MZ")
+                return ""
+
+            with patch.object(build_studio_win, "_run", side_effect=fake_run):
+                dist_dir = build_studio_win._build_pyinstaller_onedir(work_dir)
+                self.assertTrue((work_dir / "dpck_studio_entry.py").is_file())
+                self.assertTrue((dist_dir / "DPCK_Studio.exe").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
