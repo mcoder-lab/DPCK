@@ -15,7 +15,31 @@ import sys
 import tempfile
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
+def resolve_repo_root() -> Path:
+    """Locate the DPCK repository root in both source-tree and PyInstaller frozen modes."""
+    env_root = os.environ.get("DPCK_ROOT")
+    if env_root:
+        cand = Path(env_root).resolve()
+        if (cand / "modules.json").is_file():
+            return cand
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        for cand in (exe_dir, exe_dir.parent):
+            if (cand / "modules.json").is_file():
+                return cand
+        return exe_dir
+    return Path(__file__).resolve().parents[3]
+
+
+def kconfig_command(*args: str | Path) -> list[str]:
+    """Build the subprocess command to invoke dpc_kconfig in source or frozen mode."""
+    str_args = [str(a) for a in args]
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-kconfig", *str_args]
+    return [sys.executable, "-B", str(KCONFIG_SCRIPT), *str_args]
+
+
+ROOT = resolve_repo_root()
 KCONFIG_SCRIPT = ROOT / "tools" / "kconfig" / "dpc_kconfig.py"
 MODULES_JSON = ROOT / "modules.json"
 CONFIGS_DIR = ROOT / "configs"
@@ -406,6 +430,10 @@ class StudioSession:
         cli = load_dpc_kconfig_module()
         kconf = cli.new_config()
         kconf.load_config(str(self.dotconfig))
+        if any(k.startswith("CLA_MOD_") and v == "y" for k, v in overrides.items()):
+            cla_gate = kconf.syms.get("ENABLE_CLA")
+            if cla_gate is not None:
+                cla_gate.set_value("y")
         for sym_name, val in overrides.items():
             sym = kconf.syms.get(sym_name)
             if sym is None:
@@ -444,14 +472,7 @@ class StudioSession:
         """Launch kconfiglib guiconfig in an isolated subprocess and reload after exit."""
         if not self.dotconfig.is_file():
             raise FileNotFoundError("请先选择一个起步模板或配置文件")
-        cmd = [
-            sys.executable,
-            "-B",
-            str(KCONFIG_SCRIPT),
-            "guiconfig",
-            "-o",
-            str(self.work_dir),
-        ]
+        cmd = kconfig_command("guiconfig", "-o", self.work_dir)
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         creationflags = 0

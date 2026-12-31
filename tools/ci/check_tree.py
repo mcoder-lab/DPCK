@@ -60,7 +60,7 @@ def violations(path):
 
 
 def main():
-    roots = ("src", "include", "port", "test", "benchmark", "sim")
+    roots = ("src", "include", "port", "examples", "test", "benchmark", "sim")
     errors = [
         error
         for directory in roots

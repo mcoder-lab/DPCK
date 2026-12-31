@@ -619,7 +619,7 @@ def _resolve_export_example(
     if missing:
         if request.auto_enable_deps:
             log(f"自动补齐示例「{example.id}」所需 Kconfig 模块：{', '.join(missing)}")
-            summary = session.apply_symbol_overrides(compute_dependency_overrides(example))
+            summary = session.apply_symbol_overrides(compute_dependency_overrides(example, summary.platform))
         else:
             raise ValueError(
                 f"当前 Kconfig 配置缺少示例「{example.name}」所需的模块：{', '.join(missing)}。\n"
@@ -662,9 +662,19 @@ def _stage_example_sources(
     if example.board_source:
         bdir = (ROOT / example.board_source).resolve()
         _copy_in(ROOT / "examples" / "common" / "dpc_board_bsp.h")
+        allowed_exts = (".c", ".h", ".cla") if platform == "f2837xs" else (".c", ".h")
         for f in sorted(bdir.iterdir()):
-            if f.is_file() and f.suffix in (".c", ".h"):
+            if f.is_file() and f.suffix in allowed_exts:
                 _copy_in(f)
+        if platform == "f2837xs" and (bdir / "bsp").is_dir():
+            for f in sorted((bdir / "bsp").iterdir()):
+                if f.is_file() and f.suffix in (".c", ".h"):
+                    _copy_file(f, src_dir / "bsp" / f.name)
+                    rel_bsp = f"{rel_prefix}/bsp/{f.name}" if rel_prefix else f"bsp/{f.name}"
+                    if rel_bsp not in copied:
+                        copied.append(rel_bsp)
+            if (bdir / "bsp" / "README.md").is_file():
+                _copy_file(bdir / "bsp" / "README.md", stage_root / "BSP_README.md")
         if (bdir / "README.md").is_file():
             _copy_file(bdir / "README.md", stage_root / "EXAMPLE_README.md")
     elif platform == "host" and example.host_source:
@@ -761,14 +771,23 @@ def _export_ccs(
         stage = Path(tmp) / "proj"
         headers = _copy_dpck_subset(session, summary, stage / "dpck")
         _write_utf8(stage / ".settings" / "org.eclipse.core.resources.prefs", ECLIPSE_UTF8_PROJECT_PREFS)
-        _copy_file(CCS_CMD_TEMPLATE, stage / "cmd" / "dpck_f28377s_ram.cmd")
+        cmd_src = CCS_CMD_TEMPLATE
+        if has_starter and example is not None and example.board_source:
+            board_ram_cmd = ROOT / example.board_source / "cmd" / "dpck_f28377s_ram.cmd"
+            board_flash_cmd = ROOT / example.board_source / "cmd" / "dpck_f28377s_flash.cmd"
+            if board_ram_cmd.is_file():
+                cmd_src = board_ram_cmd
+            if board_flash_cmd.is_file():
+                _copy_file(board_flash_cmd, stage / "cmd_flash_reference" / "dpck_f28377s_flash.cmd")
+        _copy_file(cmd_src, stage / "cmd" / "dpck_f28377s_ram.cmd")
         _copy_file(CCS_CCXML_TEMPLATE, stage / "targetConfigs" / "TMS320F28377S.ccxml")
 
         starter_files: list[str] = []
         if has_starter:
             assert example is not None
             starter_files = _stage_example_sources(example, "f2837xs", stage / "src", stage)
-            if summary.enable_cla:
+            has_custom_cla = any(p.endswith(".cla") for p in starter_files)
+            if summary.enable_cla and not has_custom_cla:
                 _write_utf8(stage / "src" / "dpck_cla_shared.h", render_ccs_cla_shared_h(summary))
                 _write_utf8(stage / "src" / "dpck_cla_tasks.cla", render_ccs_cla_tasks_cla(summary))
 

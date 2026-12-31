@@ -57,6 +57,16 @@ def _print_catalog_line(line: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     raw_args = sys.argv[1:] if argv is None else argv
+    if raw_args and raw_args[0] == "--run-kconfig":
+        from dpck_tools.studio.session import load_dpc_kconfig_module
+
+        try:
+            load_dpc_kconfig_module().main(raw_args[1:])
+        except (OSError, ValueError) as exc:
+            print(f"DPCK config: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     parser = _build_parser()
     args = parser.parse_args(raw_args)
 

@@ -71,10 +71,11 @@ def render_ccs_projectspec(
 
     if include_starter:
         resolved_starter = list(starter_files) or ["src/main.c"]
+        has_custom_cla = any(rel.endswith(".cla") for rel in resolved_starter)
         for rel in resolved_starter:
             parent = Path(rel).parent.as_posix()
             lines.append(f'    <file action="copy" path="{rel}" targetDirectory="{parent}" />')
-        if enable_cla:
+        if enable_cla and not has_custom_cla:
             lines.append('    <file action="copy" path="src/dpck_cla_shared.h" targetDirectory="src" />')
             lines.append('    <file action="copy" path="src/dpck_cla_tasks.cla" targetDirectory="src" />')
 

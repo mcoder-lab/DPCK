@@ -18,6 +18,9 @@
 #if DPC_CFG_MOD_FIR
 #include "L1/dsp/dpc_fir_f64.h"
 #endif
+#if DPC_CFG_MOD_GLITCH_MAVG
+#include "L1/dsp/dpc_glitch_mavg_f64.h"
+#endif
 #if DPC_CFG_MOD_GOERTZEL
 #include "L1/dsp/dpc_goertzel_f64.h"
 #endif
@@ -253,6 +256,9 @@
 #endif
 #if DPC_CFG_MOD_FIR
 #include "L1/dsp/dpc_fir_f32.h"
+#endif
+#if DPC_CFG_MOD_GLITCH_MAVG
+#include "L1/dsp/dpc_glitch_mavg_f32.h"
 #endif
 #if DPC_CFG_MOD_GOERTZEL
 #include "L1/dsp/dpc_goertzel_f32.h"
@@ -494,6 +500,9 @@
 #if DPC_CFG_MOD_APP_COMMON
 #include "L3/app/common/dpc_app_common.h"
 #endif
+#if DPC_CFG_MOD_DIAG_MAILBOX
+#include "L3/app/common/dpc_diag_mailbox_f32.h"
+#endif
 #if DPC_CFG_MOD_FSM
 #include "L3/app/common/dpc_fsm.h"
 #endif
@@ -556,6 +565,9 @@
 #endif
 #if DPC_CFG_APP_BUCK
 #include "L3/app/power/dcdc/dpc_buck_f32.h"
+#endif
+#if DPC_CFG_APP_BUCK_CVCC
+#include "L3/app/power/dcdc/dpc_buck_cvcc_f32.h"
 #endif
 #if DPC_CFG_APP_BUCK_IL
 #include "L3/app/power/dcdc/dpc_buck_il_f32.h"

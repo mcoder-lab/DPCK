@@ -33,4 +33,11 @@ config MOD_APP_COMMON
       提供统一的 IDLE/INIT/SOFTSTART/RUN/STOPPING/FAULT 生命周期状态机、
       跨拓扑标准故障掩码（低 7 位兼容 DPC_FAULT_*）与安全复归逻辑。
 
+config MOD_DIAG_MAILBOX
+    bool "零停机实时诊断内存邮箱与故障黑匣子（Diag Mailbox）"
+    select MOD_SCOPE
+    help
+      全 32 位定宽双序号无锁遥测镜像、快环 WCET 峰值统计、首次故障黑匣子快照
+      与调试探针（XDS ERTM / SWD / J-Link RTT）零停机录波控制信箱。
+
 endmenu

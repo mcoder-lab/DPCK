@@ -8,8 +8,10 @@ import shutil
 import subprocess
 import sys
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+from ..studio.session import kconfig_command, resolve_repo_root
+
+ROOT = resolve_repo_root()
+NATIVE_DIR = ROOT / "tools" / "dpck_tools" / "lab" / "native"
 
 
 def _run(cmd, data=None):
@@ -24,13 +26,12 @@ def _run(cmd, data=None):
 def build_probe(work, generator=None, *, power=False):
     """Use a fresh host-only configuration. Never read or change the Studio project."""
     work = Path(work).resolve()
-    _run([sys.executable, "-B", ROOT / "tools/kconfig/dpc_kconfig.py", "defconfig",
-          ROOT / "configs/host_all_defconfig", "-o", work])
+    _run(kconfig_command("defconfig", ROOT / "configs/host_all_defconfig", "-o", work))
     if generator is None and not os.getenv("CMAKE_GENERATOR") and shutil.which("ninja"):
         if os.name != "nt" or shutil.which("gcc") or shutil.which("cl"):
             generator = "Ninja"
     flags = ["-G", generator] if generator else []
-    _run(["cmake", "-S", HERE / "native", "-B", work, *flags, "-DCMAKE_BUILD_TYPE=Release",
+    _run(["cmake", "-S", NATIVE_DIR, "-B", work, *flags, "-DCMAKE_BUILD_TYPE=Release",
           f"-DDPCK_LAB_POWER={'ON' if power else 'OFF'}"])
     _run(["cmake", "--build", work, "--config", "Release"])
     name = "power_step" if power else "buck_step"

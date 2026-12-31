@@ -248,6 +248,19 @@ if(DPC_CFG_APP_LLC_FB AND DPC_CFG_APP_BOOST AND DPC_CFG_APP_CLLC AND DPC_CFG_APP
     add_test(NAME l3_power_v2 COMMAND dpck_power_v2_tests)
 endif()
 
+# v2.1 可编程多相 CV/CC 同步 Buck、抗毛刺无漂移均值滤波与零停机诊断邮箱单测及闭环测试。
+if(DPC_CFG_MOD_GLITCH_MAVG AND DPC_CFG_APP_BUCK_CVCC AND DPC_CFG_MOD_DIAG_MAILBOX AND DPC_CFG_MOD_SCOPE)
+    add_executable(dpck_v21_psu_diag_tests test/unit/L3/app/power/test_dpc_v21_psu_diag.c)
+    target_include_directories(dpck_v21_psu_diag_tests PRIVATE test/support)
+    target_link_libraries(dpck_v21_psu_diag_tests PRIVATE dpck::dpck dpck_unity)
+    target_compile_definitions(dpck_v21_psu_diag_tests PRIVATE UNITY_INCLUDE_DOUBLE)
+    dpc_quality(dpck_v21_psu_diag_tests)
+    dpc_instrument(dpck_v21_psu_diag_tests)
+    dpc_test_assert(dpck_v21_psu_diag_tests)
+    dpc_test_fp_traps(dpck_v21_psu_diag_tests)
+    add_test(NAME l3_v21_psu_diag COMMAND dpck_v21_psu_diag_tests)
+endif()
+
 # L3 高端电机与工业伺服 4 应用（IPMSM MTPA+弱磁 / 三环位置伺服 / HFI 无感融合 / BLDC 六步）闭环与保护测试。
 if(DPC_CFG_APP_MC_MTPA_FW AND DPC_CFG_APP_MC_SERVO AND DPC_CFG_APP_MC_HFI AND DPC_CFG_APP_MC_BLDC)
     add_executable(dpck_motor_ext_tests test/unit/L3/app/motor/test_dpc_motor_ext.c)

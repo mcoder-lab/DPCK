@@ -1,0 +1,491 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * @file    buck_cvcc_cla_task.cla
+ * @brief   F28377S 50 kHz CLA1 Task 1 零抖动实时闭环核（采样标定 -> 抗毛刺均值 -> 双级保护 -> CV/CC 均流 -> 三态 ePWM）。
+ */
+#include "L0/core/dpc_config.h"
+#include "L1/dsp/dpc_glitch_mavg_f32.h"
+#include "L1/dsp/dpc_lpf1_f32.h"
+#include "L2/pe/protect/dpc_thresh_f32.h"
+#include "L3/app/power/dcdc/dpc_buck_cvcc_f32.h"
+#include "L3/app/power/dcdc/dpc_cla_buck_cvcc_f32.h"
+#include "board_buck_cvcc_cfg.h"
+#include "bsp/dpc_f2837xs_epwm.h"
+#include "buck_cvcc_cla_shared.h"
+
+#if !DPC_TARGET_CLA
+#error "buck_cvcc_cla_task.cla must be compiled with --cla_support=cla1"
+#endif
+
+/** CLA1 独占运行状态（位于硬件上电清零的 LS1 Cla1Data 段）。 */
+typedef struct
+{
+    dpc_buck_cvcc_f32_t   psu;
+    dpc_adc_cal_f32_t     cal_vbus;
+    dpc_adc_cal_f32_t     cal_vout;
+    dpc_adc_cal_f32_t     cal_iout;
+    dpc_adc_cal_f32_t     cal_iph[3];
+    dpc_glitch_mavg_f32_t vout_filter;
+    dpc_lpf1_f32_t        lpf_vout;
+    dpc_lpf1_f32_t        lpf_iout;
+    dpc_thresh_f32_t      usr_ovp;
+    dpc_thresh_f32_t      usr_ocp;
+    dpc_thresh_f32_t      usr_opp;
+    dpc_thresh_f32_t      abs_opp;
+    uint32_t              ovp_en;
+    uint32_t              ocp_en;
+    uint32_t              opp_en;
+    uint32_t              ext_faults;
+    uint32_t              imbalance_cnt;
+    uint32_t              applied_seq;
+    uint32_t              ack_clear_seq;
+    uint32_t              telem_seq;
+    uint32_t              wcet_ticks;
+    uint32_t              last_ticks;
+    uint32_t              task_total_count;
+    uint32_t              entry_stamp;
+    uint32_t              period_min;
+    uint32_t              period_max;
+    uint32_t              gap_count;
+    uint32_t              short_count;
+    uint32_t              booted;
+    uint32_t              pwm_state;
+} dpc_psu_cla_runtime_t;
+
+#pragma DATA_SECTION(s_cla, "Cla1Data")
+static dpc_psu_cla_runtime_t s_cla;
+
+static void dpc_psu_cla_init_once(void)
+{
+    s_cla.psu.phase_count               = 3u;
+    s_cla.psu.inv_phases                = 1.0f / 3.0f;
+    s_cla.psu.i_total_max               = DPC_PSU_DEFAULT_IOUTER_MAX_A;
+    s_cla.psu.duty_max                  = DPC_PSU_PWM_DUTY_MAX;
+    s_cla.psu.v_in_min                  = DPC_PSU_ABS_VIN_MIN_V;
+    s_cla.psu.v_in_max                  = DPC_PSU_ABS_VIN_MAX_V;
+    s_cla.psu.v_out_trip                = DPC_PSU_ABS_VOUT_TRIP_V;
+    s_cla.psu.i_out_trip                = DPC_PSU_ABS_IOUT_TRIP_A;
+    s_cla.psu.i_phase_trip              = DPC_PSU_ABS_IPHASE_TRIP_A;
+    s_cla.psu.i_reverse_trip            = DPC_PSU_ABS_IREVERSE_TRIP_A;
+    s_cla.psu.priority.v_band_max       = DPC_PSU_CVCC_V_BAND_V;
+    s_cla.psu.priority.i_band_max       = DPC_PSU_CVCC_I_BAND_A;
+    s_cla.psu.priority.release_delta    = DPC_PSU_CVCC_RELEASE_DELTA_A;
+    s_cla.psu.priority.enter_samples    = DPC_PSU_CVCC_ENTER_TICKS;
+    s_cla.psu.priority.release_samples  = DPC_PSU_CVCC_RELEASE_TICKS;
+
+    s_cla.psu.outer_v.out_min = 0.0f;
+    s_cla.psu.outer_v.out_max = DPC_PSU_DEFAULT_IOUTER_MAX_A;
+    s_cla.psu.outer_i.out_min = 0.0f;
+    s_cla.psu.outer_i.out_max = DPC_PSU_DEFAULT_IOUTER_MAX_A;
+    for (uint16_t k = 0u; k < 3u; ++k)
+    {
+        s_cla.psu.inner[k].out_min = 0.0f;
+        s_cla.psu.inner[k].out_max = DPC_PSU_PWM_DUTY_MAX;
+    }
+
+    s_cla.vout_filter.length     = DPC_PSU_VOUT_FILTER_TAPS;
+    s_cla.vout_filter.inv_length = 1.0f / (dpc_f32_t)DPC_PSU_VOUT_FILTER_TAPS;
+    s_cla.vout_filter.primed     = 0u;
+    s_cla.vout_filter.ready      = 1u;
+
+    s_cla.abs_opp.trip    = DPC_PSU_ABS_POUT_TRIP_W;
+    s_cla.abs_opp.release = DPC_PSU_RATED_POWER_MAX_W;
+    s_cla.abs_opp.samples = 10u;
+    s_cla.lpf_vout.alpha  = 0.02f;
+    s_cla.lpf_iout.alpha  = 0.02f;
+    s_cla.psu.ready       = 1u;
+    s_cla.booted          = 1u;
+}
+
+static void dpc_psu_cla_sync_params(void)
+{
+    const uint32_t seq_b = g_dpc_psu_cpu_to_cla.write_seq_begin;
+    const uint32_t seq_e = g_dpc_psu_cpu_to_cla.write_seq_end;
+    if ((seq_b == 0u) || (seq_b != seq_e) || (seq_b == s_cla.applied_seq))
+    {
+        return;
+    }
+
+    s_cla.cal_vbus.gain       = g_dpc_psu_cpu_to_cla.cal_vbus.gain;
+    s_cla.cal_vbus.zero       = g_dpc_psu_cpu_to_cla.cal_vbus.zero;
+    const dpc_f32_t vout_gain = g_dpc_psu_cpu_to_cla.cal_vout.gain;
+    const dpc_f32_t vout_zero = g_dpc_psu_cpu_to_cla.cal_vout.zero;
+    if ((vout_gain != s_cla.cal_vout.gain) || (vout_zero != s_cla.cal_vout.zero))
+    {
+        s_cla.vout_filter.primed = 0u;
+    }
+    s_cla.cal_vout.gain = vout_gain;
+    s_cla.cal_vout.zero = vout_zero;
+    s_cla.cal_iout.gain = g_dpc_psu_cpu_to_cla.cal_iout.gain;
+    s_cla.cal_iout.zero = g_dpc_psu_cpu_to_cla.cal_iout.zero;
+    for (uint16_t k = 0u; k < 3u; ++k)
+    {
+        s_cla.cal_iph[k].gain     = g_dpc_psu_cpu_to_cla.cal_iph[k].gain;
+        s_cla.cal_iph[k].zero     = g_dpc_psu_cpu_to_cla.cal_iph[k].zero;
+        s_cla.psu.inner[k].kp     = g_dpc_psu_cpu_to_cla.kp_ph;
+        s_cla.psu.inner[k].ki_ts  = g_dpc_psu_cpu_to_cla.ki_ts_ph;
+    }
+
+    s_cla.psu.v_ramp.rise          = g_dpc_psu_cpu_to_cla.v_slew_step;
+    s_cla.psu.v_ramp.fall          = g_dpc_psu_cpu_to_cla.v_slew_step;
+    s_cla.psu.i_ramp.rise          = g_dpc_psu_cpu_to_cla.i_slew_step;
+    s_cla.psu.i_ramp.fall          = g_dpc_psu_cpu_to_cla.i_slew_step;
+    s_cla.psu.startup_v_step       = g_dpc_psu_cpu_to_cla.startup_v_step;
+    s_cla.psu.startup_i_step       = g_dpc_psu_cpu_to_cla.startup_i_step;
+    s_cla.psu.startup_v_rise_limit = g_dpc_psu_cpu_to_cla.startup_v_rise_limit;
+    s_cla.psu.startup_i_rise_limit = g_dpc_psu_cpu_to_cla.startup_i_rise_limit;
+    s_cla.psu.outer_v.kp           = g_dpc_psu_cpu_to_cla.kp_v;
+    s_cla.psu.outer_v.ki_ts        = g_dpc_psu_cpu_to_cla.ki_ts_v;
+    s_cla.psu.outer_i.kp           = g_dpc_psu_cpu_to_cla.kp_i;
+    s_cla.psu.outer_i.ki_ts        = g_dpc_psu_cpu_to_cla.ki_ts_i;
+    s_cla.psu.i_total_max          = g_dpc_psu_cpu_to_cla.i_total_max;
+    s_cla.lpf_vout.alpha           = g_dpc_psu_cpu_to_cla.telem_lpf_alpha;
+    s_cla.lpf_iout.alpha           = g_dpc_psu_cpu_to_cla.telem_lpf_alpha;
+
+    s_cla.ovp_en          = g_dpc_psu_cpu_to_cla.ovp_enable;
+    s_cla.usr_ovp.trip    = g_dpc_psu_cpu_to_cla.ovp_trip;
+    s_cla.usr_ovp.release = g_dpc_psu_cpu_to_cla.ovp_trip * 0.95f;
+    s_cla.usr_ovp.samples = g_dpc_psu_cpu_to_cla.ovp_samples;
+
+    s_cla.ocp_en          = g_dpc_psu_cpu_to_cla.ocp_enable;
+    s_cla.usr_ocp.trip    = g_dpc_psu_cpu_to_cla.ocp_trip;
+    s_cla.usr_ocp.release = g_dpc_psu_cpu_to_cla.ocp_trip * 0.95f;
+    s_cla.usr_ocp.samples = g_dpc_psu_cpu_to_cla.ocp_samples;
+
+    s_cla.opp_en          = g_dpc_psu_cpu_to_cla.opp_enable;
+    s_cla.usr_opp.trip    = g_dpc_psu_cpu_to_cla.opp_trip;
+    s_cla.usr_opp.release = g_dpc_psu_cpu_to_cla.opp_trip * 0.95f;
+    s_cla.usr_opp.samples = g_dpc_psu_cpu_to_cla.opp_samples;
+
+    if (g_dpc_psu_cpu_to_cla.write_seq_begin == seq_b)
+    {
+        s_cla.applied_seq = seq_b;
+    }
+}
+
+static inline uint16_t dpc_psu_cla_cnt_gt(uint32_t a, uint32_t b)
+{
+    return (uint16_t)(((dpc_f32_t)(int32_t)a > (dpc_f32_t)(int32_t)b) ? 1u : 0u);
+}
+
+#pragma FUNC_CANNOT_INLINE(dpc_psu_cla_thresh_step)
+static uint32_t dpc_psu_cla_thresh_step(dpc_thresh_f32_t *th, dpc_f32_t sample)
+{
+    if (!dpc_isfinite_f32(sample))
+    {
+        th->count  = th->samples;
+        th->active = 1u;
+        return 1u;
+    }
+    if (th->active == 0u)
+    {
+        if (sample >= th->trip)
+        {
+            ++th->count;
+            if (dpc_priv_buck_cvcc_cnt_ge(th->count, th->samples) != 0u)
+            {
+                th->active = 1u;
+            }
+        }
+        else
+        {
+            th->count = 0u;
+        }
+    }
+    else if (sample <= th->release)
+    {
+        th->count  = 0u;
+        th->active = 0u;
+    }
+    return th->active;
+}
+
+static void dpc_psu_cla_check_protections(dpc_f32_t v_out, dpc_f32_t i_out, const dpc_f32_t i_ph[3], dpc_f32_t p_out)
+{
+    if (dpc_f2837xs_epwm_ost_pending_3ph(DPC_F2837XS_EPWM2_BASE, DPC_F2837XS_EPWM6_BASE, DPC_F2837XS_EPWM7_BASE) != 0u)
+    {
+        s_cla.ext_faults |= DPC_FAULT_HW_TRIP;
+    }
+    if (dpc_psu_cla_thresh_step(&s_cla.abs_opp, p_out) != 0u)
+    {
+        s_cla.ext_faults |= DPC_FAULT_OVERCURRENT;
+    }
+    const dpc_f32_t i_max = dpc_max_f32(i_ph[0], dpc_max_f32(i_ph[1], i_ph[2]));
+    const dpc_f32_t i_min = dpc_min_f32(i_ph[0], dpc_min_f32(i_ph[1], i_ph[2]));
+    if ((i_max - i_min) >= DPC_PSU_ABS_IMBALANCE_DIFF_A)
+    {
+        ++s_cla.imbalance_cnt;
+        if (dpc_priv_buck_cvcc_cnt_ge(s_cla.imbalance_cnt, DPC_PSU_ABS_IMBALANCE_TICKS) != 0u)
+        {
+            s_cla.ext_faults |= DPC_PSU_FAULT_PHASE_IMBALANCE;
+        }
+    }
+    else
+    {
+        s_cla.imbalance_cnt = 0u;
+    }
+
+    if ((s_cla.ovp_en != 0u) && (dpc_psu_cla_thresh_step(&s_cla.usr_ovp, v_out) != 0u))
+    {
+        s_cla.ext_faults |= DPC_PSU_FAULT_USR_OVP;
+    }
+    if ((s_cla.ocp_en != 0u) && (dpc_psu_cla_thresh_step(&s_cla.usr_ocp, i_out) != 0u))
+    {
+        s_cla.ext_faults |= DPC_PSU_FAULT_USR_OCP;
+    }
+    if ((s_cla.opp_en != 0u) && (dpc_psu_cla_thresh_step(&s_cla.usr_opp, p_out) != 0u))
+    {
+        s_cla.ext_faults |= DPC_PSU_FAULT_USR_OPP;
+    }
+}
+
+static void dpc_psu_cla_apply_pwm(const dpc_buck_cvcc_out_f32_t *ctrl_out, uint32_t *combined_faults)
+{
+    if ((ctrl_out->pwm_enable == 1u) && (*combined_faults == 0u))
+    {
+        if ((s_cla.pwm_state == DPC_F2837XS_PWM_PRIMED) && (g_dpc_psu_cpu_to_cla.run_enable == 1u) &&
+            (dpc_f2837xs_epwm_ost_pending_3ph(DPC_F2837XS_EPWM2_BASE, DPC_F2837XS_EPWM6_BASE,
+                                              DPC_F2837XS_EPWM7_BASE) == 0u))
+        {
+            /* 上一拍已预装有效 CMPA 并解除 AQ 强制，间隔一个完整载波周期后释放 OST 并立即复查硬件保护源。 */
+            DPC_C28X_EALLOW();
+            DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_TZCLR_O) = DPC_F2837XS_EPWM_TZ_OST;
+            DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_TZCLR_O) = DPC_F2837XS_EPWM_TZ_OST;
+            DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_TZCLR_O) = DPC_F2837XS_EPWM_TZ_OST;
+            DPC_C28X_EDIS();
+            s_cla.pwm_state = DPC_F2837XS_PWM_RUNNING;
+            if (dpc_f2837xs_epwm_ost_pending_3ph(DPC_F2837XS_EPWM2_BASE, DPC_F2837XS_EPWM6_BASE,
+                                                 DPC_F2837XS_EPWM7_BASE) != 0u)
+            {
+                s_cla.ext_faults |= DPC_FAULT_HW_TRIP;
+                *combined_faults |= DPC_FAULT_HW_TRIP;
+            }
+        }
+        if (*combined_faults == 0u)
+        {
+            DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) =
+                dpc_f2837xs_epwm_duty_to_cmpa(ctrl_out->duty[0], DPC_PSU_PWM_DUTY_MAX, DPC_PSU_EPWM_TBPRD);
+            DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) =
+                dpc_f2837xs_epwm_duty_to_cmpa(ctrl_out->duty[1], DPC_PSU_PWM_DUTY_MAX, DPC_PSU_EPWM_TBPRD);
+            DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) =
+                dpc_f2837xs_epwm_duty_to_cmpa(ctrl_out->duty[2], DPC_PSU_PWM_DUTY_MAX, DPC_PSU_EPWM_TBPRD);
+            if (s_cla.pwm_state == DPC_F2837XS_PWM_STOPPED)
+            {
+                DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0000);
+                DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0000);
+                DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0000);
+                s_cla.pwm_state                                                 = DPC_F2837XS_PWM_PRIMED;
+            }
+            return;
+        }
+    }
+
+    if ((*combined_faults != 0u) || (s_cla.pwm_state != DPC_F2837XS_PWM_STOPPED))
+    {
+        DPC_C28X_EALLOW();
+        DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_TZFRC_O) = DPC_F2837XS_EPWM_TZ_OST;
+        DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_TZFRC_O) = DPC_F2837XS_EPWM_TZ_OST;
+        DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_TZFRC_O) = DPC_F2837XS_EPWM_TZ_OST;
+        DPC_C28X_EDIS();
+    }
+    s_cla.pwm_state                                                 = DPC_F2837XS_PWM_STOPPED;
+    DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) = DPC_PSU_EPWM_TBPRD + UINT16_C(1);
+    DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) = DPC_PSU_EPWM_TBPRD + UINT16_C(1);
+    DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_CMPA_HI_O) = DPC_PSU_EPWM_TBPRD + UINT16_C(1);
+    DPC_HWREGH(DPC_F2837XS_EPWM2_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0001);
+    DPC_HWREGH(DPC_F2837XS_EPWM6_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0001);
+    DPC_HWREGH(DPC_F2837XS_EPWM7_BASE + DPC_F2837XS_EPWM_AQCSFRC_O) = UINT16_C(0x0001);
+}
+
+#pragma CODE_SECTION(dpc_psu_cla1_task1, "Cla1Prog")
+__interrupt void dpc_psu_cla1_task1(void)
+{
+    const uint32_t entry = DPC_HWREG(DPC_F2837XS_ECAP1_BASE + DPC_F2837XS_ECAP_TSCTR_O);
+    __msetflg(0x0080u, 0x0080u);
+    if (s_cla.telem_seq != 0u)
+    {
+        const uint32_t period = entry - s_cla.entry_stamp;
+        if ((s_cla.period_min == 0u) || (dpc_psu_cla_cnt_gt(s_cla.period_min, period) != 0u))
+        {
+            s_cla.period_min = period;
+        }
+        if (dpc_psu_cla_cnt_gt(period, s_cla.period_max) != 0u)
+        {
+            s_cla.period_max = period;
+        }
+        if (dpc_psu_cla_cnt_gt(period, UINT32_C(6000)) != 0u)
+        {
+            ++s_cla.gap_count;
+        }
+        if (dpc_psu_cla_cnt_gt(UINT32_C(2000), period) != 0u)
+        {
+            ++s_cla.short_count;
+        }
+    }
+    ++s_cla.task_total_count;
+    s_cla.entry_stamp = entry;
+
+    if (s_cla.booted == 0u)
+    {
+        dpc_psu_cla_init_once();
+    }
+    dpc_psu_cla_sync_params();
+
+    const uint16_t raw_vout_16 = DPC_HWREGH(DPC_F2837XS_ADCA_RESULT_BASE + DPC_F2837XS_ADCRESULT0_O);
+    const uint16_t raw_iout_16 = DPC_HWREGH(DPC_F2837XS_ADCA_RESULT_BASE + DPC_F2837XS_ADCRESULT1_O);
+    const uint16_t raw_i1_16   = DPC_HWREGH(DPC_F2837XS_ADCB_RESULT_BASE + DPC_F2837XS_ADCRESULT0_O);
+    const uint16_t raw_i2_16   = DPC_HWREGH(DPC_F2837XS_ADCB_RESULT_BASE + DPC_F2837XS_ADCRESULT1_O);
+    const uint16_t raw_i3_16   = DPC_HWREGH(DPC_F2837XS_ADCB_RESULT_BASE + DPC_F2837XS_ADCRESULT2_O);
+    const uint16_t raw_vbus_16 = DPC_HWREGH(DPC_F2837XS_ADCB_RESULT_BASE + DPC_F2837XS_ADCRESULT3_O);
+
+    const uint32_t sample_valid =
+        (uint32_t)(((raw_vbus_16 & ~UINT16_C(0x0FFF)) == 0u) && (raw_vbus_16 != UINT16_C(0x0FFF)) &&
+                   (raw_vout_16 != 0u) && (raw_vout_16 != UINT16_C(0xFFFF)) && (raw_iout_16 != 0u) &&
+                   (raw_iout_16 != UINT16_C(0xFFFF)) && (raw_i1_16 != 0u) &&
+                   ((raw_i1_16 & ~UINT16_C(0x0FFF)) == 0u) && (raw_i1_16 != UINT16_C(0x0FFF)) && (raw_i2_16 != 0u) &&
+                   ((raw_i2_16 & ~UINT16_C(0x0FFF)) == 0u) && (raw_i2_16 != UINT16_C(0x0FFF)) && (raw_i3_16 != 0u) &&
+                   ((raw_i3_16 & ~UINT16_C(0x0FFF)) == 0u) && (raw_i3_16 != UINT16_C(0x0FFF)));
+
+    const uint32_t raw_vout = (uint32_t)raw_vout_16;
+    const uint32_t raw_iout = (uint32_t)raw_iout_16;
+    const uint32_t raw_i1   = (uint32_t)raw_i1_16;
+    const uint32_t raw_i2   = (uint32_t)raw_i2_16;
+    const uint32_t raw_i3   = (uint32_t)raw_i3_16;
+    const uint32_t raw_vbus = (uint32_t)raw_vbus_16;
+
+    const dpc_f32_t v_bus = dpc_adc_cal_run_f32(&s_cla.cal_vbus, (dpc_f32_t)(int32_t)raw_vbus_16);
+    const dpc_f32_t v_out = dpc_adc_cal_run_f32(&s_cla.cal_vout, (dpc_f32_t)(int32_t)raw_vout_16);
+    const dpc_f32_t i_out = dpc_adc_cal_run_f32(&s_cla.cal_iout, (dpc_f32_t)(int32_t)raw_iout_16);
+    dpc_f32_t       i_ph[3];
+    i_ph[0] = dpc_adc_cal_run_f32(&s_cla.cal_iph[0], (dpc_f32_t)(int32_t)raw_i1_16);
+    i_ph[1] = dpc_adc_cal_run_f32(&s_cla.cal_iph[1], (dpc_f32_t)(int32_t)raw_i2_16);
+    i_ph[2] = dpc_adc_cal_run_f32(&s_cla.cal_iph[2], (dpc_f32_t)(int32_t)raw_i3_16);
+
+    dpc_f32_t vout_feedback = v_out;
+    if ((sample_valid != 0u) && (s_cla.applied_seq != 0u) && dpc_isfinite_f32(v_out))
+    {
+        vout_feedback = dpc_glitch_mavg_step_inline_f32(&s_cla.vout_filter, v_out);
+    }
+    else
+    {
+        s_cla.vout_filter.primed = 0u;
+    }
+
+    const dpc_f32_t p_out     = v_out * i_out;
+    const dpc_f32_t v_out_flt = dpc_lpf1_run_f32(&s_cla.lpf_vout, v_out);
+    const dpc_f32_t i_out_flt = dpc_lpf1_run_f32(&s_cla.lpf_iout, i_out);
+
+    const uint32_t run_req =
+        ((DPC_PSU_ENABLE_POWER_STAGE != 0u) && (s_cla.applied_seq != 0u)) ? g_dpc_psu_cpu_to_cla.run_enable : 0u;
+    const uint32_t clear_req = g_dpc_psu_cpu_to_cla.clear_fault_seq;
+
+    if ((run_req == 0u) && (s_cla.psu.armed == 0u) && (clear_req != s_cla.ack_clear_seq))
+    {
+        s_cla.psu.fault.active = 0u;
+        s_cla.ext_faults       = 0u;
+        s_cla.imbalance_cnt    = 0u;
+        s_cla.usr_ovp.count    = 0u;
+        s_cla.usr_ovp.active   = 0u;
+        s_cla.usr_ocp.count    = 0u;
+        s_cla.usr_ocp.active   = 0u;
+        s_cla.usr_opp.count    = 0u;
+        s_cla.usr_opp.active   = 0u;
+        s_cla.abs_opp.count    = 0u;
+        s_cla.abs_opp.active   = 0u;
+        s_cla.ack_clear_seq    = clear_req;
+    }
+
+    if (run_req == 1u)
+    {
+        dpc_psu_cla_check_protections(v_out, i_out, i_ph, p_out);
+    }
+    else
+    {
+        s_cla.imbalance_cnt = 0u;
+    }
+
+    dpc_buck_cvcc_in_f32_t  ctrl_in;
+    dpc_buck_cvcc_out_f32_t ctrl_out;
+    ctrl_in.vin          = v_bus;
+    ctrl_in.vout         = v_out;
+    ctrl_in.iout         = i_out;
+    ctrl_in.i_phase[0]   = i_ph[0];
+    ctrl_in.i_phase[1]   = i_ph[1];
+    ctrl_in.i_phase[2]   = i_ph[2];
+    ctrl_in.i_phase[3]   = 0.0f;
+    ctrl_in.v_ref        = g_dpc_psu_cpu_to_cla.v_ref;
+    ctrl_in.i_limit      = g_dpc_psu_cpu_to_cla.i_limit;
+    ctrl_in.mode         = g_dpc_psu_cpu_to_cla.mode;
+    ctrl_in.sample_valid = sample_valid;
+    ctrl_in.enable       = run_req;
+
+    const uint32_t ext_fault_tripped = (uint32_t)((run_req == 1u) && (s_cla.ext_faults != 0u));
+    ctrl_in.enable                   = (ext_fault_tripped != 0u) ? 0u : run_req;
+
+#if DPC_CFG_CLA_MOD_BUCK_CVCC
+    dpc_cla_buck_cvcc_fast_step_f32(&s_cla.psu, &ctrl_in, vout_feedback, &ctrl_out);
+#else
+    dpc_buck_cvcc_fast_step_with_vout_f32(&s_cla.psu, &ctrl_in, vout_feedback, &ctrl_out);
+#endif
+    if (ext_fault_tripped != 0u)
+    {
+        s_cla.psu.armed    = 1u;
+        ctrl_out.reg_state = DPC_BUCK_CVCC_STATE_FAULT;
+    }
+
+    uint32_t combined_faults = (ctrl_out.faults & DPC_PSU_FAULT_STD_MASK) | s_cla.ext_faults;
+    if (combined_faults != 0u)
+    {
+        ctrl_out.pwm_enable = 0u;
+        ctrl_out.reg_state  = DPC_BUCK_CVCC_STATE_FAULT;
+    }
+
+    dpc_psu_cla_apply_pwm(&ctrl_out, &combined_faults);
+
+    ++s_cla.telem_seq;
+    g_dpc_psu_cla_to_cpu.telemetry_seq_begin  = s_cla.telem_seq;
+    g_dpc_psu_cla_to_cpu.applied_param_seq    = s_cla.applied_seq;
+    g_dpc_psu_cla_to_cpu.ack_clear_fault_seq  = s_cla.ack_clear_seq;
+    g_dpc_psu_cla_to_cpu.raw_vbus             = raw_vbus;
+    g_dpc_psu_cla_to_cpu.raw_vout             = raw_vout;
+    g_dpc_psu_cla_to_cpu.raw_iout             = raw_iout;
+    g_dpc_psu_cla_to_cpu.raw_iph[0]           = raw_i1;
+    g_dpc_psu_cla_to_cpu.raw_iph[1]           = raw_i2;
+    g_dpc_psu_cla_to_cpu.raw_iph[2]           = raw_i3;
+    g_dpc_psu_cla_to_cpu.v_bus                = v_bus;
+    g_dpc_psu_cla_to_cpu.v_out                = v_out;
+    g_dpc_psu_cla_to_cpu.i_out                = i_out;
+    g_dpc_psu_cla_to_cpu.i_ph[0]              = i_ph[0];
+    g_dpc_psu_cla_to_cpu.i_ph[1]              = i_ph[1];
+    g_dpc_psu_cla_to_cpu.i_ph[2]              = i_ph[2];
+    g_dpc_psu_cla_to_cpu.v_out_flt            = v_out_flt;
+    g_dpc_psu_cla_to_cpu.i_out_flt            = i_out_flt;
+    g_dpc_psu_cla_to_cpu.p_out                = p_out;
+    g_dpc_psu_cla_to_cpu.duty[0]              = ctrl_out.duty[0];
+    g_dpc_psu_cla_to_cpu.duty[1]              = ctrl_out.duty[1];
+    g_dpc_psu_cla_to_cpu.duty[2]              = ctrl_out.duty[2];
+    g_dpc_psu_cla_to_cpu.v_cmd                = ctrl_out.v_cmd;
+    g_dpc_psu_cla_to_cpu.i_total_ref          = ctrl_out.total_current_ref;
+    g_dpc_psu_cla_to_cpu.reg_state            = ctrl_out.reg_state;
+    g_dpc_psu_cla_to_cpu.pwm_active           = (s_cla.pwm_state == DPC_F2837XS_PWM_RUNNING) ? 1u : 0u;
+    g_dpc_psu_cla_to_cpu.fault_bits           = combined_faults;
+    g_dpc_psu_cla_to_cpu.cla_task_ticks       = s_cla.last_ticks;
+    g_dpc_psu_cla_to_cpu.cla_wcet_ticks       = s_cla.wcet_ticks;
+    g_dpc_psu_cla_to_cpu.cla_task_total_count = s_cla.task_total_count;
+    g_dpc_psu_cla_to_cpu.cla_entry_stamp      = entry;
+    g_dpc_psu_cla_to_cpu.cla_period_min       = s_cla.period_min;
+    g_dpc_psu_cla_to_cpu.cla_period_max       = s_cla.period_max;
+    g_dpc_psu_cla_to_cpu.cla_gap_count        = s_cla.gap_count;
+    g_dpc_psu_cla_to_cpu.cla_short_count      = s_cla.short_count;
+    g_dpc_psu_cla_to_cpu.sample_valid         = sample_valid;
+    g_dpc_psu_cla_to_cpu.main_mode            = ctrl_in.mode;
+    g_dpc_psu_cla_to_cpu.limit_reason         = ctrl_out.limit_reason;
+    g_dpc_psu_cla_to_cpu.telemetry_seq_end    = s_cla.telem_seq;
+
+    const uint32_t elapsed = DPC_HWREG(DPC_F2837XS_ECAP1_BASE + DPC_F2837XS_ECAP_TSCTR_O) - entry;
+    s_cla.last_ticks       = elapsed;
+    if (dpc_psu_cla_cnt_gt(elapsed, s_cla.wcet_ticks) != 0u)
+    {
+        s_cla.wcet_ticks = elapsed;
+    }
+}

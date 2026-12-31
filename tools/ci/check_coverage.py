@@ -54,7 +54,7 @@ def main():
         "dpck_nonideal_sil_tests", "dpck_pi_tests", "dpck_m1_tests", "dpck_m1_sil",
         "dpck_m2_grid_tests", "dpck_m2_control_tests", "dpck_m2_pfc_tests",
         "dpck_m2_hall_tests", "dpck_m2_smo_tests", "dpck_m2_f64_tests",
-        "dpck_m3_dab_tests", "dpck_m3_full_tests",
+        "dpck_m3_dab_tests", "dpck_m3_full_tests", "dpck_v21_psu_diag_tests",
     ):
         notes.extend(note for note in (build / f"CMakeFiles/{name}.dir").rglob("*.gcno")
                      if "_f64" not in note.name)
