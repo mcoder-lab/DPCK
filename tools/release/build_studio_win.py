@@ -84,6 +84,7 @@ def _export_clean_source_tree(dest_dir: Path) -> None:
 
 def _build_pyinstaller_onedir(work_dir: Path) -> Path:
     """Run PyInstaller --onedir --windowed and return the dist/DPCK_Studio directory."""
+    work_dir.mkdir(parents=True, exist_ok=True)
     entry_py = work_dir / "dpck_studio_entry.py"
     entry_py.write_text(ENTRY_SOURCE, encoding="utf-8")
 
@@ -116,7 +117,9 @@ def _build_pyinstaller_onedir(work_dir: Path) -> Path:
         cmd.extend(["--hidden-import", mod])
     cmd.append(str(entry_py))
 
-    _run(cmd, cwd=ROOT)
+    pyinst_env = os.environ.copy()
+    pyinst_env["PYTHONPATH"] = str(ROOT / "tools")
+    _run(cmd, cwd=ROOT, env=pyinst_env)
     out_dir = dist_dir / "DPCK_Studio"
     if not (out_dir / "DPCK_Studio.exe").is_file():
         raise RuntimeError(f"Expected PyInstaller output not found: {out_dir / 'DPCK_Studio.exe'}")
