@@ -56,12 +56,13 @@ def _print_catalog_line(line: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if stream is not None and hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
+    if getattr(sys, "frozen", False):
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                try:
+                    stream.reconfigure(encoding="utf-8", errors="replace")
+                except Exception:
+                    pass
 
     raw_args = sys.argv[1:] if argv is None else argv
     if raw_args and raw_args[0] == "--run-kconfig":
@@ -130,15 +131,15 @@ def main(argv: list[str] | None = None) -> int:
                 session,
                 args.update,
                 verify_build=args.verify,
-                log=print,
+                log=_print_catalog_line,
             )
-            print(
+            _print_catalog_line(
                 f"更新完成：{res.project_dir} "
                 f"(+{len(res.added_sources)} / -{len(res.removed_sources)} 源文件，"
                 f"保留 {len(res.preserved_user_files)} 个用户文件)"
             )
             if res.verify_detail:
-                print(f"验证结果：{res.verify_detail}")
+                _print_catalog_line(f"验证结果：{res.verify_detail}")
             return 0
         except Exception as exc:
             print(f"DPCK Studio update error: {exc}", file=sys.stderr)
@@ -166,10 +167,10 @@ def main(argv: list[str] | None = None) -> int:
                 overwrite=args.overwrite,
                 verify_build=args.verify,
             )
-            res = export_project(session, req, log=print)
-            print(f"导出完成：{res.output_dir}")
+            res = export_project(session, req, log=_print_catalog_line)
+            _print_catalog_line(f"导出完成：{res.output_dir}")
             if res.verify_detail:
-                print(f"验证结果：{res.verify_detail}")
+                _print_catalog_line(f"验证结果：{res.verify_detail}")
             return 0
         except Exception as exc:
             print(f"DPCK Studio export error: {exc}", file=sys.stderr)
