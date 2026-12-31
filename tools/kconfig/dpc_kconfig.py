@@ -226,14 +226,14 @@ def automatic(kconf, mode, seed):
                     symbol.set_value(2)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["defconfig", "generate", "savedefconfig", "menuconfig",
                                             "guiconfig", "allyesconfig", "allnoconfig", "randomconfig"])
     parser.add_argument("file", nargs="?", type=Path)
     parser.add_argument("-o", "--output", type=Path, default=ROOT / "build" / "config")
     parser.add_argument("--seed", type=int, default=0)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     dotconfig = output / ".config"

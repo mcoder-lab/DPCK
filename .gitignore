@@ -25,6 +25,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+/.dpck_env/
 
 # Secrets & local environment
 .env
